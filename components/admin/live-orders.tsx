@@ -2,73 +2,32 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { getOrdersStamp } from "@/lib/actions/orders";
-
-const INTERVAL_MS = 15_000;
-
-/** Короткий звуковой сигнал о новом заказе (без файлов) */
-function beep() {
-  try {
-    const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.frequency.value = 880;
-    gain.gain.setValueAtTime(0.15, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.6);
-  } catch {
-    // браузер запретил звук до первого клика — не страшно
-  }
-}
+import { ORDERS_CHANGED_EVENT } from "./admin-alerts";
 
 /**
- * Автообновление дашборда и списка заказов: каждые 15 секунд проверяет,
- * не появилось ли новых/изменённых заказов, и обновляет страницу.
- * О новом заказе сообщает всплывающим уведомлением и звуком.
+ * Автообновление дашборда и списка заказов: опрос делает AdminAlerts (в шапке
+ * админки, каждые 15 с), здесь — обновление страницы при изменениях заказов.
  */
-export function LiveOrders({ initialStamp, initialPending }: { initialStamp: string; initialPending: number }) {
+export function LiveOrders({ initialStamp }: { initialStamp: string; initialPending: number }) {
   const router = useRouter();
   const stampRef = React.useRef(initialStamp);
-  const pendingRef = React.useRef(initialPending);
-  const [lastCheck, setLastCheck] = React.useState<string>("");
+  const [lastCheck, setLastCheck] = React.useState("");
 
   React.useEffect(() => {
     stampRef.current = initialStamp;
-    pendingRef.current = initialPending;
-  }, [initialStamp, initialPending]);
+  }, [initialStamp]);
 
   React.useEffect(() => {
-    let stopped = false;
-    const tick = async () => {
-      if (document.visibilityState === "hidden") return;
-      try {
-        const { stamp, pending } = await getOrdersStamp();
-        if (stopped) return;
-        setLastCheck(new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
-        if (stamp !== stampRef.current) {
-          if (pending > pendingRef.current) {
-            toast.info("Новый заказ ожидает подтверждения", { duration: 10_000 });
-            beep();
-          }
-          stampRef.current = stamp;
-          pendingRef.current = pending;
-          router.refresh();
-        }
-      } catch {
-        // сеть пропала — попробуем в следующий раз
+    const onChange = (event: Event) => {
+      const { stamp, checkedAt } = (event as CustomEvent<{ stamp: string; checkedAt: number }>).detail;
+      setLastCheck(new Date(checkedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+      if (stamp !== stampRef.current) {
+        stampRef.current = stamp;
+        router.refresh();
       }
     };
-    const timer = window.setInterval(tick, INTERVAL_MS);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      stopped = true;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", tick);
-    };
+    window.addEventListener(ORDERS_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(ORDERS_CHANGED_EVENT, onChange);
   }, [router]);
 
   return (

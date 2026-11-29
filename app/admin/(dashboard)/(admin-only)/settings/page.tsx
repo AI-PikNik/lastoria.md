@@ -75,6 +75,8 @@ export default async function AdminSettingsPage() {
           homeShowShortAnswer: settings.homeShowShortAnswer,
           homeShowStory: settings.homeShowStory,
           homeShowInfo: settings.homeShowInfo,
+          receiptWidth: settings.receiptWidth,
+          receiptFooter: settings.receiptFooter ?? "",
           analyticsId: settings.analyticsId ?? "",
           copyright: toLocalized(settings.copyright),
         }}

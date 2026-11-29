@@ -1,5 +1,6 @@
 "use server";
 
+import { addressColumns } from "@/lib/address";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-guard";
@@ -54,7 +55,7 @@ export async function deleteCustomer(phone: string): Promise<ActionResult> {
           // уникальная заглушка, чтобы обезличенные заказы не склеивались в одного «клиента»
           phone: `deleted-${o.id.slice(-8)}`,
           email: null,
-          address: null,
+          ...addressColumns(null),
           comment: null,
         },
       })

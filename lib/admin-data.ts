@@ -47,6 +47,15 @@ export interface ProductPickerOption {
   name: string;
   price: number;
   variants: { key: string; name: string; priceDelta: number }[];
+  /** Группа (для поиска и разделов в «Новом заказе») */
+  categoryId: string;
+  categoryName: string;
+  imageUrl: string | null;
+  /** false — позиция «только в зале» */
+  showOnSite: boolean;
+  ageRestricted: boolean;
+  /** Продажа кусками: цена куска и число кусков */
+  slice: { price: number; count: number } | null;
 }
 
 /** Активные товары для добавления в заказ (названия на русском) */
@@ -54,12 +63,21 @@ export async function getProductPickerOptions(): Promise<ProductPickerOption[]> 
   const rows = await prisma.product.findMany({
     where: { isActive: true },
     orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }],
-    include: { translations: true },
+    include: { translations: true, category: { include: { translations: true } } },
   });
   return rows.map((p) => ({
     id: p.id,
     name: adminName(p.translations, p.slug),
     price: Number(p.price),
+    categoryId: p.categoryId,
+    categoryName: adminName(p.category.translations, p.category.slug),
+    imageUrl: p.imageUrl,
+    showOnSite: p.showOnSite,
+    ageRestricted: p.isAlcohol || p.category.requiresAgeConfirm,
+    slice:
+      p.sellBySlice && p.slicePrice != null && p.sliceCount != null
+        ? { price: Number(p.slicePrice), count: p.sliceCount }
+        : null,
     variants: parseVariants(p.variants).map((v) => ({
       key: v.key,
       name: v.names.ru || v.names.ro || v.key,

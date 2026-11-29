@@ -38,13 +38,19 @@ export interface PricedCart {
 }
 
 /** Серверный пересчёт корзины: цены и промо берутся только из БД. */
-export async function resolveCartPricing(items: LocalCartItem[], promoCode?: string | null) {
+export async function resolveCartPricing(
+  items: LocalCartItem[],
+  promoCode?: string | null,
+  options: { staff?: boolean } = {}
+) {
   const safeItems = items.slice(0, 50);
   const products = safeItems.length
     ? await prisma.product.findMany({
         where: {
           id: { in: safeItems.map((i) => i.productId) },
           isActive: true,
+          // Товары «только в зале» продаются лишь через админку
+          ...(options.staff ? {} : { showOnSite: true }),
           category: { isActive: true },
         },
         include: { translations: true, category: true },

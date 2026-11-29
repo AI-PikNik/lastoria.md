@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  BellRing,
   ClipboardList,
   ExternalLink,
   Image as ImageIcon,
@@ -42,6 +43,7 @@ const NAV = [
   { href: "/admin/media", label: "Медиатека", icon: ImageIcon },
   { href: "/admin/users", label: "Сотрудники", icon: UserCog },
   { href: "/admin/settings", label: "Настройки", icon: Settings },
+  { href: "/admin/profile", label: "Мои уведомления", icon: BellRing, staff: true },
 ];
 
 function navFor(role: Role) {

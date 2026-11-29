@@ -8,6 +8,7 @@ import { resolveCartPricing } from "@/lib/cart-server";
 import { isAgeRestricted } from "@/lib/catalog";
 import { rateLimit } from "@/lib/rate-limit";
 import { clientIpFrom } from "@/lib/client-ip";
+import { addressColumns } from "@/lib/address";
 import { notifyNewOrder } from "@/lib/notifications";
 import { toNumber } from "@/lib/format";
 import { computeDeliveryFee } from "@/lib/delivery";
@@ -105,7 +106,7 @@ export async function createOrder(rawInput: unknown): Promise<CheckoutActionStat
       customerName: input.customerName,
       phone: input.phone,
       email: input.email || null,
-      address: input.fulfillment === "DELIVERY" ? input.address || null : null,
+      ...addressColumns(input.fulfillment === "DELIVERY" ? input : null),
       deliveryZoneId: zoneSnapshot?.id ?? null,
       deliveryCityName: zoneSnapshot?.cityName ?? null,
       deliveryZoneName: zoneSnapshot?.zoneName ?? null,

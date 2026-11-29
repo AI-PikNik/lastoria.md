@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { orderAddressText } from "@/lib/address";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { CheckCircle2, Clock, XCircle } from "lucide-react";
@@ -29,10 +30,18 @@ export default async function OrderStatusPage({ params }: Props) {
   });
   if (!order) notFound();
 
-  const [t, tCheckout] = await Promise.all([
+  const [t, tCheckout, tAddr] = await Promise.all([
     getTranslations({ locale, namespace: "order" }),
     getTranslations({ locale, namespace: "checkout" }),
+    getTranslations({ locale, namespace: "addressShort" }),
   ]);
+  // Код домофона клиенту не показываем — только сотрудникам
+  const address = orderAddressText(order, {
+    apartment: tAddr("apartment"),
+    entrance: tAddr("entrance"),
+    floor: tAddr("floor"),
+    intercom: tAddr("intercom"),
+  });
   const money = (v: unknown) => formatMoney(v, locale);
   const cancelled = order.status === "CANCELLED";
   const done = order.status === "COMPLETED";
@@ -67,6 +76,7 @@ export default async function OrderStatusPage({ params }: Props) {
                   <span>
                     {item.nameSnapshot}
                     {variant?.name ? ` (${variant.name})` : ""} × {item.qty}
+                    {item.isSlice && ` ${t("slices")}`}
                   </span>
                   <span className="shrink-0">{money(item.lineTotal)}</span>
                 </li>
@@ -94,7 +104,7 @@ export default async function OrderStatusPage({ params }: Props) {
             {order.deliveryZoneName && (
               <Row label={t("zone")} value={[order.deliveryCityName, order.deliveryZoneName].filter(Boolean).join(", ")} />
             )}
-            {order.address && <Row label={t("address")} value={order.address} />}
+            {address && <Row label={t("address")} value={address} />}
             <Row
               label={t("payment")}
               value={order.paymentMethod === "CASH" ? tCheckout("cash") : tCheckout("cardOnDelivery")}

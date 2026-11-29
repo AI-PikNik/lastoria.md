@@ -185,7 +185,15 @@
     "submit": "Confirmă comanda",
     "submitting": "Se trimite…",
     "success": "Comanda a fost primită! Așteaptă apelul operatorului",
-    "noZones": "Livrarea nu este disponibilă momentan — alege ridicarea personală."
+    "noZones": "Livrarea nu este disponibilă momentan — alege ridicarea personală.",
+    "street": "Strada",
+    "house": "Casa / bloc",
+    "apartment": "Apartament",
+    "entrance": "Scara",
+    "floor": "Etaj",
+    "intercom": "Interfon / cod",
+    "optional": "opțional",
+    "streetPlaceholder": "str. Ștefan cel Mare"
   },
   "validation": {
     "nameRequired": "Indică numele",
@@ -199,7 +207,9 @@
     "tooMany": "Prea multe încercări. Încearcă puțin mai târziu.",
     "unavailable": "Produsele din coș nu mai sunt disponibile. Actualizează coșul.",
     "checkForm": "Verifică datele din formular",
-    "generic": "A apărut o eroare. Încearcă din nou."
+    "generic": "A apărut o eroare. Încearcă din nou.",
+    "streetRequired": "Indicați strada",
+    "houseRequired": "Indicați numărul casei"
   },
   "order": {
     "title": "Comanda nr. {number}",
@@ -226,7 +236,8 @@
       "COMPLETED": "Finalizată",
       "CANCELLED": "Anulată"
     },
-    "pageTitle": "Starea comenzii"
+    "pageTitle": "Starea comenzii",
+    "slices": "buc."
   },
   "ageGate": {
     "title": "Confirmarea vârstei 18+",
@@ -386,5 +397,11 @@
         "a": "{hours}."
       }
     }
+  },
+  "addressShort": {
+    "apartment": "ap.",
+    "entrance": "scara",
+    "floor": "etaj",
+    "intercom": "interfon"
   }
 }

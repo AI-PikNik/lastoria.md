@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { addressColumns, orderAddressText } from "@/lib/address";
 import { requireStaff } from "@/lib/auth-guard";
 import { notifyOrderEdited, notifyOrderStatusChange } from "@/lib/notifications";
 import { flattenZodError, orderEditSchema } from "@/lib/validation";
@@ -103,9 +104,6 @@ export async function updateOrderContent(id: string, raw: unknown): Promise<Acti
   const order = await prisma.order.findUnique({ where: { id }, include: { items: true } });
   if (!order) return { ok: false, error: "Заказ не найден" };
   if (TERMINAL_STATUSES.includes(order.status)) return { ok: false, error: "Завершённый или отменённый заказ изменить нельзя" };
-  if (input.fulfillment === "DELIVERY" && (input.address ?? "").length < 4) {
-    return { ok: false, error: "Укажите адрес доставки", fieldErrors: { address: "Укажите адрес доставки" } };
-  }
 
   // Новые позиции: цена и название из каталога на языке заказа
   const newInputs = input.items.filter((i) => !i.id);
@@ -118,18 +116,32 @@ export async function updateOrderContent(id: string, raw: unknown): Promise<Acti
   const productMap = new Map(products.map((p) => [p.id, p]));
   const orderLocale = isLocale(order.locale) ? order.locale : "ro";
 
-  const newMeta: { productId: string; name: string; variant: { key: string; name: string } | null; unitPrice: number }[] = [];
+  const newMeta: {
+    productId: string;
+    name: string;
+    variant: { key: string; name: string } | null;
+    unitPrice: number;
+    isSlice: boolean;
+  }[] = [];
   for (const item of newInputs) {
     const product = productMap.get(item.productId ?? "");
     if (!product) return { ok: false, error: "Товар не найден — обновите страницу" };
+    const name = pickTranslation(product.translations, orderLocale, ["name"] as const).values.name || product.slug;
+    if (item.isSlice) {
+      // Куски: только у товаров «продаётся кусками», цена — цена куска
+      if (!product.sellBySlice || product.slicePrice == null) return { ok: false, error: `«${name}» не продаётся кусками` };
+      newMeta.push({ productId: product.id, name, variant: null, unitPrice: toNumber(product.slicePrice), isSlice: true });
+      continue;
+    }
     const variants = parseVariants(product.variants);
     const variant = item.variantKey ? variants.find((v) => v.key === item.variantKey) : variants[0];
     if (variants.length > 0 && !variant) return { ok: false, error: "Выберите вариант товара" };
     newMeta.push({
       productId: product.id,
-      name: pickTranslation(product.translations, orderLocale, ["name"] as const).values.name || product.slug,
+      name,
       variant: variant ? { key: variant.key, name: pickLocalized(variant.names, orderLocale, variant.key) } : null,
       unitPrice: Math.max(toNumber(product.price) + (variant?.priceDelta ?? 0), 0),
+      isSlice: false,
     });
   }
 
@@ -154,8 +166,12 @@ export async function updateOrderContent(id: string, raw: unknown): Promise<Acti
   }
   newMeta.forEach((m, i) => {
     const qty = lines.filter((l) => !l.id)[i].qty;
-    changes.push(`добавлено: ${m.name}${m.variant ? ` (${m.variant.name})` : ""} × ${qty}`);
+    changes.push(`добавлено: ${m.name}${m.variant ? ` (${m.variant.name})` : ""} × ${qty}${m.isSlice ? " кус." : ""}`);
   });
+  const newAddress = addressColumns(input.fulfillment === "DELIVERY" ? input : null);
+  const oldAddressText = orderAddressText(order, undefined, { intercom: true });
+  const newAddressText = orderAddressText(newAddress, undefined, { intercom: true });
+  if (oldAddressText !== newAddressText) changes.push(`адрес: ${newAddressText || "—"}`);
   if (toNumber(order.total) !== totals.total) changes.push(`сумма: ${toNumber(order.total)} → ${totals.total} MDL`);
   const note = [`Изменено: ${staff.name}`, ...changes, input.note || ""].filter(Boolean).join("; ").slice(0, 1000);
 
@@ -173,6 +189,7 @@ export async function updateOrderContent(id: string, raw: unknown): Promise<Acti
             productId: meta.productId,
             nameSnapshot: meta.name,
             variantSnapshot: meta.variant ?? undefined,
+            isSlice: meta.isSlice,
             qty: line.qty,
             unitPrice: line.unitPrice,
             lineTotal: line.lineTotal,
@@ -184,10 +201,11 @@ export async function updateOrderContent(id: string, raw: unknown): Promise<Acti
       where: { id },
       data: {
         customerName: input.customerName,
-        phone: input.phone,
+        // Пусто — телефон не меняется (в т. ч. у заказа в зале без телефона)
+        phone: input.phone || order.phone,
         email: input.email || null,
         fulfillment: input.fulfillment,
-        address: input.fulfillment === "DELIVERY" ? input.address || null : null,
+        ...newAddress,
         comment: input.comment || null,
         paymentMethod: input.paymentMethod,
         subtotal: totals.subtotal,

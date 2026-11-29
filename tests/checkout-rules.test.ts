@@ -39,7 +39,7 @@ describe("телефон: +373 или 0 (Молдова и Приднестро�
     expect(bad.error?.issues[0].message).toBe("validation.phoneInvalid");
   });
 
-  it("для доставки нужен адрес", () => {
+  it("для доставки нужны улица и дом", () => {
     const result = checkoutSchema.safeParse({
       customerName: "Ion",
       phone: "069123456",
@@ -47,7 +47,7 @@ describe("телефон: +373 или 0 (Молдова и Приднестро�
       items: [{ productId: "p", qty: 1 }],
     });
     expect(result.success).toBe(false);
-    expect(result.error?.issues.map((i) => i.message)).toContain("validation.addressRequired");
+    expect(result.error?.issues.map((i) => i.message)).toEqual(["validation.streetRequired", "validation.houseRequired"]);
   });
 });
 

@@ -1,8 +1,15 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
+import { Suspense } from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { AutoPrintOnOpen, PrintReceiptButton } from "@/components/admin/print-receipt-button";
+import { isPlaceholderPhone } from "@/lib/staff-order-utils";
+import { addressPartsOf, emptyAddress, orderAddressText, type AddressValue } from "@/lib/address";
 import { prisma } from "@/lib/prisma";
 import { formatMoney, formatDateTime, toNumber } from "@/lib/format";
 import {
   FULFILLMENT_LABELS,
+  ORDER_SOURCE_LABELS,
   ORDER_STATUS_COLORS,
   ORDER_STATUS_LABELS,
   PAYMENT_METHOD_LABELS,
@@ -52,8 +59,15 @@ export default async function AdminOrderDetailPage({
         </Badge>
       </div>
 
+      <Suspense>
+        <AutoPrintOnOpen orderId={order.id} />
+      </Suspense>
       <div className="flex flex-wrap items-start gap-2">
         <OrderActions id={order.id} status={order.status} />
+        <PrintReceiptButton orderId={order.id} size="lg" />
+        <Link href={`/admin/receipt/${order.id}`} target="_blank" className={buttonVariants({ variant: "ghost", size: "lg" })}>
+          Открыть чек
+        </Link>
         {editable && (
           <OrderEditor
             key={order.updatedAt.toISOString()}
@@ -61,10 +75,14 @@ export default async function AdminOrderDetailPage({
             order={{
               id: order.id,
               customerName: order.customerName,
-              phone: order.phone,
+              phone: isPlaceholderPhone(order.phone) ? "" : order.phone,
               email: order.email ?? "",
               fulfillment: order.fulfillment,
-              address: order.address ?? "",
+              // У старых заказов адрес был одной строкой — переносим его в «Улица»
+              address:
+                order.addressStreet || order.addressHouse
+                  ? (addressPartsOf(order) as AddressValue)
+                  : { ...emptyAddress(), street: order.address ?? "" },
               comment: order.comment ?? "",
               paymentMethod: order.paymentMethod,
               deliveryFee: toNumber(order.deliveryFee),
@@ -72,6 +90,7 @@ export default async function AdminOrderDetailPage({
                 id: i.id,
                 name: i.nameSnapshot,
                 variant: (i.variantSnapshot as { name?: string } | null)?.name ?? null,
+                isSlice: i.isSlice,
                 qty: i.qty,
                 unitPrice: toNumber(i.unitPrice),
                 lineTotal: toNumber(i.lineTotal),
@@ -88,7 +107,7 @@ export default async function AdminOrderDetailPage({
             {order.items.map((item) => (
               <div key={item.id} className="flex justify-between">
                 <span>
-                  {item.nameSnapshot} × {item.qty}
+                  {item.nameSnapshot} × {item.qty}{item.isSlice && " кус."}
                   {item.variantSnapshot && (
                     <span className="text-muted-foreground">
                       {" "}
@@ -133,14 +152,18 @@ export default async function AdminOrderDetailPage({
           <CardHeader><CardTitle>Клиент и доставка</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
             <Row label="Имя" value={order.customerName} />
-            <Row label="Телефон" value={order.phone} />
+            <Row label="Телефон" value={isPlaceholderPhone(order.phone) ? "— (без телефона)" : order.phone} />
+            {order.source !== "SITE" && (
+              <Row label="Источник" value={`${ORDER_SOURCE_LABELS[order.source]}${order.createdByName ? ` · оформил(а) ${order.createdByName}` : ""}`} />
+            )}
             {order.email && <Row label="Email" value={order.email} />}
             <Row label="Язык клиента" value={isLocale(order.locale) ? LOCALE_LABELS[order.locale] : order.locale} />
             <Row label="Способ получения" value={FULFILLMENT_LABELS[order.fulfillment]} />
             {order.deliveryZoneName && (
               <Row label="Район" value={[order.deliveryCityName, order.deliveryZoneName].filter(Boolean).join(", ")} />
             )}
-            {order.address && <Row label="Адрес" value={order.address} />}
+            {orderAddressText(order) && <Row label="Адрес" value={orderAddressText(order)} />}
+            {order.addressIntercom && <Row label="Домофон / код" value={order.addressIntercom} />}
             {order.ageConfirmed && <Row label="18+" value="Клиент подтвердил возраст — проверьте документ при выдаче" />}
             <Row label="Оплата" value={PAYMENT_METHOD_LABELS[order.paymentMethod]} />
             {order.comment && <Row label="Комментарий" value={order.comment} />}

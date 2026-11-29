@@ -73,6 +73,12 @@ export const productSchema = z
     isSpicy: z.boolean().default(false),
     isActive: z.boolean().default(true),
     isFeatured: z.boolean().default(false),
+    /** false — только через админку (в зале), на сайте не виден */
+    showOnSite: z.boolean().default(true),
+    /** Пицца кусками — только в зале */
+    sellBySlice: z.boolean().default(false),
+    sliceCount: z.coerce.number().int().min(2, "Кусков — от 2").max(16, "Кусков — не больше 16").nullable().optional(),
+    slicePrice: z.coerce.number().positive("Цена куска должна быть больше нуля").nullable().optional(),
     sku: text(100),
     sortOrder: z.coerce.number().int().default(0),
     stock: z.coerce.number().int().nullable().optional(),
@@ -86,6 +92,10 @@ export const productSchema = z
       en: productTranslationSchema,
       it: productTranslationSchema,
     }),
+  })
+  .refine((d) => !d.sellBySlice || (d.sliceCount != null && d.slicePrice != null), {
+    message: "Для продажи кусками укажите число кусков и цену куска",
+    path: ["slicePrice"],
   })
   .refine((d) => LOCALES.some((l) => d.translations[l].name.length >= 2), {
     message: "Укажите название хотя бы на одном языке (лучше — на румынском)",
@@ -218,6 +228,8 @@ export const settingsSchema = z.object({
   homeShowShortAnswer: z.boolean().default(false),
   homeShowStory: z.boolean().default(false),
   homeShowInfo: z.boolean().default(true),
+  receiptWidth: z.coerce.number().refine((v) => v === 58 || v === 80, "58 или 80 мм").default(80),
+  receiptFooter: z.string().trim().max(200).optional().or(z.literal("")),
   copyright: localizedTextSchema(300),
   analyticsId: z
     .string()
@@ -239,8 +251,29 @@ const cartItemSchema = z.object({
   qty: z.coerce.number().int().positive().max(50),
 });
 
-export const checkoutSchema = z
-  .object({
+/** Части адреса доставки (улица и дом обязательны — проверка ниже, только для доставки) */
+const addressPartsShape = {
+  street: z.string().trim().max(150).optional().or(z.literal("")),
+  house: z.string().trim().max(20).optional().or(z.literal("")),
+  apartment: z.string().trim().max(20).optional().or(z.literal("")),
+  entrance: z.string().trim().max(20).optional().or(z.literal("")),
+  floor: z.string().trim().max(10).optional().or(z.literal("")),
+  intercom: z.string().trim().max(30).optional().or(z.literal("")),
+};
+
+type WithAddress = { fulfillment: string; street?: string; house?: string };
+
+/** Для доставки: улица (от 2 символов) и дом обязательны */
+function refineAddress<T extends z.ZodType<WithAddress>>(schema: T, messages: { street: string; house: string }) {
+  return schema.superRefine((data, ctx) => {
+    if (data.fulfillment !== "DELIVERY") return;
+    if ((data.street ?? "").trim().length < 2) ctx.addIssue({ code: "custom", message: messages.street, path: ["street"] });
+    if ((data.house ?? "").trim().length < 1) ctx.addIssue({ code: "custom", message: messages.house, path: ["house"] });
+  });
+}
+
+export const checkoutSchema = refineAddress(
+  z.object({
     locale: localeSchema.default("ro"),
     customerName: z.string().trim().min(2, "validation.nameRequired").max(200),
     phone: z
@@ -251,17 +284,15 @@ export const checkoutSchema = z
     email: z.string().trim().email("validation.emailInvalid").optional().or(z.literal("")),
     fulfillment: fulfillmentSchema,
     zoneId: z.string().max(100).optional().or(z.literal("")),
-    address: z.string().trim().max(500).optional().or(z.literal("")),
+    ...addressPartsShape,
     comment: z.string().trim().max(1000).optional().or(z.literal("")),
     paymentMethod: paymentMethodSchema.default("CASH"),
     ageConfirmed: z.boolean().optional().default(false),
     promoCode: z.string().trim().max(50).optional().or(z.literal("")),
     items: z.array(cartItemSchema).min(1, "validation.cartEmpty").max(50),
-  })
-  .refine((data) => data.fulfillment !== "DELIVERY" || (data.address ?? "").length > 3, {
-    message: "validation.addressRequired",
-    path: ["address"],
-  });
+  }),
+  { street: "validation.streetRequired", house: "validation.houseRequired" }
+);
 
 export type CheckoutInput = z.input<typeof checkoutSchema>;
 
@@ -306,16 +337,18 @@ export const userUpdateSchema = z.object({
 
 /* ─────────────── Редактирование заказа (админка) ─────────────── */
 
-export const orderEditSchema = z.object({
+export const orderEditSchema = refineAddress(
+  z.object({
   customerName: z.string().trim().min(2, "Имя — минимум 2 символа").max(200),
+  /** Пусто — у заказа в зале без телефона телефон не меняется */
   phone: z
     .string()
     .trim()
-    .refine(isValidMoldovanPhone, "Телефон: +373XXXXXXXX или 0XXXXXXXX")
-    .transform((value) => normalizeMoldovanPhone(value)!),
+    .refine((v) => v === "" || isValidMoldovanPhone(v), "Телефон: +373XXXXXXXX или 0XXXXXXXX")
+    .transform((value) => (value === "" ? "" : normalizeMoldovanPhone(value)!)),
   email: z.string().trim().email("Неверный email").optional().or(z.literal("")),
   fulfillment: fulfillmentSchema,
-  address: z.string().trim().max(500).optional().or(z.literal("")),
+  ...addressPartsShape,
   comment: z.string().trim().max(1000).optional().or(z.literal("")),
   paymentMethod: paymentMethodSchema,
   deliveryFee: z.coerce.number().min(0).max(100000),
@@ -326,12 +359,16 @@ export const orderEditSchema = z.object({
         id: z.string().optional().nullable(),
         productId: z.string().optional().nullable(),
         variantKey: z.string().max(40).optional().nullable(),
+        /** Куски пиццы (только в зале) */
+        isSlice: z.boolean().optional().default(false),
         qty: z.coerce.number().int().min(1).max(50),
       })
     )
     .min(1, "В заказе должна остаться хотя бы одна позиция")
     .max(50),
-});
+  }),
+  { street: "Укажите улицу", house: "Укажите номер дома" }
+);
 
 /* ─────────────── Клиенты (админка) ─────────────── */
 
@@ -377,4 +414,61 @@ export const locationSchema = z
 export const locationImageSchema = z.object({
   url: z.string().trim().min(1, "Загрузите фото").max(1000),
   caption: localizedTextSchema(200),
+});
+
+/* ─────────────── Новый заказ из админки (телефон / в зале) ─────────────── */
+
+export const staffOrderItemSchema = z.object({
+  productId: z.string().min(1).max(100),
+  variantKey: z.string().max(40).optional().nullable(),
+  qty: z.coerce.number().int().min(1).max(50),
+  /** Куски пиццы — только в зале */
+  isSlice: z.boolean().optional().default(false),
+});
+
+export const staffOrderSchema = refineAddress(
+  z.object({
+    source: z.enum(["PHONE", "IN_STORE"]),
+    customerName: z.string().trim().max(200).optional().or(z.literal("")),
+    phone: z.string().trim().max(30).optional().or(z.literal("")),
+    fulfillment: fulfillmentSchema,
+    zoneId: z.string().max(100).optional().or(z.literal("")),
+    /** Пусто — по тарифу района */
+    deliveryFee: z.coerce.number().min(0).max(100000).nullable().optional(),
+    ...addressPartsShape,
+    comment: z.string().trim().max(1000).optional().or(z.literal("")),
+    paymentMethod: paymentMethodSchema.default("CASH"),
+    /** Оператор проверил возраст (для алкоголя) */
+    ageChecked: z.boolean().optional().default(false),
+    /** Сразу подтвердить заказ */
+    confirm: z.boolean().optional().default(true),
+    items: z.array(staffOrderItemSchema).min(1, "Добавьте хотя бы один товар").max(50),
+  }),
+  { street: "Укажите улицу", house: "Укажите номер дома" }
+).superRefine((d, ctx) => {
+  // Телефон и имя нужны для заказа по телефону и для доставки; в зале — по желанию
+  const needContact = d.source === "PHONE" || d.fulfillment === "DELIVERY";
+  const phone = d.phone ?? "";
+  if (phone ? !isValidMoldovanPhone(phone) : needContact) {
+    ctx.addIssue({ code: "custom", message: "Телефон: +373XXXXXXXX или 0XXXXXXXX", path: ["phone"] });
+  }
+  if (needContact && (d.customerName ?? "").trim().length < 2) {
+    ctx.addIssue({ code: "custom", message: "Укажите имя клиента", path: ["customerName"] });
+  }
+});
+
+export type StaffOrderInput = z.input<typeof staffOrderSchema>;
+
+/* ─────────────── Личные уведомления сотрудника ─────────────── */
+
+export const staffNotifySchema = z.object({
+  telegramChatId: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^-?\d{4,20}$/.test(v), "Chat ID — число (у групп начинается с «-»)")
+    .optional()
+    .default(""),
+  notifyEmail: z.string().trim().toLowerCase().email("Неверный email").optional().or(z.literal("")),
+  notifyNewOrders: z.boolean().default(false),
+  notifyCancelled: z.boolean().default(false),
 });

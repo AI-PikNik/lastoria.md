@@ -1,0 +1,460 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Check, Loader2, Minus, Phone, Plus, Search, Store, Trash2, UserCheck, X } from "lucide-react";
+import Image from "@/components/ui/safe-image";
+import { createStaffOrder, findCustomerByPhone, previewStaffOrder, type StaffPricing } from "@/lib/actions/staff-orders";
+import { formatMoney } from "@/lib/format";
+import { isValidMoldovanPhone } from "@/lib/phone";
+import { cn } from "@/lib/utils";
+import type { ProductPickerOption } from "@/lib/admin-data";
+import type { DeliveryCityView } from "@/lib/delivery";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { emptyAddress, type AddressValue } from "@/lib/address";
+import { AddressFields } from "./address-fields";
+import { Segmented } from "./analytics-controls";
+
+interface Line {
+  key: string;
+  productId: string;
+  variantKey: string | null;
+  isSlice: boolean;
+  qty: number;
+  label: string;
+  /** Цена до акций — пока сервер не пересчитал */
+  basePrice: number;
+}
+
+const money = (v: number) => formatMoney(v, "admin");
+const lineKey = (productId: string, variantKey: string | null, isSlice: boolean) => `${productId}:${variantKey ?? ""}:${isSlice ? "s" : ""}`;
+
+export function NewOrderForm({ products, cities }: { products: ProductPickerOption[]; cities: DeliveryCityView[] }) {
+  const router = useRouter();
+  const [lines, setLines] = React.useState<Line[]>([]);
+  const [query, setQuery] = React.useState("");
+  const [group, setGroup] = React.useState<string>("all");
+  const [choosing, setChoosing] = React.useState<ProductPickerOption | null>(null);
+  const [pricing, setPricing] = React.useState<StaffPricing | null>(null);
+  const [pricingBusy, setPricingBusy] = React.useState(false);
+
+  const [source, setSource] = React.useState<"PHONE" | "IN_STORE">("PHONE");
+  const [fulfillment, setFulfillment] = React.useState<"PICKUP" | "DELIVERY">("PICKUP");
+  const [phone, setPhone] = React.useState("");
+  const [name, setName] = React.useState("");
+  const [known, setKnown] = React.useState<{ orders: number } | null>(null);
+  const [zoneId, setZoneId] = React.useState("");
+  const [address, setAddress] = React.useState<AddressValue>(emptyAddress());
+  const [feeOverride, setFeeOverride] = React.useState("");
+  const [payment, setPayment] = React.useState<"CASH" | "CARD_ON_DELIVERY">("CASH");
+  const [comment, setComment] = React.useState("");
+  const [ageChecked, setAgeChecked] = React.useState(false);
+  const [confirm, setConfirm] = React.useState(true);
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [pending, setPending] = React.useState(false);
+
+  const groups = React.useMemo(() => {
+    const map = new Map<string, string>();
+    products.forEach((p) => map.set(p.categoryId, p.categoryName));
+    return [...map.entries()];
+  }, [products]);
+
+  const visible = products.filter((p) => {
+    if (group !== "all" && p.categoryId !== group) return false;
+    const q = query.trim().toLowerCase();
+    return !q || p.name.toLowerCase().includes(q) || p.categoryName.toLowerCase().includes(q);
+  });
+
+  // Пересчёт цен и акций на сервере (с паузой, чтобы не дёргать на каждое нажатие)
+  React.useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      if (lines.length === 0) {
+        setPricing(null);
+        return;
+      }
+      setPricingBusy(true);
+      try {
+        const result = await previewStaffOrder(lines.map((l) => ({ productId: l.productId, variantKey: l.variantKey, qty: l.qty, isSlice: l.isSlice })));
+        if (!cancelled) setPricing(result);
+      } finally {
+        if (!cancelled) setPricingBusy(false);
+      }
+    }, lines.length ? 300 : 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [lines]);
+
+  // Постоянный клиент: имя и последний адрес по номеру телефона
+  React.useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      if (!isValidMoldovanPhone(phone)) {
+        setKnown(null);
+        return;
+      }
+      const customer = await findCustomerByPhone(phone);
+      if (cancelled || !customer) return;
+      setKnown({ orders: customer.orders });
+      setName((prev) => prev || customer.name);
+      if (customer.address) {
+        setAddress((prev) => (prev.street || prev.house ? prev : { ...emptyAddress(), ...(customer.address as Partial<AddressValue>) }));
+      }
+      if (customer.zoneId) setZoneId((prev) => prev || customer.zoneId!);
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [phone]);
+
+  const add = (product: ProductPickerOption, variantKey: string | null, isSlice: boolean) => {
+    const key = lineKey(product.id, variantKey, isSlice);
+    const variant = product.variants.find((v) => v.key === variantKey);
+    setLines((prev) => {
+      const existing = prev.find((l) => l.key === key);
+      if (existing) return prev.map((l) => (l.key === key ? { ...l, qty: Math.min(50, l.qty + 1) } : l));
+      return [
+        ...prev,
+        {
+          key,
+          productId: product.id,
+          variantKey,
+          isSlice,
+          qty: 1,
+          label: isSlice ? `${product.name} — кусок` : variant ? `${product.name} (${variant.name})` : product.name,
+          basePrice: isSlice ? product.slice!.price : product.price + (variant?.priceDelta ?? 0),
+        },
+      ];
+    });
+  };
+
+  const tap = (product: ProductPickerOption) => {
+    if (product.variants.length > 0 || product.slice) setChoosing(product);
+    else add(product, null, false);
+  };
+
+  const changeQty = (key: string, delta: number) =>
+    setLines((prev) => prev.flatMap((l) => (l.key !== key ? [l] : l.qty + delta <= 0 ? [] : [{ ...l, qty: Math.min(50, l.qty + delta) }])));
+
+  const zones = cities.flatMap((c) => c.zones.map((z) => ({ ...z, city: c.name })));
+  const zone = zones.find((z) => z.id === zoneId);
+  const itemsTotal = pricing?.total ?? lines.reduce((s, l) => s + l.basePrice * l.qty, 0);
+  const tariffFee = zone ? (zone.freeFrom && itemsTotal >= zone.freeFrom ? 0 : zone.fee) : 0;
+  const deliveryFee = fulfillment === "DELIVERY" ? (feeOverride !== "" ? Number(feeOverride) || 0 : tariffFee) : 0;
+  const total = itemsTotal + deliveryFee;
+  const hasSlices = lines.some((l) => l.isSlice);
+  const count = lines.reduce((s, l) => s + l.qty, 0);
+
+  const submit = async () => {
+    if (lines.length === 0) {
+      toast.error("Добавьте товары");
+      return;
+    }
+    setPending(true);
+    setErrors({});
+    const result = await createStaffOrder({
+      source,
+      customerName: name,
+      phone,
+      fulfillment: source === "IN_STORE" ? "PICKUP" : fulfillment,
+      zoneId,
+      deliveryFee: fulfillment === "DELIVERY" && feeOverride !== "" ? Number(feeOverride) : null,
+      ...address,
+      comment,
+      paymentMethod: payment,
+      ageChecked,
+      confirm,
+      items: lines.map((l) => ({ productId: l.productId, variantKey: l.variantKey, qty: l.qty, isSlice: l.isSlice })),
+    });
+    if (!result.ok) {
+      setPending(false);
+      setErrors(result.fieldErrors ?? {});
+      toast.error(result.error);
+      return;
+    }
+    toast.success(result.confirmed ? "Заказ оформлен и подтверждён" : "Заказ оформлен");
+    // Подтверждённый заказ печатается автоматически, если на устройстве включена автопечать
+    router.push(`/admin/orders/${result.id}${result.confirmed ? "?print=auto" : ""}`);
+  };
+
+  return (
+    <div className="grid gap-5 pb-28 lg:grid-cols-[1fr_400px] lg:items-start lg:pb-0">
+      {/* ── Товары ── (min-w-0: строка групп прокручивается, а не растягивает колонку) */}
+      <section className="min-w-0 space-y-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск товара" className="h-12 pl-10 text-base" aria-label="Поиск товара" />
+          {query && (
+            <button type="button" onClick={() => setQuery("")} className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full hover:bg-surface" aria-label="Очистить поиск">
+              <X className="size-5" />
+            </button>
+          )}
+        </div>
+        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          {[["all", "Все"] as const, ...groups].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setGroup(id)}
+              className={cn(
+                "h-10 shrink-0 rounded-full border-2 px-4 text-sm font-semibold",
+                group === id ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card"
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+          {visible.map((product) => {
+            const inOrder = lines.filter((l) => l.productId === product.id).reduce((s, l) => s + l.qty, 0);
+            return (
+              <li key={product.id}>
+                <button
+                  type="button"
+                  onClick={() => tap(product)}
+                  className={cn(
+                    "relative flex h-full w-full flex-col overflow-hidden rounded-xl border-2 bg-card text-left transition-colors active:scale-[0.98]",
+                    inOrder ? "border-primary" : "border-border hover:border-border-strong"
+                  )}
+                >
+                  <span className="relative block aspect-[4/3] bg-muted">
+                    {product.imageUrl && <Image src={product.imageUrl} alt="" fill sizes="(max-width: 640px) 50vw, 200px" className="object-cover" />}
+                    {inOrder > 0 && (
+                      <span className="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+                        {inOrder}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex flex-1 flex-col gap-0.5 p-2.5">
+                    <span className="text-sm font-semibold leading-tight">{product.name}</span>
+                    <span className="mt-auto text-sm text-muted-foreground">
+                      {money(product.price)}
+                      {product.slice && ` · кусок ${money(product.slice.price)}`}
+                    </span>
+                    <span className="flex flex-wrap gap-1">
+                      {!product.showOnSite && <span className="rounded bg-surface px-1.5 text-[11px] font-medium">в зале</span>}
+                      {product.ageRestricted && <span className="rounded bg-charcoal px-1.5 text-[11px] font-medium text-cream">18+</span>}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+          {visible.length === 0 && <li className="col-span-full py-6 text-center text-sm text-muted-foreground">Ничего не найдено</li>}
+        </ul>
+      </section>
+
+      {/* ── Заказ ── */}
+      <section id="order-panel" className="min-w-0 space-y-4 rounded-xl border-2 border-border-strong bg-card p-4 lg:sticky lg:top-4">
+        <h2 className="text-lg font-semibold">Заказ {count > 0 && `· ${count} шт.`}</h2>
+
+        {lines.length === 0 ? (
+          <p className="rounded-lg border-2 border-dashed border-border-strong p-4 text-center text-sm text-muted-foreground">Нажмите на товар слева, чтобы добавить</p>
+        ) : (
+          <ul className="divide-y divide-border rounded-lg border border-border">
+            {lines.map((line) => (
+              <li key={line.key} className="flex items-center gap-2 px-2.5 py-2">
+                <span className="min-w-0 flex-1 text-sm">
+                  <span className="font-medium">{line.label}</span>
+                  <span className="block text-xs text-muted-foreground">{money(line.basePrice)} / {line.isSlice ? "кусок" : "шт."}</span>
+                </span>
+                <div className="flex items-center rounded-lg border-2 border-border-strong bg-white">
+                  <button type="button" onClick={() => changeQty(line.key, -1)} className="flex size-10 items-center justify-center hover:bg-muted" aria-label="Меньше">
+                    {line.qty === 1 ? <Trash2 className="size-4 text-destructive" /> : <Minus className="size-4" />}
+                  </button>
+                  <span className="w-8 text-center font-semibold tabular-nums">{line.qty}</span>
+                  <button type="button" onClick={() => changeQty(line.key, 1)} className="flex size-10 items-center justify-center hover:bg-muted" aria-label="Больше">
+                    <Plus className="size-4" />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="space-y-3">
+          <Segmented
+            label="Источник заказа"
+            value={source}
+            onChange={(v) => {
+              setSource(v);
+              if (v === "IN_STORE") setFulfillment("PICKUP");
+            }}
+            options={[
+              { value: "PHONE", label: "📞 По телефону" },
+              { value: "IN_STORE", label: "🏠 На месте" },
+            ]}
+          />
+          {source === "PHONE" && hasSlices && (
+            <p className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">Куски пиццы продаются только в зале — уберите их или выберите «На месте».</p>
+          )}
+          {source === "PHONE" && (
+            <Segmented
+              label="Способ получения"
+              value={fulfillment}
+              onChange={setFulfillment}
+              options={[
+                { value: "PICKUP", label: "Самовывоз" },
+                { value: "DELIVERY", label: "Доставка" },
+              ]}
+            />
+          )}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          <label className="block space-y-1 text-sm font-medium">
+            <span className="flex items-center gap-1.5"><Phone className="size-4" /> Телефон {source === "PHONE" || fulfillment === "DELIVERY" ? "*" : "(необязательно)"}</span>
+            <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="069 123 456" className="h-11" aria-invalid={!!errors.phone} />
+            {errors.phone && <span className="block text-xs text-destructive">{errors.phone}</span>}
+            {known && (
+              <span className="flex items-center gap-1 text-xs text-success">
+                <UserCheck className="size-3.5" /> Постоянный клиент · заказов: {known.orders}
+              </span>
+            )}
+          </label>
+          <label className="block space-y-1 text-sm font-medium">
+            Имя {source === "PHONE" || fulfillment === "DELIVERY" ? "*" : "(необязательно)"}
+            <Input value={name} onChange={(e) => setName(e.target.value)} className="h-11" aria-invalid={!!errors.customerName} />
+            {errors.customerName && <span className="block text-xs text-destructive">{errors.customerName}</span>}
+          </label>
+        </div>
+
+        {source === "PHONE" && fulfillment === "DELIVERY" && (
+          <div className="space-y-3 rounded-lg bg-surface/60 p-3">
+            {zones.length > 0 && (
+              <label className="block space-y-1 text-sm font-medium">
+                Район *
+                <NativeSelect value={zoneId} onChange={(e) => setZoneId(e.target.value)} aria-invalid={!!errors.zoneId}>
+                  <option value="">— выберите район —</option>
+                  {zones.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {cities.length > 1 ? `${z.city}: ` : ""}
+                      {z.name} — {z.fee > 0 ? money(z.fee) : "бесплатно"}
+                    </option>
+                  ))}
+                </NativeSelect>
+                {errors.zoneId && <span className="block text-xs text-destructive">{errors.zoneId}</span>}
+              </label>
+            )}
+            <AddressFields value={address} onChange={setAddress} errors={errors} />
+            <label className="block space-y-1 text-sm font-medium">
+              Стоимость доставки, MDL
+              <Input type="number" min={0} inputMode="decimal" value={feeOverride} onChange={(e) => setFeeOverride(e.target.value)} placeholder={zone ? `по тарифу: ${tariffFee}` : "0"} />
+            </label>
+          </div>
+        )}
+
+        <label className="block space-y-1 text-sm font-medium">
+          Оплата
+          <NativeSelect value={payment} onChange={(e) => setPayment(e.target.value as typeof payment)}>
+            <option value="CASH">Наличными</option>
+            <option value="CARD_ON_DELIVERY">Картой</option>
+          </NativeSelect>
+        </label>
+        <label className="block space-y-1 text-sm font-medium">
+          Комментарий (для кухни / курьера)
+          <Textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} />
+        </label>
+
+        {pricing?.requiresAgeCheck && (
+          <label className={cn("flex items-start gap-3 rounded-lg border-2 p-3 text-sm", ageChecked ? "border-success bg-success/10" : "border-destructive bg-destructive/5")}>
+            <Checkbox checked={ageChecked} onCheckedChange={(v) => setAgeChecked(v === true)} />
+            <span>
+              <b>Возраст проверен (18+)</b>
+              <span className="block text-xs text-muted-foreground">В заказе алкоголь</span>
+            </span>
+          </label>
+        )}
+        <label className="flex items-start gap-3 rounded-lg border-2 border-border-strong p-3 text-sm">
+          <Checkbox checked={confirm} onCheckedChange={(v) => setConfirm(v === true)} />
+          <span>
+            <b>Сразу подтвердить</b>
+            <span className="block text-xs text-muted-foreground">Снимите, чтобы заказ попал в «Ожидают подтверждения»</span>
+          </span>
+        </label>
+
+        <dl className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm">
+          {pricing && pricing.discountTotal > 0 && (
+            <>
+              <div className="flex justify-between"><dt>Товары</dt><dd>{money(pricing.subtotal)}</dd></div>
+              <div className="flex justify-between text-success"><dt>Скидка {pricing.promoNames.length > 0 && `(${pricing.promoNames.join(", ")})`}</dt><dd>−{money(pricing.discountTotal)}</dd></div>
+            </>
+          )}
+          {fulfillment === "DELIVERY" && source === "PHONE" && <div className="flex justify-between"><dt>Доставка</dt><dd>{money(deliveryFee)}</dd></div>}
+          <div className="flex items-center justify-between text-lg font-bold">
+            <dt className="flex items-center gap-2">Итого {pricingBusy && <Loader2 className="size-4 animate-spin text-muted-foreground" />}</dt>
+            <dd>{money(total)}</dd>
+          </div>
+        </dl>
+
+        <Button size="lg" className="hidden w-full lg:flex" onClick={submit} disabled={pending || lines.length === 0}>
+          {pending ? <Loader2 className="animate-spin" /> : <Check />} Оформить заказ
+        </Button>
+      </section>
+
+      {/* Телефон/планшет: итог и кнопка всегда под рукой */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t-2 border-border-strong bg-card p-3 shadow-lg lg:hidden">
+        <button type="button" onClick={() => document.getElementById("order-panel")?.scrollIntoView({ behavior: "smooth" })} className="min-w-0 flex-1 text-left">
+          <span className="block text-xs text-muted-foreground">{count} шт. · к заказу ↓</span>
+          <span className="block text-lg font-bold">{money(total)}</span>
+        </button>
+        <Button size="lg" onClick={submit} disabled={pending || lines.length === 0}>
+          {pending ? <Loader2 className="animate-spin" /> : <Check />} Оформить
+        </Button>
+      </div>
+
+      {/* Выбор варианта или кусков */}
+      <Dialog open={choosing !== null} onOpenChange={(open) => !open && setChoosing(null)}>
+        <DialogContent className="max-w-md">
+          {choosing && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{choosing.name}</DialogTitle>
+              </DialogHeader>
+              <div className="grid gap-2">
+                {choosing.variants.length > 0
+                  ? choosing.variants.map((v) => (
+                      <Button key={v.key} variant="outline" size="lg" className="justify-between" onClick={() => { add(choosing, v.key, false); setChoosing(null); }}>
+                        <span>{v.name}</span>
+                        <span>{money(choosing.price + v.priceDelta)}</span>
+                      </Button>
+                    ))
+                  : (
+                    <Button variant="outline" size="lg" className="justify-between" onClick={() => { add(choosing, null, false); setChoosing(null); }}>
+                      <span>Целиком</span>
+                      <span>{money(choosing.price)}</span>
+                    </Button>
+                  )}
+                {choosing.slice && (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="justify-between"
+                    disabled={source !== "IN_STORE"}
+                    onClick={() => { add(choosing, null, true); setChoosing(null); }}
+                  >
+                    <span className="flex items-center gap-2"><Store className="size-4" /> Кусок (1/{choosing.slice.count})</span>
+                    <span>{money(choosing.slice.price)}</span>
+                  </Button>
+                )}
+                {choosing.slice && source !== "IN_STORE" && (
+                  <p className="text-xs text-muted-foreground">Куски — только для заказов «На месте».</p>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

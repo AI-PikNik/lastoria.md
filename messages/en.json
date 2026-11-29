@@ -185,7 +185,15 @@
     "submit": "Place order",
     "submitting": "Sending…",
     "success": "Order received! Expect a call from our operator",
-    "noZones": "Delivery is unavailable right now — please choose pickup."
+    "noZones": "Delivery is unavailable right now — please choose pickup.",
+    "street": "Street",
+    "house": "House / building",
+    "apartment": "Apartment",
+    "entrance": "Entrance",
+    "floor": "Floor",
+    "intercom": "Intercom / code",
+    "optional": "optional",
+    "streetPlaceholder": "Ștefan cel Mare St."
   },
   "validation": {
     "nameRequired": "Please enter your name",
@@ -199,7 +207,9 @@
     "tooMany": "Too many attempts. Please try again a bit later.",
     "unavailable": "Items in your cart are no longer available. Please refresh your cart.",
     "checkForm": "Please check the form",
-    "generic": "Something went wrong. Please try again."
+    "generic": "Something went wrong. Please try again.",
+    "streetRequired": "Enter the street",
+    "houseRequired": "Enter the house number"
   },
   "order": {
     "title": "Order #{number}",
@@ -226,7 +236,8 @@
       "COMPLETED": "Completed",
       "CANCELLED": "Cancelled"
     },
-    "pageTitle": "Order status"
+    "pageTitle": "Order status",
+    "slices": "slices"
   },
   "ageGate": {
     "title": "Age confirmation 18+",
@@ -386,5 +397,11 @@
         "a": "{hours}."
       }
     }
+  },
+  "addressShort": {
+    "apartment": "apt.",
+    "entrance": "entrance",
+    "floor": "floor",
+    "intercom": "intercom"
   }
 }

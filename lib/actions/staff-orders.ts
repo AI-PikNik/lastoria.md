@@ -1,0 +1,263 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireStaff } from "@/lib/auth-guard";
+import { resolveCartPricing } from "@/lib/cart-server";
+import { isAgeRestricted } from "@/lib/catalog";
+import { computeDeliveryFee } from "@/lib/delivery";
+import { toNumber } from "@/lib/format";
+import { pickLocalized, pickTranslation } from "@/lib/i18n/translate";
+import { parseVariants } from "@/lib/variants";
+import { addressColumns, addressPartsOf, type AddressParts } from "@/lib/address";
+import { normalizeMoldovanPhone } from "@/lib/phone";
+import { flattenZodError, staffOrderSchema, type StaffOrderInput } from "@/lib/validation";
+import { notifyNewOrder } from "@/lib/notifications";
+import { guestPhone } from "@/lib/staff-order-utils";
+import type { Prisma } from "@/lib/generated/prisma/client";
+
+type StaffItem = { productId: string; variantKey?: string | null; qty: number; isSlice?: boolean };
+
+export interface StaffPricedLine {
+  name: string;
+  qty: number;
+  isSlice: boolean;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface StaffPricing {
+  lines: StaffPricedLine[];
+  subtotal: number;
+  discountTotal: number;
+  total: number;
+  promoNames: string[];
+  requiresAgeCheck: boolean;
+  /** Позиции, которые больше нельзя продать (скрыты/удалены) */
+  unavailable: number;
+}
+
+/**
+ * Расчёт заказа из админки: целые товары — с теми же акциями, что на сайте
+ * (включая позиции «только в зале»), куски пиццы — по цене куска, без акций.
+ */
+async function priceStaffItems(items: StaffItem[]) {
+  const whole = items.filter((i) => !i.isSlice);
+  const slices = items.filter((i) => i.isSlice);
+
+  const { productMap, validItems, result, removedProductIds } = await resolveCartPricing(
+    whole.map((i) => ({ productId: i.productId, variantKey: i.variantKey ?? null, qty: i.qty })),
+    null,
+    { staff: true }
+  );
+
+  const sliceProducts = slices.length
+    ? await prisma.product.findMany({
+        where: { id: { in: slices.map((s) => s.productId) }, isActive: true, sellBySlice: true, slicePrice: { not: null } },
+        include: { translations: true, category: true },
+      })
+    : [];
+  const sliceMap = new Map(sliceProducts.map((p) => [p.id, p]));
+
+  const wholeLines = result.items.map((item, index) => {
+    const product = productMap.get(item.productId)!;
+    const variant = parseVariants(product.variants).find((v) => v.key === validItems[index].variantKey);
+    return {
+      productId: product.id,
+      name: pickTranslation(product.translations, "ru", ["name"] as const).values.name || product.slug,
+      variant: variant ? { key: variant.key, name: pickLocalized(variant.names, "ru", variant.key) } : null,
+      qty: item.qty,
+      isSlice: false,
+      unitPrice: item.unitPrice,
+      lineTotal: item.lineTotal,
+      ageRestricted: isAgeRestricted(product),
+    };
+  });
+
+  let unavailable = removedProductIds.length;
+  const sliceLines = slices.flatMap((s) => {
+    const product = sliceMap.get(s.productId);
+    if (!product || product.slicePrice == null) {
+      unavailable += 1;
+      return [];
+    }
+    const unitPrice = toNumber(product.slicePrice);
+    return [
+      {
+        productId: product.id,
+        name: pickTranslation(product.translations, "ru", ["name"] as const).values.name || product.slug,
+        variant: null,
+        qty: s.qty,
+        isSlice: true,
+        unitPrice,
+        lineTotal: Math.round(unitPrice * s.qty * 100) / 100,
+        ageRestricted: isAgeRestricted(product),
+      },
+    ];
+  });
+
+  const slicesTotal = sliceLines.reduce((sum, l) => sum + l.lineTotal, 0);
+  const lines = [...wholeLines, ...sliceLines];
+  return {
+    lines,
+    subtotal: Math.round((result.subtotal + slicesTotal) * 100) / 100,
+    discountTotal: result.discountTotal,
+    total: Math.round((result.total + slicesTotal) * 100) / 100,
+    appliedPromos: result.appliedPromos,
+    requiresAgeCheck: lines.some((l) => l.ageRestricted),
+    unavailable,
+  };
+}
+
+/** Предварительный расчёт для экрана «Новый заказ» */
+export async function previewStaffOrder(items: StaffItem[]): Promise<StaffPricing> {
+  await requireStaff();
+  const priced = await priceStaffItems(Array.isArray(items) ? items.slice(0, 50) : []);
+  return {
+    lines: priced.lines.map((l) => ({
+      name: l.variant ? `${l.name} (${l.variant.name})` : l.name,
+      qty: l.qty,
+      isSlice: l.isSlice,
+      unitPrice: l.unitPrice,
+      lineTotal: l.lineTotal,
+    })),
+    subtotal: priced.subtotal,
+    discountTotal: priced.discountTotal,
+    total: priced.total,
+    promoNames: priced.appliedPromos.map((p) => p.name),
+    requiresAgeCheck: priced.requiresAgeCheck,
+    unavailable: priced.unavailable,
+  };
+}
+
+export interface KnownCustomer {
+  name: string;
+  address: AddressParts | null;
+  zoneId: string | null;
+  orders: number;
+}
+
+/** Клиент по телефону: имя и адрес из последнего заказа */
+export async function findCustomerByPhone(rawPhone: string): Promise<KnownCustomer | null> {
+  await requireStaff();
+  const phone = normalizeMoldovanPhone(String(rawPhone ?? ""));
+  if (!phone) return null;
+  const [last, count] = await Promise.all([
+    prisma.order.findFirst({ where: { phone }, orderBy: { createdAt: "desc" } }),
+    prisma.order.count({ where: { phone } }),
+  ]);
+  if (!last) return null;
+  const lastDelivery =
+    last.fulfillment === "DELIVERY"
+      ? last
+      : await prisma.order.findFirst({ where: { phone, fulfillment: "DELIVERY" }, orderBy: { createdAt: "desc" } });
+  return {
+    name: last.customerName,
+    address: lastDelivery
+      ? lastDelivery.addressStreet || lastDelivery.addressHouse
+        ? addressPartsOf(lastDelivery)
+        : { street: lastDelivery.address ?? "" }
+      : null,
+    zoneId: lastDelivery?.deliveryZoneId ?? null,
+    orders: count,
+  };
+}
+
+export type StaffOrderResult =
+  | { ok: true; id: string; confirmed: boolean }
+  | { ok: false; error: string; fieldErrors?: Record<string, string> };
+
+/** Создать заказ из админки (по телефону или в зале) */
+export async function createStaffOrder(raw: StaffOrderInput): Promise<StaffOrderResult> {
+  const staff = await requireStaff();
+  const parsed = staffOrderSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
+  const input = parsed.data;
+
+  // Куски пиццы продаются только в зале
+  if (input.source !== "IN_STORE" && input.items.some((i) => i.isSlice)) {
+    return { ok: false, error: "Куски пиццы продаются только в зале (источник «На месте»)" };
+  }
+
+  const priced = await priceStaffItems(input.items);
+  if (priced.lines.length === 0) return { ok: false, error: "Товары недоступны — обновите страницу" };
+  if (priced.unavailable > 0) return { ok: false, error: "Часть товаров недоступна — обновите страницу" };
+  if (priced.requiresAgeCheck && !input.ageChecked) {
+    return { ok: false, error: "В заказе алкоголь — отметьте «Возраст проверен»", fieldErrors: { ageChecked: "Подтвердите проверку возраста" } };
+  }
+
+  // Доставка: район и стоимость (можно указать вручную)
+  let deliveryFee = 0;
+  let zone: { id: string; cityName: string; zoneName: string } | null = null;
+  if (input.fulfillment === "DELIVERY") {
+    const row = input.zoneId
+      ? await prisma.deliveryZone.findFirst({ where: { id: input.zoneId }, include: { city: true } })
+      : null;
+    const zonesExist = (await prisma.deliveryZone.count({ where: { isActive: true, city: { isActive: true } } })) > 0;
+    if (!row && zonesExist) return { ok: false, error: "Выберите район доставки", fieldErrors: { zoneId: "Выберите район" } };
+    if (row) {
+      zone = { id: row.id, cityName: pickLocalized(row.city.names, "ru", row.city.slug), zoneName: pickLocalized(row.names, "ru", "—") };
+      deliveryFee = computeDeliveryFee(
+        { fee: toNumber(row.fee), freeFrom: row.freeFrom != null ? toNumber(row.freeFrom) : null },
+        priced.total
+      );
+    }
+    if (input.deliveryFee != null) deliveryFee = input.deliveryFee;
+  }
+
+  const phone = input.phone ? normalizeMoldovanPhone(input.phone)! : guestPhone();
+  const customerName = (input.customerName ?? "").trim() || "Гость в зале";
+  const confirmed = input.confirm;
+  const now = new Date();
+  const sourceNote = input.source === "PHONE" ? "по телефону" : "в зале";
+
+  const order = await prisma.order.create({
+    data: {
+      status: confirmed ? "CONFIRMED" : "PENDING_CONFIRMATION",
+      confirmedAt: confirmed ? now : null,
+      fulfillment: input.fulfillment,
+      paymentMethod: input.paymentMethod,
+      locale: "ru",
+      source: input.source,
+      createdByName: staff.name,
+      customerName,
+      phone,
+      ...addressColumns(input.fulfillment === "DELIVERY" ? input : null),
+      deliveryZoneId: zone?.id ?? null,
+      deliveryCityName: zone?.cityName ?? null,
+      deliveryZoneName: zone?.zoneName ?? null,
+      comment: input.comment || null,
+      ageConfirmed: priced.requiresAgeCheck && input.ageChecked,
+      subtotal: priced.subtotal,
+      discountTotal: priced.discountTotal,
+      deliveryFee,
+      total: Math.max(priced.total + deliveryFee, 0),
+      appliedPromos: priced.appliedPromos as unknown as Prisma.InputJsonValue,
+      items: {
+        create: priced.lines.map((l) => ({
+          productId: l.productId,
+          nameSnapshot: l.name,
+          variantSnapshot: l.variant ?? undefined,
+          isSlice: l.isSlice,
+          qty: l.qty,
+          unitPrice: l.unitPrice,
+          lineTotal: l.lineTotal,
+        })),
+      },
+      events: {
+        create: [
+          { fromStatus: null, toStatus: "PENDING_CONFIRMATION", actor: "ADMIN", note: `Оформлен ${sourceNote}: ${staff.name}`, createdAt: now },
+          ...(confirmed
+            ? [{ fromStatus: "PENDING_CONFIRMATION" as const, toStatus: "CONFIRMED" as const, actor: "ADMIN" as const, note: `Подтверждён при оформлении: ${staff.name}`, createdAt: new Date(now.getTime() + 1) }]
+            : []),
+        ],
+      },
+    },
+    include: { items: true },
+  });
+
+  await notifyNewOrder(order);
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  return { ok: true, id: order.id, confirmed };
+}

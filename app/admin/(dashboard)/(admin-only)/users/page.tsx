@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-guard";
 import { UsersManager } from "@/components/admin/users-manager";
+import { telegramConfigured } from "@/lib/telegram";
 
 export const metadata = { title: "Сотрудники" };
 
@@ -8,7 +9,19 @@ export default async function AdminUsersPage() {
   const me = await requireAdmin();
   const users = await prisma.user.findMany({
     orderBy: [{ role: "asc" }, { createdAt: "asc" }],
-    select: { id: true, name: true, email: true, role: true, isActive: true, lastLoginAt: true, createdAt: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      isActive: true,
+      lastLoginAt: true,
+      createdAt: true,
+      telegramChatId: true,
+      notifyEmail: true,
+      notifyNewOrders: true,
+      notifyCancelled: true,
+    },
   });
 
   return (
@@ -22,10 +35,17 @@ export default async function AdminUsersPage() {
       </div>
       <UsersManager
         currentUserId={me.id}
-        users={users.map((u) => ({
+        telegramReady={telegramConfigured()}
+        users={users.map(({ telegramChatId, notifyEmail, notifyNewOrders, notifyCancelled, ...u }) => ({
           ...u,
           lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
           createdAt: u.createdAt.toISOString(),
+          notify: {
+            telegramChatId: telegramChatId ?? "",
+            notifyEmail: notifyEmail ?? "",
+            notifyNewOrders,
+            notifyCancelled,
+          },
         }))}
       />
     </div>

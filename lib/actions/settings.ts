@@ -39,6 +39,8 @@ export async function updateSettings(raw: unknown): Promise<ActionResult> {
     homeShowShortAnswer: d.homeShowShortAnswer,
     homeShowStory: d.homeShowStory,
     homeShowInfo: d.homeShowInfo,
+    receiptWidth: d.receiptWidth,
+    receiptFooter: d.receiptFooter || null,
     analyticsId: d.analyticsId || null,
     copyright: json(d.copyright),
   };

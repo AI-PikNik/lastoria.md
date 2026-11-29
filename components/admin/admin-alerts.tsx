@@ -1,0 +1,224 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Bell, BellOff, Printer, Settings2, Volume2 } from "lucide-react";
+import { getOrdersStamp } from "@/lib/actions/orders";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
+import { isAutoPrintEnabled, setAutoPrintEnabled } from "./receipt-print";
+
+const POLL_MS = 15_000;
+const REPEAT_MS = 60_000;
+export const ORDERS_CHANGED_EVENT = "lastoria:orders-changed";
+
+/** Настройки этого устройства (браузера): хранятся в localStorage */
+const KEYS = { sound: "lastoria:sound", repeat: "lastoria:sound-repeat" } as const;
+const read = (key: string, fallback: boolean) => {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : v === "1";
+  } catch {
+    return fallback;
+  }
+};
+const write = (key: string, on: boolean) => {
+  try {
+    localStorage.setItem(key, on ? "1" : "0");
+  } catch {
+    // приватный режим
+  }
+};
+
+let audioCtx: AudioContext | null = null;
+function getAudio(): AudioContext | null {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    audioCtx ??= new Ctx();
+    return audioCtx;
+  } catch {
+    return null;
+  }
+}
+
+/** Двухтональный сигнал «новый заказ» (без звуковых файлов) */
+function chime() {
+  const ctx = getAudio();
+  if (!ctx || ctx.state !== "running") return false;
+  [880, 1175].forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const start = ctx.currentTime + i * 0.22;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.5);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.55);
+  });
+  return true;
+}
+
+/**
+ * Опрос новых заказов на любой странице админки: всплывающее уведомление и
+ * звук о новом заказе, повтор сигнала, пока есть неподтверждённые (по желанию).
+ * Дашборд и список заказов обновляются по событию ORDERS_CHANGED_EVENT.
+ */
+export function AdminAlerts() {
+  const router = useRouter();
+  const [sound, setSound] = React.useState(true);
+  const [repeat, setRepeat] = React.useState(false);
+  const [autoPrint, setAutoPrint] = React.useState(false);
+  const [unlocked, setUnlocked] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
+  const state = React.useRef<{ stamp: string | null; pending: number }>({ stamp: null, pending: 0 });
+  const prefs = React.useRef({ sound: true, repeat: false });
+
+  React.useEffect(() => {
+    const s = read(KEYS.sound, true);
+    const r = read(KEYS.repeat, false);
+    prefs.current = { sound: s, repeat: r };
+    // Настройки устройства читаются только в браузере — после первой отрисовки
+    queueMicrotask(() => {
+      setSound(s);
+      setRepeat(r);
+      setAutoPrint(isAutoPrintEnabled());
+    });
+    // Браузеры разрешают звук только после касания страницы
+    const unlock = () => {
+      const ctx = getAudio();
+      void ctx?.resume().then(() => setUnlocked(ctx.state === "running"));
+    };
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  React.useEffect(() => {
+    let stopped = false;
+    const tick = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const { stamp, pending } = await getOrdersStamp();
+        if (stopped) return;
+        const prev = state.current;
+        if (prev.stamp !== null && stamp !== prev.stamp) {
+          if (pending > prev.pending) {
+            toast.info("Новый заказ ожидает подтверждения", {
+              duration: 15_000,
+              action: { label: "Открыть", onClick: () => router.push("/admin") },
+            });
+            if (prefs.current.sound) chime();
+          }
+        }
+        state.current = { stamp, pending };
+        window.dispatchEvent(new CustomEvent(ORDERS_CHANGED_EVENT, { detail: { stamp, pending, checkedAt: Date.now() } }));
+      } catch {
+        // сеть пропала — попробуем в следующий раз
+      }
+    };
+    void tick();
+    const poll = window.setInterval(tick, POLL_MS);
+    const remind = window.setInterval(() => {
+      if (prefs.current.sound && prefs.current.repeat && state.current.pending > 0 && document.visibilityState === "visible") chime();
+    }, REPEAT_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      stopped = true;
+      window.clearInterval(poll);
+      window.clearInterval(remind);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [router]);
+
+  const toggleSound = (on: boolean) => {
+    setSound(on);
+    prefs.current.sound = on;
+    write(KEYS.sound, on);
+    if (on) void getAudio()?.resume().then(() => chime());
+  };
+  const toggleRepeat = (on: boolean) => {
+    setRepeat(on);
+    prefs.current.repeat = on;
+    write(KEYS.repeat, on);
+  };
+  const toggleAutoPrint = (on: boolean) => {
+    setAutoPrint(on);
+    setAutoPrintEnabled(on);
+  };
+
+  return (
+    <div className="flex items-center gap-1">
+      {sound && !unlocked && (
+        <span className="hidden rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900 sm:inline">Коснитесь страницы — включится звук</span>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={() => toggleSound(!sound)}
+        title={sound ? "Звук о новых заказах включён" : "Звук выключен"}
+        aria-label={sound ? "Выключить звук о новых заказах" : "Включить звук о новых заказах"}
+        aria-pressed={sound}
+      >
+        {sound ? <Bell /> : <BellOff className="text-muted-foreground" />}
+      </Button>
+      {autoPrint && <Printer className="size-4 text-success" aria-label="Автопечать включена" />}
+      <Button type="button" variant="ghost" size="icon" onClick={() => setOpen(true)} title="Настройки этого устройства" aria-label="Настройки этого устройства">
+        <Settings2 />
+      </Button>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Это устройство</DialogTitle>
+            <DialogDescription>Настройки сохраняются только в этом браузере: на планшете кухни и телефоне курьера — свои.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Row title="Звук о новых заказах" hint="Сигнал и уведомление на любой странице админки" checked={sound} onChange={toggleSound} />
+            <Row title="Повторять сигнал каждую минуту" hint="Пока есть неподтверждённые заказы" checked={repeat} onChange={toggleRepeat} disabled={!sound} />
+            <Button type="button" variant="outline" onClick={() => void getAudio()?.resume().then(() => chime() || toast.error("Звук не включился — коснитесь страницы и попробуйте снова"))}>
+              <Volume2 /> Проверить звук
+            </Button>
+            <Row
+              title="Автопечать чека"
+              hint="Служебный чек печатается сам после «Подтвердить заказ» и при оформлении нового заказа. Включайте на устройстве, к которому подключён принтер."
+              checked={autoPrint}
+              onChange={toggleAutoPrint}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function Row({
+  title,
+  hint,
+  checked,
+  onChange,
+  disabled,
+}: {
+  title: string;
+  hint: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
+      <span>
+        <span className="font-medium">{title}</span>
+        <span className="block text-xs text-muted-foreground">{hint}</span>
+      </span>
+      <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} />
+    </label>
+  );
+}

@@ -1,6 +1,7 @@
 import type {
   CategoryKind,
   FulfillmentType,
+  OrderSource,
   OrderStatus,
   PaymentMethod,
 } from "@/lib/generated/prisma/client";
@@ -14,6 +15,13 @@ export const CATEGORY_KIND_LABELS: Record<CategoryKind, string> = {
   ALCOHOL: "Алкоголь (18+)",
   OTHER: "Прочее",
   CUSTOM: "Своя группа",
+};
+
+/** Откуда пришёл заказ */
+export const ORDER_SOURCE_LABELS: Record<OrderSource, string> = {
+  SITE: "Сайт",
+  PHONE: "Телефон",
+  IN_STORE: "На месте",
 };
 
 export const FULFILLMENT_LABELS: Record<FulfillmentType, string> = {

@@ -10,7 +10,9 @@ import { countWords } from "@/lib/seo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { NativeSelect } from "@/components/ui/native-select";
 import { LocalizedFields, type LocalizedValue } from "./localized-fields";
+import { ConnectBotButton } from "./staff-notify-form";
 
 export interface SettingsFormValues {
   restaurantName: string;
@@ -34,6 +36,8 @@ export interface SettingsFormValues {
   homeShowShortAnswer: boolean;
   homeShowStory: boolean;
   homeShowInfo: boolean;
+  receiptWidth: number;
+  receiptFooter: string;
   analyticsId: string;
   copyright: LocalizedValue;
 }
@@ -121,7 +125,30 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
         />
       </Section>
 
-      <Section title="Уведомления" description="Токен Telegram-бота и SMTP-почта задаются в файле .env (см. README). Здесь — куда отправлять.">
+      <Section
+        title="Служебный чек"
+        description="Бланк для кухни и курьера (не фискальный чек). Автопечать после подтверждения включается на каждом устройстве отдельно: значок 🖨 в шапке админки."
+      >
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="block space-y-1 text-sm font-medium">
+            Ширина ленты принтера
+            <NativeSelect value={String(v.receiptWidth)} onChange={(e) => set("receiptWidth", Number(e.target.value))}>
+              <option value="80">80 мм (стандарт)</option>
+              <option value="58">58 мм (узкая)</option>
+            </NativeSelect>
+          </label>
+          <Text label="Строка внизу чека (необязательно)" value={v.receiptFooter} onChange={(x) => set("receiptFooter", x)} placeholder="Спасибо! Wi-Fi: LaStoria / пароль…" />
+        </div>
+      </Section>
+
+      <Section
+        title="Уведомления"
+        description="Токен Telegram-бота и SMTP-почта задаются в файле .env (см. README). Здесь — общий чат для всех. Личные уведомления каждый сотрудник настраивает в «Мои уведомления»."
+      >
+        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/50 p-3 text-sm">
+          <ConnectBotButton />
+          <span className="text-muted-foreground">Один раз после установки токена: тогда сотрудники смогут подключать Telegram кнопкой.</span>
+        </div>
         <div className="grid gap-4 md:grid-cols-2">
           <Text label="Telegram chat ID (пусто — из .env)" value={v.telegramChatId} onChange={(x) => set("telegramChatId", x)} placeholder="-1001234567890" />
           <Text label="Email отправителя писем" value={v.emailSenderAddress} onChange={(x) => set("emailSenderAddress", x)} error={errors.emailSenderAddress} />

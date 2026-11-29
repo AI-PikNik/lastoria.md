@@ -226,3 +226,32 @@ describe("безопасность: загрузки и IP", () => {
     expect(isLimited(key, 5)).toBe(false);
   });
 });
+
+describe("адрес доставки по частям", () => {
+  it("строка адреса: пустые части пропускаются, домофон только по запросу", async () => {
+    const { formatAddress } = await import("@/lib/address");
+    const parts = { street: "ул. Штефан чел Маре", house: "1", apartment: "12", entrance: "", floor: "3", intercom: "12К" };
+    expect(formatAddress(parts)).toBe("ул. Штефан чел Маре 1, кв. 12, этаж 3");
+    expect(formatAddress(parts, undefined, { intercom: true })).toBe("ул. Штефан чел Маре 1, кв. 12, этаж 3, домофон 12К");
+  });
+
+  it("старый заказ без частей показывает адрес строкой", async () => {
+    const { orderAddressText, addressColumns } = await import("@/lib/address");
+    expect(orderAddressText({ address: "Botanica, str. Dacia 5" })).toBe("Botanica, str. Dacia 5");
+    const cols = addressColumns({ street: "str. Dacia", house: "5", intercom: "77" });
+    expect(cols.address).toBe("str. Dacia 5");
+    expect(cols.addressIntercom).toBe("77");
+    expect(orderAddressText(cols, undefined, { intercom: true })).toBe("str. Dacia 5, домофон 77");
+    expect(addressColumns(null).addressStreet).toBeNull();
+  });
+
+  it("для доставки улица и дом обязательны, для самовывоза — нет", async () => {
+    const { checkoutSchema } = await import("@/lib/validation");
+    const base = { customerName: "Ion", phone: "069123456", items: [{ productId: "p", qty: 1 }] };
+    const noHouse = checkoutSchema.safeParse({ ...base, fulfillment: "DELIVERY", street: "Dacia" });
+    expect(noHouse.success).toBe(false);
+    expect(noHouse.error?.issues.map((i) => i.path[0])).toEqual(["house"]);
+    expect(checkoutSchema.safeParse({ ...base, fulfillment: "DELIVERY", street: "Dacia", house: "5" }).success).toBe(true);
+    expect(checkoutSchema.safeParse({ ...base, fulfillment: "PICKUP" }).success).toBe(true);
+  });
+});

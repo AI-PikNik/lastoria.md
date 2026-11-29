@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { AddressFields, type AddressValue } from "./address-fields";
 
 export interface EditableOrder {
   id: string;
@@ -19,11 +20,11 @@ export interface EditableOrder {
   phone: string;
   email: string;
   fulfillment: "DELIVERY" | "PICKUP";
-  address: string;
+  address: AddressValue;
   comment: string;
   paymentMethod: "CASH" | "CARD_ON_DELIVERY";
   deliveryFee: number;
-  items: { id: string; name: string; variant: string | null; qty: number; unitPrice: number; lineTotal: number }[];
+  items: { id: string; name: string; variant: string | null; isSlice: boolean; qty: number; unitPrice: number; lineTotal: number }[];
 }
 
 interface Line {
@@ -31,6 +32,7 @@ interface Line {
   id: string | null;
   productId?: string;
   variantKey?: string | null;
+  isSlice?: boolean;
   name: string;
   qty: number;
   unitPrice: number;
@@ -43,7 +45,7 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
   const [open, setOpen] = React.useState(false);
   const [lines, setLines] = React.useState<Line[]>([]);
   const [form, setForm] = React.useState(order);
-  const [pick, setPick] = React.useState({ productId: "", variantKey: "", qty: 1 });
+  const [pick, setPick] = React.useState({ productId: "", variantKey: "", qty: 1, slice: false });
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [pending, setPending] = React.useState(false);
 
@@ -52,7 +54,8 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
       order.items.map((i) => ({
         key: i.id,
         id: i.id,
-        name: i.variant ? `${i.name} (${i.variant})` : i.name,
+        name: i.variant ? `${i.name} (${i.variant})` : i.isSlice ? `${i.name} — кусками` : i.name,
+        isSlice: i.isSlice,
         qty: i.qty,
         unitPrice: i.unitPrice,
       }))
@@ -80,6 +83,23 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
 
   const addLine = () => {
     if (!product) return;
+    if (pick.slice && product.slice) {
+      setLines((prev) => [
+        ...prev,
+        {
+          key: `new-${Date.now()}`,
+          id: null,
+          productId: product.id,
+          variantKey: null,
+          isSlice: true,
+          name: `${product.name} — кусками`,
+          qty: Math.max(1, pick.qty),
+          unitPrice: product.slice!.price,
+        },
+      ]);
+      setPick({ productId: "", variantKey: "", qty: 1, slice: false });
+      return;
+    }
     const variant = product.variants.find((v) => v.key === pick.variantKey) ?? product.variants[0];
     setLines((prev) => [
       ...prev,
@@ -93,14 +113,16 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
         unitPrice: product.price + (variant?.priceDelta ?? 0),
       },
     ]);
-    setPick({ productId: "", variantKey: "", qty: 1 });
+    setPick({ productId: "", variantKey: "", qty: 1, slice: false });
   };
 
   const save = async () => {
     setPending(true);
+    const { address, ...rest } = form;
     const result = await updateOrderContent(order.id, {
-      ...form,
-      items: lines.map((l) => ({ id: l.id, productId: l.productId, variantKey: l.variantKey, qty: l.qty })),
+      ...rest,
+      ...address,
+      items: lines.map((l) => ({ id: l.id, productId: l.productId, variantKey: l.variantKey, isSlice: l.isSlice ?? false, qty: l.qty })),
     });
     setPending(false);
     if (!result.ok) {
@@ -127,7 +149,9 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
               <span className="min-w-40 flex-1 text-sm">
                 {line.name}
                 {!line.id && <span className="ml-2 rounded bg-success/15 px-1.5 text-xs text-success">новая</span>}
-                <span className="block text-xs text-muted-foreground">{money(line.unitPrice)} / шт.</span>
+                <span className="block text-xs text-muted-foreground">
+                  {money(line.unitPrice)} / {line.isSlice ? "кусок" : "шт."}
+                </span>
               </span>
               <div className="flex items-center rounded-md border-2 border-border-strong bg-white">
                 <button type="button" className="p-2 hover:bg-muted disabled:opacity-40" disabled={line.qty <= 1} aria-label="Меньше"
@@ -152,7 +176,7 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
         <div className="flex flex-wrap items-end gap-2 rounded-lg bg-muted/50 p-3">
           <label className="min-w-56 flex-1 space-y-1 text-xs font-medium">
             Добавить товар
-            <NativeSelect value={pick.productId} onChange={(e) => setPick({ productId: e.target.value, variantKey: "", qty: pick.qty })}>
+            <NativeSelect value={pick.productId} onChange={(e) => setPick({ productId: e.target.value, variantKey: "", qty: pick.qty, slice: false })}>
               <option value="">— выберите товар —</option>
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -161,7 +185,13 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
               ))}
             </NativeSelect>
           </label>
-          {product && product.variants.length > 0 && (
+          {product?.slice && (
+            <label className="flex h-11 items-center gap-2 rounded-md border-2 border-border-strong bg-white px-3 text-sm font-medium">
+              <input type="checkbox" className="size-4" checked={pick.slice} onChange={(e) => setPick({ ...pick, slice: e.target.checked })} />
+              Кусками ({money(product.slice.price)} / кусок)
+            </label>
+          )}
+          {product && product.variants.length > 0 && !pick.slice && (
             <label className="w-40 space-y-1 text-xs font-medium">
               Вариант
               <NativeSelect value={pick.variantKey || product.variants[0].key} onChange={(e) => setPick({ ...pick, variantKey: e.target.value })}>
@@ -214,9 +244,9 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
           </Field>
         )}
         {form.fulfillment === "DELIVERY" && (
-          <Field label="Адрес" error={errors.address}>
-            <Input value={form.address} onChange={(e) => set("address", e.target.value)} />
-          </Field>
+          <div className="md:col-span-2">
+            <AddressFields value={form.address} onChange={(v) => set("address", v)} errors={errors} />
+          </div>
         )}
         <Field label="Комментарий к заказу">
           <Textarea rows={2} value={form.comment} onChange={(e) => set("comment", e.target.value)} />

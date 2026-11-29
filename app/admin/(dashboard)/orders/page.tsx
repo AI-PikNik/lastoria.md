@@ -1,14 +1,17 @@
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 import { formatMoney, formatDateTime } from "@/lib/format";
 import {
   ACTIVE_STATUSES,
   FULFILLMENT_LABELS,
+  ORDER_SOURCE_LABELS,
   ORDER_STATUS_COLORS,
   ORDER_STATUS_LABELS,
 } from "@/lib/constants";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -19,6 +22,8 @@ import {
 } from "@/components/ui/table";
 import { OrdersFilterBar } from "@/components/admin/orders-filter-bar";
 import { OrderRowLink } from "@/components/admin/order-row-link";
+import { PrintReceiptButton } from "@/components/admin/print-receipt-button";
+import { isPlaceholderPhone } from "@/lib/staff-order-utils";
 import { LiveOrders } from "@/components/admin/live-orders";
 import { requireStaff } from "@/lib/auth-guard";
 import { getOrdersStampServer } from "@/lib/orders-data";
@@ -125,7 +130,12 @@ export default async function AdminOrdersPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h1 className="font-display text-2xl font-bold">Заказы</h1>
-        <LiveOrders initialStamp={stamp.stamp} initialPending={stamp.pending} />
+        <div className="flex flex-wrap items-center gap-3">
+          <LiveOrders initialStamp={stamp.stamp} initialPending={stamp.pending} />
+          <Link href="/admin/orders/new" className={buttonVariants({ size: "lg" })}>
+            <Plus /> Новый заказ
+          </Link>
+        </div>
       </div>
 
       <div className="flex gap-2 overflow-x-auto">
@@ -172,7 +182,10 @@ export default async function AdminOrdersPage({
                 <TableCell>{formatDateTime(order.createdAt)}</TableCell>
                 <TableCell>
                   {order.customerName}
-                  <div className="text-xs text-muted-foreground">{order.phone}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {isPlaceholderPhone(order.phone) ? "без телефона" : order.phone}
+                    {order.source !== "SITE" && ` · ${ORDER_SOURCE_LABELS[order.source]}`}
+                  </div>
                 </TableCell>
                 <TableCell>
                   {FULFILLMENT_LABELS[order.fulfillment]}
@@ -187,7 +200,14 @@ export default async function AdminOrdersPage({
                     {ORDER_STATUS_LABELS[order.status]}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-right text-primary">Открыть →</TableCell>
+                <TableCell className="text-right">
+                  <span className="inline-flex items-center gap-2">
+                    {order.status !== "PENDING_CONFIRMATION" && order.status !== "CANCELLED" && (
+                      <PrintReceiptButton orderId={order.id} iconOnly size="sm" />
+                    )}
+                    <span className="text-primary">Открыть →</span>
+                  </span>
+                </TableCell>
               </OrderRowLink>
             ))}
             {filtered.length === 0 && (

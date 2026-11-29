@@ -33,6 +33,8 @@ const DEFAULT_SETTINGS: Omit<Settings, "updatedAt"> = {
   homeShowStory: false,
   homeShowInfo: true,
   dataUpgrades: [],
+  receiptWidth: 80,
+  receiptFooter: null,
 };
 
 /** Сырые настройки из БД (один запрос на рендер благодаря cache). */

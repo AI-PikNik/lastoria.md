@@ -40,11 +40,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     [categories, products] = await Promise.all([
       prisma.category.findMany({
-        where: { isActive: true, products: { some: { isActive: true } } },
+        where: { isActive: true, products: { some: { isActive: true, showOnSite: true } } },
         select: { slug: true, updatedAt: true },
       }),
       prisma.product.findMany({
-        where: { isActive: true, category: { isActive: true } },
+        where: { isActive: true, showOnSite: true, category: { isActive: true } },
         select: { slug: true, updatedAt: true },
       }),
     ]);

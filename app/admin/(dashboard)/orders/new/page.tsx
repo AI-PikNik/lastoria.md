@@ -1,0 +1,22 @@
+import { requireStaff } from "@/lib/auth-guard";
+import { getProductPickerOptions } from "@/lib/admin-data";
+import { getDeliveryCities } from "@/lib/delivery-data";
+import { BackButton } from "@/components/admin/back-button";
+import { NewOrderForm } from "@/components/admin/new-order-form";
+
+export const metadata = { title: "Новый заказ" };
+
+/** Заказ по телефону или в зале — администратор и оператор */
+export default async function NewOrderPage() {
+  await requireStaff();
+  const [products, cities] = await Promise.all([getProductPickerOptions(), getDeliveryCities("ru")]);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <BackButton fallback="/admin/orders" />
+        <h1 className="font-display text-2xl font-bold">Новый заказ</h1>
+      </div>
+      <NewOrderForm products={products} cities={cities} />
+    </div>
+  );
+}

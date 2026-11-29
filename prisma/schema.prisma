@@ -67,6 +67,10 @@ enum PaymentMethod {
 
 enum OrderSource {
   SITE
+  /// Принят по телефону (оформлен в админке)
+  PHONE
+  /// Оформлен на месте, в зале
+  IN_STORE
 }
 
 enum OrderEventActor {
@@ -100,6 +104,14 @@ model User {
   /// Отключённый пользователь не может войти
   isActive     Boolean  @default(true)
   lastLoginAt  DateTime?
+  /// Личные уведомления: Telegram (chat ID) и e-mail
+  telegramChatId      String?
+  notifyEmail         String?
+  notifyNewOrders     Boolean   @default(false)
+  notifyCancelled     Boolean   @default(false)
+  /// Одноразовая ссылка привязки Telegram через бота (/start <token>)
+  telegramLinkToken   String?   @unique
+  telegramLinkExpires DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -157,6 +169,12 @@ model Product {
   isSpicy      Boolean              @default(false)
   isActive     Boolean              @default(true)
   isFeatured   Boolean              @default(false)
+  /// false — товар продаётся только через админку (кофе в зале и т. п.), на сайте не виден
+  showOnSite   Boolean              @default(true)
+  /// Продажа кусками в зале: сколько кусков в пицце и цена одного куска
+  sellBySlice  Boolean              @default(false)
+  sliceCount   Int?
+  slicePrice   Decimal?             @db.Decimal(10, 2)
   sku          String?
   sortOrder    Int                  @default(0)
   stock        Int?
@@ -267,7 +285,15 @@ model Order {
   customerName     String
   phone            String
   email            String?
+  /// Адрес одной строкой (без кода домофона) — для старых заказов и поиска
   address          String?
+  addressStreet    String?
+  addressHouse     String?
+  addressApartment String?
+  addressEntrance  String?
+  addressFloor     String?
+  /// Код домофона — только для сотрудников (не в письмах и не на странице заказа)
+  addressIntercom  String?
   deliveryZoneId   String?
   deliveryCityName String?
   deliveryZoneName String?
@@ -279,6 +305,8 @@ model Order {
   total            Decimal         @db.Decimal(10, 2)
   appliedPromos    Json            @default("[]")
   source           OrderSource     @default(SITE)
+  /// Кто оформил заказ в админке (для PHONE / IN_STORE)
+  createdByName    String?
   confirmedAt      DateTime?
   cancelledAt      DateTime?
   items            OrderItem[]
@@ -300,6 +328,8 @@ model OrderItem {
   nameSnapshot    String
   variantSnapshot Json?
   qty             Int
+  /// Продажа кусками (только в зале): qty — число кусков, unitPrice — цена куска
+  isSlice         Boolean  @default(false)
   unitPrice       Decimal  @db.Decimal(10, 2)
   lineTotal       Decimal  @db.Decimal(10, 2)
 
@@ -382,6 +412,9 @@ model Settings {
   homeShowShortAnswer Boolean  @default(false)
   homeShowStory       Boolean  @default(false)
   homeShowInfo        Boolean  @default(true)
+  /// Служебный чек: ширина ленты (58 или 80 мм) и строка внизу
+  receiptWidth        Int      @default(80)
+  receiptFooter       String?
   /// Уже выполненные разовые обновления данных (prisma/data-upgrades.ts)
   dataUpgrades        Json     @default("[]")
   updatedAt           DateTime @updatedAt

@@ -185,7 +185,15 @@
     "submit": "Conferma l'ordine",
     "submitting": "Invio…",
     "success": "Ordine ricevuto! Attendi la chiamata dell'operatore",
-    "noZones": "La consegna non è disponibile al momento — scegli il ritiro in sede."
+    "noZones": "La consegna non è disponibile al momento — scegli il ritiro in sede.",
+    "street": "Via",
+    "house": "Civico",
+    "apartment": "Interno",
+    "entrance": "Scala",
+    "floor": "Piano",
+    "intercom": "Citofono / codice",
+    "optional": "facoltativo",
+    "streetPlaceholder": "str. Ștefan cel Mare"
   },
   "validation": {
     "nameRequired": "Inserisci il nome",
@@ -199,7 +207,9 @@
     "tooMany": "Troppi tentativi. Riprova tra poco.",
     "unavailable": "Gli articoli nel carrello non sono più disponibili. Aggiorna il carrello.",
     "checkForm": "Controlla i dati del modulo",
-    "generic": "Si è verificato un errore. Riprova."
+    "generic": "Si è verificato un errore. Riprova.",
+    "streetRequired": "Indica la via",
+    "houseRequired": "Indica il numero civico"
   },
   "order": {
     "title": "Ordine n. {number}",
@@ -226,7 +236,8 @@
       "COMPLETED": "Completato",
       "CANCELLED": "Annullato"
     },
-    "pageTitle": "Stato dell'ordine"
+    "pageTitle": "Stato dell'ordine",
+    "slices": "fette"
   },
   "ageGate": {
     "title": "Conferma dell'età 18+",
@@ -386,5 +397,11 @@
         "a": "{hours}."
       }
     }
+  },
+  "addressShort": {
+    "apartment": "int.",
+    "entrance": "scala",
+    "floor": "piano",
+    "intercom": "citofono"
   }
 }

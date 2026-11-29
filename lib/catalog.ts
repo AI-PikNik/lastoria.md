@@ -34,7 +34,7 @@ export const getCategories = cache(async (locale: AppLocale): Promise<CategoryVi
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     include: {
       translations: true,
-      _count: { select: { products: { where: { isActive: true } } } },
+      _count: { select: { products: { where: { isActive: true, showOnSite: true } } } },
     },
   });
   return rows
@@ -208,7 +208,8 @@ async function toViews(rows: ProductWithRelations[], locale: AppLocale) {
   });
 }
 
-const VISIBLE: Prisma.ProductWhereInput = { isActive: true, category: { isActive: true } };
+/** На сайте: активные товары активных групп, кроме «только в зале» (showOnSite = false) */
+const VISIBLE: Prisma.ProductWhereInput = { isActive: true, showOnSite: true, category: { isActive: true } };
 
 /** Карточки товаров для каталога/главной. */
 export async function getProductCards(

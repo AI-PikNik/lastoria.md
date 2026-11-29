@@ -1,5 +1,6 @@
 "use client";
 
+import { ADDRESS_FIELDS } from "@/lib/address";
 import * as React from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -70,6 +71,10 @@ export function CheckoutForm({
     const nextErrors: Record<string, string> = {};
     if (!isValidMoldovanPhone(phone)) nextErrors.phone = "validation.phoneInvalid";
     if (fulfillment === "DELIVERY" && deliveryAvailable && !zoneId) nextErrors.zoneId = "validation.zoneRequired";
+    if (fulfillment === "DELIVERY") {
+      if (String(form.get("street") ?? "").trim().length < 2) nextErrors.street = "validation.streetRequired";
+      if (!String(form.get("house") ?? "").trim()) nextErrors.house = "validation.houseRequired";
+    }
     if (data?.requiresAgeConfirm && !ageConfirmed) nextErrors.ageConfirmed = "validation.ageRequired";
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
@@ -88,7 +93,9 @@ export function CheckoutForm({
       email: String(form.get("email") ?? ""),
       fulfillment,
       zoneId: fulfillment === "DELIVERY" ? zoneId : "",
-      address: fulfillment === "DELIVERY" ? String(form.get("address") ?? "") : "",
+      ...Object.fromEntries(
+        ADDRESS_FIELDS.map((key) => [key, fulfillment === "DELIVERY" ? String(form.get(key) ?? "") : ""])
+      ),
       comment: String(form.get("comment") ?? ""),
       paymentMethod: payment,
       ageConfirmed,
@@ -212,17 +219,36 @@ export function CheckoutForm({
                   ))}
                 </NativeSelect>
               </Field>
-              <Field id="field-address" label={t("address")} error={msg(errors.address)}>
-                <Textarea
-                  id="field-address"
-                  name="address"
-                  autoComplete="street-address"
-                  rows={2}
-                  placeholder={t("addressPlaceholder")}
-                  required
-                  aria-invalid={!!errors.address}
-                />
-              </Field>
+              <fieldset className="space-y-3">
+                <legend className="mb-1 text-sm font-semibold">{t("address")}</legend>
+                {/* Улица и дом обязательны, остальное — по желанию */}
+                <div className="grid grid-cols-[1fr_7rem] gap-3">
+                  <Field id="field-street" label={`${t("street")} *`} error={msg(errors.street)}>
+                    <Input
+                      id="field-street"
+                      name="street"
+                      autoComplete="address-line1"
+                      placeholder={t("streetPlaceholder")}
+                      maxLength={150}
+                      required
+                      aria-invalid={!!errors.street}
+                    />
+                  </Field>
+                  <Field id="field-house" label={`${t("house")} *`} error={msg(errors.house)}>
+                    <Input id="field-house" name="house" maxLength={20} required aria-invalid={!!errors.house} />
+                  </Field>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  {(["apartment", "entrance", "floor"] as const).map((key) => (
+                    <Field key={key} id={`field-${key}`} label={t(key)} hint={t("optional")}>
+                      <Input id={`field-${key}`} name={key} inputMode={key === "floor" ? "numeric" : "text"} maxLength={key === "floor" ? 10 : 20} />
+                    </Field>
+                  ))}
+                </div>
+                <Field id="field-intercom" label={t("intercom")} hint={t("optional")}>
+                  <Input id="field-intercom" name="intercom" maxLength={30} autoComplete="off" />
+                </Field>
+              </fieldset>
             </>
           )}
           {fulfillment === "PICKUP" && (

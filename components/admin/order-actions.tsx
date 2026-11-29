@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowRight, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { isAutoPrintEnabled, printReceipt } from "./receipt-print";
 import { confirmOrder, cancelOrder, advanceOrder } from "@/lib/actions/orders";
 import { NEXT_ORDER_STATUS, ORDER_STATUS_LABELS } from "@/lib/constants";
 import type { OrderStatus } from "@/lib/generated/prisma/client";
@@ -35,6 +36,8 @@ export function OrderActions({
       return;
     }
     toast.success(success);
+    // После подтверждения — служебный чек, если на этом устройстве включена автопечать
+    if (key === "confirm" && isAutoPrintEnabled()) await printReceipt(id, { auto: true });
     router.refresh();
   };
 

@@ -3,7 +3,8 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import { BellRing, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import { StaffNotifyForm, type StaffNotifyValues } from "./staff-notify-form";
 import { createUser, deleteUser, updateUser } from "@/lib/actions/users";
 import { formatDateTime } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
@@ -23,13 +24,23 @@ export interface StaffRow {
   isActive: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  notify: StaffNotifyValues;
 }
 
 const ROLE_LABEL: Record<Role, string> = { ADMIN: "Администратор", MANAGER: "Оператор" };
 
-export function UsersManager({ users, currentUserId }: { users: StaffRow[]; currentUserId: string }) {
+export function UsersManager({
+  users,
+  currentUserId,
+  telegramReady,
+}: {
+  users: StaffRow[];
+  currentUserId: string;
+  telegramReady: boolean;
+}) {
   const router = useRouter();
   const [editing, setEditing] = React.useState<StaffRow | "new" | null>(null);
+  const [notifyFor, setNotifyFor] = React.useState<StaffRow | null>(null);
 
   const remove = async (user: StaffRow) => {
     if (!window.confirm(`Удалить сотрудника ${user.name} (${user.email})?`)) return;
@@ -58,7 +69,16 @@ export function UsersManager({ users, currentUserId }: { users: StaffRow[]; curr
               <p className="text-xs text-muted-foreground">
                 {user.email} · последний вход: {user.lastLoginAt ? formatDateTime(user.lastLoginAt) : "ещё не входил"}
               </p>
+              <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
+                {user.notify.telegramChatId && <Badge variant="outline">Telegram</Badge>}
+                {user.notify.notifyEmail && <Badge variant="outline">e-mail</Badge>}
+                {user.notify.notifyNewOrders && <Badge variant="outline">новые заказы</Badge>}
+                {user.notify.notifyCancelled && <Badge variant="outline">отмены</Badge>}
+              </p>
             </div>
+            <Button variant="outline" size="sm" onClick={() => setNotifyFor(user)}>
+              <BellRing /> Уведомления
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setEditing(user)}>
               <Pencil /> Изменить
             </Button>
@@ -70,6 +90,24 @@ export function UsersManager({ users, currentUserId }: { users: StaffRow[]; curr
           </li>
         ))}
       </ul>
+
+      <Dialog open={notifyFor !== null} onOpenChange={(open) => !open && setNotifyFor(null)}>
+        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+          {notifyFor && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Уведомления: {notifyFor.name}</DialogTitle>
+              </DialogHeader>
+              <StaffNotifyForm
+                userId={notifyFor.id}
+                initial={notifyFor.notify}
+                telegramReady={telegramReady}
+                onSaved={() => setNotifyFor(null)}
+              />
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-w-lg">

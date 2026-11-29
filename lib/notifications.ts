@@ -2,7 +2,10 @@ import "server-only";
 import { createTranslator } from "next-intl";
 import { prisma } from "@/lib/prisma";
 import { getEmailProvider } from "@/lib/email";
-import { FULFILLMENT_LABELS, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/constants";
+import { FULFILLMENT_LABELS, ORDER_SOURCE_LABELS, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/constants";
+import { orderAddressText } from "@/lib/address";
+import { sendTelegramTo, telegramConfigured } from "@/lib/telegram";
+import { isPlaceholderPhone } from "@/lib/staff-order-utils";
 import { formatMoney } from "@/lib/format";
 import { getMessagesFor } from "@/lib/i18n/messages";
 import { LOCALE_LABELS, isLocale, localizedPath, type AppLocale } from "@/lib/i18n/locales";
@@ -29,6 +32,11 @@ function variantLabel(item: OrderItem): string {
   return snap?.name ? ` (${snap.name})` : "";
 }
 
+/** «× 2» или «× 2 кус.» для кусков пиццы */
+function qtyLabel(item: OrderItem, slice = "кус."): string {
+  return item.isSlice ? `× ${item.qty} ${slice}` : `× ${item.qty}`;
+}
+
 async function logNotification(
   channel: "TELEGRAM" | "EMAIL",
   type: "NEW_ORDER" | "STATUS_CHANGED",
@@ -53,33 +61,30 @@ async function logNotification(
 
 /* ─────────────── Telegram (для персонала — на русском) ─────────────── */
 
-async function sendTelegramMessage(text: string): Promise<void> {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const settings = await prisma.settings.findUnique({
-    where: { id: "main" },
-    select: { telegramChatId: true },
-  });
-  const chatId = settings?.telegramChatId || process.env.TELEGRAM_ADMIN_CHAT_ID;
+/** Кому отправлять: общий чат из настроек/.env и сотрудники, подписанные на событие */
+export type StaffEvent = "new" | "cancelled";
 
-  if (!token || !chatId) {
+async function recipients(event: StaffEvent | null) {
+  const settings = await prisma.settings.findUnique({ where: { id: "main" }, select: { telegramChatId: true } });
+  const generalChat = settings?.telegramChatId || process.env.TELEGRAM_ADMIN_CHAT_ID || null;
+  const staff = event
+    ? await prisma.user.findMany({
+        where: { isActive: true, ...(event === "new" ? { notifyNewOrders: true } : { notifyCancelled: true }) },
+        select: { telegramChatId: true, notifyEmail: true },
+      })
+    : [];
+  const chats = [...new Set([generalChat, ...staff.map((u) => u.telegramChatId)].filter((c): c is string => !!c))];
+  const emails = [...new Set(staff.map((u) => u.notifyEmail?.toLowerCase()).filter((e): e is string => !!e))];
+  return { chats, emails };
+}
+
+async function sendTelegramMessage(text: string, chats: string[]): Promise<void> {
+  if (!telegramConfigured() || chats.length === 0) {
     throw new Error("not configured: TELEGRAM_BOT_TOKEN / chat id missing");
   }
-
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      chat_id: chatId,
-      text,
-      parse_mode: "HTML",
-      disable_web_page_preview: true,
-    }),
-  });
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Telegram API error ${res.status}: ${body}`);
-  }
+  const results = await Promise.allSettled(chats.map((chat) => sendTelegramTo(chat, text)));
+  const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed.length === results.length) throw failed[0].reason;
 }
 
 export function buildOrderTelegramText(order: OrderForNotification, headline: string): string {
@@ -89,22 +94,25 @@ export function buildOrderTelegramText(order: OrderForNotification, headline: st
     `Заказ №${orderNumber(order)}`,
     `Статус: ${ORDER_STATUS_LABELS[order.status]}`,
     `Клиент: ${e(order.customerName)}`,
-    `Телефон: ${e(order.phone)}`,
+    `Телефон: ${isPlaceholderPhone(order.phone) ? "без телефона" : e(order.phone)}`,
     `Язык клиента: ${isLocale(order.locale) ? LOCALE_LABELS[order.locale] : order.locale}`,
     `Получение: ${FULFILLMENT_LABELS[order.fulfillment]}`,
+    ...(order.source !== "SITE" ? [`Источник: ${ORDER_SOURCE_LABELS[order.source]}${order.createdByName ? ` (${e(order.createdByName)})` : ""}`] : []),
     `Оплата: ${PAYMENT_METHOD_LABELS[order.paymentMethod]}`,
   ];
   if (order.deliveryCityName || order.deliveryZoneName) {
     lines.push(`Район: ${e([order.deliveryCityName, order.deliveryZoneName].filter(Boolean).join(", "))}`);
   }
-  if (order.address) lines.push(`Адрес: ${e(order.address)}`);
+  // Сотрудникам — полный адрес вместе с кодом домофона
+  const address = orderAddressText(order, undefined, { intercom: true });
+  if (address) lines.push(`Адрес: ${e(address)}`);
   if (order.ageConfirmed) lines.push("⚠️ В заказе алкоголь — проверить возраст (18+)");
   if (order.comment) lines.push(`Комментарий: ${e(order.comment)}`);
   lines.push(
     "",
     ...order.items.map(
       (item) =>
-        `• ${e(item.nameSnapshot)}${e(variantLabel(item))} × ${item.qty} — ${formatMoney(item.lineTotal, "admin")}`
+        `• ${e(item.nameSnapshot)}${e(variantLabel(item))} ${qtyLabel(item)} — ${formatMoney(item.lineTotal, "admin")}`
     ),
     ""
   );
@@ -116,11 +124,12 @@ export function buildOrderTelegramText(order: OrderForNotification, headline: st
 async function trySendTelegram(
   order: OrderForNotification,
   type: "NEW_ORDER" | "STATUS_CHANGED",
-  headline: string
+  headline: string,
+  chats: string[]
 ) {
   const text = buildOrderTelegramText(order, headline);
   try {
-    await sendTelegramMessage(text);
+    await sendTelegramMessage(text, chats);
     await logNotification("TELEGRAM", type, { orderId: order.id, text }, "SENT");
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -209,19 +218,28 @@ async function customerEmail(order: OrderForNotification, kind: "received" | "st
 }
 
 /** Письмо администратору — на русском. */
-function adminEmail(order: OrderForNotification) {
-  const text = buildOrderTelegramText(order, "Новый заказ на сайте").replace(/<[^>]+>/g, "");
-  const html = `<pre style="font-family: Arial, sans-serif; white-space: pre-wrap;">${buildOrderTelegramText(order, "Новый заказ на сайте")}</pre>`;
-  return { subject: `Новый заказ №${orderNumber(order)}`, html, text };
+function adminEmail(order: OrderForNotification, headline = "Новый заказ") {
+  const body = buildOrderTelegramText(order, headline);
+  const text = body.replace(/<[^>]+>/g, "");
+  const html = `<pre style="font-family: Arial, sans-serif; white-space: pre-wrap;">${body}</pre>`;
+  return { subject: `${headline} №${orderNumber(order)}`, html, text };
 }
 
 export async function notifyNewOrder(order: OrderForNotification): Promise<void> {
-  await trySendTelegram(order, "NEW_ORDER", "Новый заказ, ожидает подтверждения");
+  const to = await recipients("new");
+  const headline =
+    order.source === "SITE"
+      ? "Новый заказ, ожидает подтверждения"
+      : order.status === "CONFIRMED"
+        ? `Новый заказ (${ORDER_SOURCE_LABELS[order.source].toLowerCase()}), подтверждён`
+        : `Новый заказ (${ORDER_SOURCE_LABELS[order.source].toLowerCase()}), ожидает подтверждения`;
+  await trySendTelegram(order, "NEW_ORDER", headline, to.chats);
 
-  const adminTo = process.env.ADMIN_NOTIFICATION_EMAIL;
-  if (adminTo) {
+  // Письмо персоналу: адрес из .env и сотрудники, подписанные на новые заказы
+  const staffEmails = [...new Set([process.env.ADMIN_NOTIFICATION_EMAIL?.toLowerCase(), ...to.emails].filter((e): e is string => !!e))];
+  if (staffEmails.length) {
     const mail = adminEmail(order);
-    await trySendEmail(adminTo, mail.subject, mail.html, mail.text, "NEW_ORDER", order.id);
+    for (const email of staffEmails) await trySendEmail(email, mail.subject, mail.html, mail.text, "NEW_ORDER", order.id);
   }
 
   if (order.email) {
@@ -235,7 +253,12 @@ const NOTIFIABLE_STATUS_CHANGES: OrderStatus[] = ["CONFIRMED", "CANCELLED", "COM
 export async function notifyOrderStatusChange(order: OrderForNotification): Promise<void> {
   if (!NOTIFIABLE_STATUS_CHANGES.includes(order.status)) return;
 
-  await trySendTelegram(order, "STATUS_CHANGED", "Статус заказа изменён");
+  const to = await recipients(order.status === "CANCELLED" ? "cancelled" : null);
+  await trySendTelegram(order, "STATUS_CHANGED", order.status === "CANCELLED" ? "Заказ отменён" : "Статус заказа изменён", to.chats);
+  if (order.status === "CANCELLED") {
+    const mail = adminEmail(order, "Заказ отменён");
+    for (const email of to.emails) await trySendEmail(email, mail.subject, mail.html, mail.text, "STATUS_CHANGED", order.id);
+  }
 
   if (order.email) {
     const mail = await customerEmail(order, "status");
@@ -245,5 +268,6 @@ export async function notifyOrderStatusChange(order: OrderForNotification): Prom
 
 /** Администратор/оператор изменил состав или данные заказа — сообщение в Telegram */
 export async function notifyOrderEdited(order: OrderForNotification, editor: string): Promise<void> {
-  await trySendTelegram(order, "STATUS_CHANGED", `Заказ изменён (${editor})`);
+  const to = await recipients(null);
+  await trySendTelegram(order, "STATUS_CHANGED", `Заказ изменён (${editor})`, to.chats);
 }

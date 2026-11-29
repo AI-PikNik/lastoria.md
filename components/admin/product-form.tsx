@@ -99,6 +99,10 @@ export function ProductForm({
       isSpicy: v.isSpicy,
       isActive: v.isActive,
       isFeatured: v.isFeatured,
+      showOnSite: v.showOnSite,
+      sellBySlice: v.sellBySlice,
+      sliceCount: v.sellBySlice && v.sliceCount ? v.sliceCount : null,
+      slicePrice: v.sellBySlice && v.slicePrice ? v.slicePrice : null,
       sku: v.sku,
       sortOrder: v.sortOrder || 0,
       stock: v.stock ? v.stock : null,
@@ -216,7 +220,18 @@ export function ProductForm({
               </Field>
             </div>
             <div className="grid gap-2 sm:grid-cols-2 md:col-span-2">
-              <Toggle label="Показывать на сайте" checked={v.isActive} onChange={(x) => set("isActive", x)} />
+              <Toggle
+                label="В продаже"
+                hint="Выключено — товар скрыт везде: на сайте и в заказах из админки"
+                checked={v.isActive}
+                onChange={(x) => set("isActive", x)}
+              />
+              <Toggle
+                label="Показывать на сайте"
+                hint="Выключите для позиций «только в зале» (кофе и т. п.) — их продают через «Новый заказ» в админке"
+                checked={v.showOnSite}
+                onChange={(x) => set("showOnSite", x)}
+              />
               <Toggle label="Хит (показывать на главной)" checked={v.isFeatured} onChange={(x) => set("isFeatured", x)} />
               <Toggle label="Вегетарианское" checked={v.isVegetarian} onChange={(x) => set("isVegetarian", x)} />
               <Toggle label="Острое" checked={v.isSpicy} onChange={(x) => set("isSpicy", x)} />
@@ -227,6 +242,29 @@ export function ProductForm({
                 disabled={selectedCategory?.kind === "ALCOHOL"}
                 onChange={(x) => set("isAlcohol", x)}
               />
+            </div>
+            <div className="space-y-3 rounded-lg border-2 border-border-strong p-3 md:col-span-2">
+              <Toggle
+                label="Продаётся кусками (только в зале)"
+                hint="На сайте пицца продаётся только целиком; куски — через «Новый заказ» в админке"
+                checked={v.sellBySlice}
+                onChange={(x) => set("sellBySlice", x)}
+              />
+              {v.sellBySlice && (
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Кусков в пицце" error={errors.sliceCount}>
+                    <Input type="number" min="2" max="16" inputMode="numeric" value={v.sliceCount} onChange={(e) => set("sliceCount", e.target.value)} />
+                  </Field>
+                  <Field label="Цена куска, MDL" error={errors.slicePrice}>
+                    <Input type="number" min="0" step="0.01" inputMode="decimal" value={v.slicePrice} onChange={(e) => set("slicePrice", e.target.value)} />
+                  </Field>
+                  {v.price && v.sliceCount && v.slicePrice && (
+                    <p className="col-span-2 text-xs text-muted-foreground">
+                      Целиком: {v.price} MDL · кусками: {(Number(v.slicePrice) * Number(v.sliceCount)).toFixed(2)} MDL за {v.sliceCount} шт.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}

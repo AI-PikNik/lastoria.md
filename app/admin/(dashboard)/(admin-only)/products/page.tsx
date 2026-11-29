@@ -135,6 +135,16 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
                               Скидка
                             </Badge>
                           )}
+                          {!product.showOnSite && (
+                            <Badge variant="outline" className="cursor-default select-none" title="Не показывается на сайте — продаётся через «Новый заказ»">
+                              Только в зале
+                            </Badge>
+                          )}
+                          {product.sellBySlice && (
+                            <Badge variant="outline" className="cursor-default select-none" title="Продаётся кусками в зале">
+                              Кусками
+                            </Badge>
+                          )}
                           {(product.isAlcohol || product.category.requiresAgeConfirm) && (
                             <Badge variant="dark" className="cursor-default select-none" title="Продаётся только с 18 лет">
                               18+

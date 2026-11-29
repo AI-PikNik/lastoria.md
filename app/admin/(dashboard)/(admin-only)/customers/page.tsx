@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isPlaceholderPhone } from "@/lib/staff-order-utils";
 import { Pencil } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { prisma } from "@/lib/prisma";
@@ -34,7 +35,7 @@ export default async function AdminCustomersPage() {
   >();
 
   for (const order of orders) {
-    if (order.phone.startsWith("deleted-")) continue; // обезличенные заказы
+    if (isPlaceholderPhone(order.phone)) continue; // обезличенные заказы и гости в зале без телефона
     const entry = byPhone.get(order.phone) ?? {
       name: order.customerName,
       email: order.email,
