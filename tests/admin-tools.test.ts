@@ -183,3 +183,46 @@ describe("аналитика продаж: разбивки и линии гра
     expect(buildTrend(rows, many, [], "day").series).toHaveLength(MAX_SERIES);
   });
 });
+
+describe("безопасность: загрузки и IP", () => {
+  const bytes = (...b: number[]) => new Uint8Array(b);
+  const text = (s: string) => new TextEncoder().encode(s);
+
+  it("тип файла определяется по содержимому, а не по имени", async () => {
+    const { detectFileType } = await import("@/lib/uploads");
+    expect(detectFileType(bytes(0xff, 0xd8, 0xff, 0xe0))).toBe("jpeg");
+    expect(detectFileType(bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a))).toBe("png");
+    expect(detectFileType(text("RIFF\0\0\0\0WEBPVP8 "))).toBe("webp");
+    expect(detectFileType(text('<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>'))).toBe("svg");
+    expect(detectFileType(text("<html><script>alert(1)</script>"))).toBeNull();
+    expect(detectFileType(text("GIF89a"))).toBeNull();
+  });
+
+  it("SVG со скриптами и обработчиками событий отклоняется", async () => {
+    const { isSafeSvg } = await import("@/lib/uploads");
+    expect(isSafeSvg('<svg><rect width="10" height="10"/></svg>')).toBe(true);
+    expect(isSafeSvg("<svg><script>alert(1)</script></svg>")).toBe(false);
+    expect(isSafeSvg('<svg onload="alert(1)"></svg>')).toBe(false);
+    expect(isSafeSvg('<svg><a href="javascript:alert(1)">x</a></svg>')).toBe(false);
+    expect(isSafeSvg("<svg><foreignObject><div/></foreignObject></svg>")).toBe(false);
+  });
+
+  it("IP клиента нельзя подменить первым значением X-Forwarded-For", async () => {
+    const { clientIpFrom } = await import("@/lib/client-ip");
+    const h = (init: Record<string, string>) => new Headers(init);
+    expect(clientIpFrom(h({ "x-real-ip": "10.0.0.5", "x-forwarded-for": "1.2.3.4" }))).toBe("10.0.0.5");
+    expect(clientIpFrom(h({ "x-forwarded-for": "1.2.3.4, 203.0.113.7" }))).toBe("203.0.113.7");
+    expect(clientIpFrom(h({}))).toBe("unknown");
+  });
+
+  it("счётчик неудачных входов блокирует после лимита и сбрасывается", async () => {
+    const { isLimited, recordFailure, resetLimit } = await import("@/lib/rate-limit");
+    const key = "login:email:test@example.com";
+    for (let i = 0; i < 4; i++) recordFailure(key, 60_000);
+    expect(isLimited(key, 5)).toBe(false);
+    recordFailure(key, 60_000);
+    expect(isLimited(key, 5)).toBe(true);
+    resetLimit(key);
+    expect(isLimited(key, 5)).toBe(false);
+  });
+});

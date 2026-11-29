@@ -25,11 +25,15 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_BUILD_TIME: new Date().toISOString(),
   },
   images: {
-    dangerouslyAllowSVG: true,
-    contentDispositionType: "inline",
+    // SVG через оптимизатор картинок не пропускаем (были уязвимости вплоть до
+    // выполнения кода на сервере): components/ui/safe-image.tsx отдаёт SVG как есть
+    dangerouslyAllowSVG: false,
+    contentDispositionType: "attachment",
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
     remotePatterns: [],
   },
+  // Не сообщаем в заголовках, на чём сделан сайт
+  poweredByHeader: false,
   experimental: {
     // 404 для адресов вне языковых разделов (app/global-not-found.tsx)
     globalNotFound: true,
@@ -44,6 +48,23 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      {
+        // Заголовки безопасности для всех страниц
+        source: "/:path*",
+        headers: [
+          // Только HTTPS на год вперёд (браузеры учитывают заголовок лишь при HTTPS)
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Сайт нельзя встроить в чужую страницу (защита от кликджекинга)
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
+          },
+        ],
+      },
       {
         // Отключаем буферизацию ответов на стороне Nginx, чтобы стриминг
         // App Router (Suspense/loading.tsx) работал за обратным прокси.

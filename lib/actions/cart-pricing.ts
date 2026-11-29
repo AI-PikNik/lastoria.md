@@ -1,7 +1,13 @@
 "use server";
 
+import { headers } from "next/headers";
 import { buildPricedCart, type PricedCart } from "@/lib/cart-server";
+import { clientIpFrom } from "@/lib/client-ip";
+import { rateLimit } from "@/lib/rate-limit";
 import type { LocalCartItem } from "@/lib/cart-types";
+
+/** Больше позиций в корзине не бывает — защита от запросов-гигантов */
+const MAX_LINES = 60;
 
 /** Пересчёт корзины на сервере (цены, промо, промокод, 18+) для страницы корзины/чекаута. */
 export async function getCartPricing(
@@ -9,5 +15,11 @@ export async function getCartPricing(
   locale: string,
   promoCode?: string | null
 ): Promise<PricedCart> {
-  return buildPricedCart(items, locale, promoCode);
+  let code = typeof promoCode === "string" ? promoCode.slice(0, 50) : null;
+  if (code) {
+    // Подбор промокодов перебором: не больше 30 проверок кода за 10 минут с одного IP
+    const ip = clientIpFrom(await headers());
+    if (!rateLimit(`promo:${ip}`, 30, 10 * 60 * 1000).allowed) code = null;
+  }
+  return buildPricedCart(Array.isArray(items) ? items.slice(0, MAX_LINES) : [], locale, code);
 }

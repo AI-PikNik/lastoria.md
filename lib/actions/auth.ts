@@ -20,6 +20,9 @@ export async function loginAction(
     return {};
   } catch (error) {
     if (error instanceof AuthError) {
+      if (error.type === "CredentialsSignin" && (error as AuthError & { code?: string }).code === "rate_limited") {
+        return { error: "Слишком много неудачных попыток. Подождите 15 минут и попробуйте снова." };
+      }
       return { error: "Неверный email или пароль" };
     }
     throw error;

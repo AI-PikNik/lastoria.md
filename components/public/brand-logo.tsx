@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/ui/safe-image";
 import { TextLogo } from "@/theme/decor";
 
 /** Логотип: загруженный в настройках файл или текстовый логотип темы */

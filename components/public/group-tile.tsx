@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/ui/safe-image";
 import { ChefHat, CupSoda, Pizza, UtensilsCrossed, Wine } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import type { CategoryView } from "@/lib/catalog";

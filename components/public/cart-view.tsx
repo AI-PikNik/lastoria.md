@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
+import Image from "@/components/ui/safe-image";
 import { useLocale, useTranslations } from "next-intl";
 import { Minus, Plus, Tag, Trash2 } from "lucide-react";
 import { Link } from "@/i18n/navigation";

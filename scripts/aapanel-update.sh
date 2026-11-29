@@ -59,13 +59,28 @@ normalize_permissions() {
 
 step "Папка проекта: $PROJECT_DIR"
 
-# npm от Node.js Version Manager лежит не в общем PATH — ищем сами
-if ! command -v npm >/dev/null 2>&1; then
-  NODE_BIN="$(ls -d /www/server/nodejs/v22*/bin 2>/dev/null | sort -V | tail -n 1 || true)"
-  [ -z "$NODE_BIN" ] && NODE_BIN="$(ls -d /www/server/nodejs/v*/bin 2>/dev/null | sort -V | tail -n 1 || true)"
-  [ -n "$NODE_BIN" ] && export PATH="$NODE_BIN:$PATH"
+# Нужен Node.js 24.22.3+ (LTS) или 26.13.1+: в более старых есть известные
+# уязвимости. 26.13.0 не подходит — исправления безопасности вышли в 26.13.1.
+node_ok() {
+  "$1" -e '
+    const [a, b, c] = process.versions.node.split(".").map(Number);
+    const ok = (a === 24 && (b > 22 || (b === 22 && c >= 3))) || (a === 26 && (b > 13 || (b === 13 && c >= 1))) || a >= 27;
+    process.exit(ok ? 0 : 1);
+  ' 2>/dev/null
+}
+
+# Node.js из Node.js Version Manager (aaPanel) часто не в общем PATH, а в PATH
+# бывает старая версия — берём самую новую подходящую из /www/server/nodejs
+if ! command -v node >/dev/null 2>&1 || ! node_ok node; then
+  for dir in $(ls -d /www/server/nodejs/v*/bin 2>/dev/null | sort -rV); do
+    if [ -x "$dir/node" ] && node_ok "$dir/node"; then
+      export PATH="$dir:$PATH"
+      break
+    fi
+  done
 fi
-command -v npm >/dev/null 2>&1 || fail "не найден npm. Установите Node.js 22 в aaPanel: App Store → Node.js Version Manager."
+command -v npm >/dev/null 2>&1 || fail "не найден npm. Установите Node.js 24.22.3 в aaPanel: App Store → Node.js Version Manager."
+node_ok node || fail "нужен Node.js 24.22.3 или новее (или 26.13.1+), сейчас $(node -v). Установите 24.22.3 в aaPanel (App Store → Node.js Version Manager) и выберите его в настройках Node-проекта — README, раздел «Node.js 24»."
 echo "Node.js $(node -v) ($(command -v node)), npm $(npm -v 2>/dev/null) ($(command -v npm))"
 
 [ -f .env ] || fail "нет файла .env — создайте его из .env.example (README, шаг 4)."
@@ -92,6 +107,15 @@ else
   npm install --no-audit --no-fund
 fi
 normalize_permissions
+
+# Проверка известных уязвимостей в установленных библиотеках (не останавливает обновление)
+if npm audit --omit=dev --audit-level=moderate >/tmp/lastoria-audit.txt 2>&1; then
+  echo "Проверка уязвимостей (npm audit): не найдено"
+else
+  printf '\n\033[1;31mВНИМАНИЕ: npm audit нашёл уязвимости в библиотеках:\033[0m\n'
+  tail -n 25 /tmp/lastoria-audit.txt
+  echo "Обновите проект (git pull) или сообщите разработчику. Обновление продолжается."
+fi
 
 # Утилиты запускаем через node — так им не нужно право на запуск файла
 PRISMA="node node_modules/prisma/build/index.js"

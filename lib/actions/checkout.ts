@@ -7,6 +7,7 @@ import { checkoutSchema } from "@/lib/validation";
 import { resolveCartPricing } from "@/lib/cart-server";
 import { isAgeRestricted } from "@/lib/catalog";
 import { rateLimit } from "@/lib/rate-limit";
+import { clientIpFrom } from "@/lib/client-ip";
 import { notifyNewOrder } from "@/lib/notifications";
 import { toNumber } from "@/lib/format";
 import { computeDeliveryFee } from "@/lib/delivery";
@@ -26,10 +27,7 @@ export interface CheckoutActionState {
 
 export async function createOrder(rawInput: unknown): Promise<CheckoutActionState> {
   const headerList = await headers();
-  const ip =
-    headerList.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    headerList.get("x-real-ip") ??
-    "unknown";
+  const ip = clientIpFrom(headerList);
 
   const limit = rateLimit(`checkout:${ip}`, 5, 10 * 60 * 1000);
   if (!limit.allowed) return { ok: false, error: "validation.tooMany" };

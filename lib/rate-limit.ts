@@ -38,3 +38,21 @@ export function rateLimit(
   bucket.count += 1;
   return { allowed: true, remaining: limit - bucket.count, resetAt: bucket.resetAt };
 }
+
+/* ── Счётчик неудач (вход в админку): считаем только ошибки ── */
+
+export function isLimited(key: string, limit: number): boolean {
+  const bucket = buckets.get(key);
+  return !!bucket && bucket.resetAt > Date.now() && bucket.count >= limit;
+}
+
+export function recordFailure(key: string, windowMs: number): void {
+  const now = Date.now();
+  const bucket = buckets.get(key);
+  if (!bucket || bucket.resetAt <= now) buckets.set(key, { count: 1, resetAt: now + windowMs });
+  else bucket.count += 1;
+}
+
+export function resetLimit(key: string): void {
+  buckets.delete(key);
+}

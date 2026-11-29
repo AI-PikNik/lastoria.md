@@ -1,7 +1,20 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { clientIpFrom } from "@/lib/client-ip";
+import { isLimited, recordFailure, resetLimit } from "@/lib/rate-limit";
+
+/** Неудачных попыток входа: на один email и с одного IP за 15 минут */
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_PER_EMAIL = 5;
+const LOGIN_MAX_PER_IP = 20;
+/** Хеш-заглушка: при неизвестном email тратим столько же времени, сколько при неверном пароле */
+const DUMMY_HASH = "$2b$10$w0dehRY2IkRr4RDhLlT1B.9gORRDNfe.BhuBScov11JczsUBz2YMq";
+
+export class LoginRateLimited extends CredentialsSignin {
+  code = "rate_limited";
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
@@ -17,18 +30,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Пароль", type: "password" },
       },
-      authorize: async (credentials) => {
+      // Ограничение перебора стоит здесь, а не в форме: так его не обойти
+      // прямым запросом к /api/auth/callback/credentials
+      authorize: async (credentials, request) => {
         const email = credentials?.email;
         const password = credentials?.password;
-        if (typeof email !== "string" || typeof password !== "string") {
+        if (typeof email !== "string" || typeof password !== "string" || password.length > 200) {
           return null;
+        }
+        const emailKey = `login:email:${email.trim().toLowerCase()}`;
+        const ipKey = `login:ip:${clientIpFrom(request.headers)}`;
+        if (isLimited(emailKey, LOGIN_MAX_PER_EMAIL) || isLimited(ipKey, LOGIN_MAX_PER_IP)) {
+          throw new LoginRateLimited();
         }
 
         const user = await prisma.user.findFirst({ where: { email: { equals: email.trim(), mode: "insensitive" } } });
-        if (!user || !user.isActive) return null;
-
-        const valid = await bcrypt.compare(password, user.passwordHash);
-        if (!valid) return null;
+        const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+        if (!user || !user.isActive || !valid) {
+          recordFailure(emailKey, LOGIN_WINDOW_MS);
+          recordFailure(ipKey, LOGIN_WINDOW_MS);
+          return null;
+        }
+        resetLimit(emailKey);
 
         await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
 

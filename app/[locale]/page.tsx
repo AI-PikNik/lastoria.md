@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/ui/safe-image";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Banknote, Bike, ShoppingBag } from "lucide-react";
