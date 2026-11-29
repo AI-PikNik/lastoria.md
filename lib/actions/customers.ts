@@ -1,5 +1,6 @@
 "use server";
 
+import { audit } from "@/lib/audit";
 import { addressColumns } from "@/lib/address";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -12,7 +13,7 @@ import type { ActionResult } from "@/lib/action-result";
  * Изменение данных применяется ко всем заказам с этим телефоном.
  */
 export async function updateCustomer(phone: string, raw: unknown): Promise<ActionResult & { phone?: string }> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const parsed = customerEditSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const count = await prisma.order.count({ where: { phone } });
@@ -26,6 +27,7 @@ export async function updateCustomer(phone: string, raw: unknown): Promise<Actio
       email: parsed.data.email || null,
     },
   });
+  await audit(me, { section: "customers", action: "update", summary: `Изменены данные клиента ${parsed.data.customerName} (${phone}${parsed.data.phone !== phone ? ` → ${parsed.data.phone}` : ""}), заказов: ${count}` });
   revalidatePath("/admin/customers");
   return { ok: true, phone: parsed.data.phone };
 }
@@ -36,7 +38,7 @@ export async function updateCustomer(phone: string, raw: unknown): Promise<Actio
  * Суммы и состав заказов остаются, чтобы не ломать выручку и аналитику.
  */
 export async function deleteCustomer(phone: string): Promise<ActionResult> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const active = await prisma.order.count({
     where: { phone, status: { notIn: ["COMPLETED", "CANCELLED"] } },
   });
@@ -61,6 +63,7 @@ export async function deleteCustomer(phone: string): Promise<ActionResult> {
       })
     )
   );
+  await audit(me, { section: "customers", action: "delete", summary: `Удалены персональные данные клиента ${phone} (заказов: ${orders.length})` });
   revalidatePath("/admin/customers");
   return { ok: true };
 }

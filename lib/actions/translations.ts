@@ -1,5 +1,6 @@
 "use server";
 
+import { audit } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/auth-guard";
@@ -34,12 +35,13 @@ async function saveOne(key: string, locale: string, value: string) {
  * Пустое значение сохраняется как пустое (текст на сайте скрывается).
  */
 export async function saveUiTranslation(key: string, locale: string, value: string): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   try {
     await saveOne(key, locale, value);
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Ошибка" };
   }
+  await audit(me, { section: "translations", action: "update", summary: `Изменён текст «${key}» (${locale.toUpperCase()})` });
   revalidatePath("/admin/translations");
   revalidatePath("/admin/pages", "layout");
   revalidateTranslations();
@@ -50,13 +52,15 @@ export async function saveUiTranslation(key: string, locale: string, value: stri
 export async function saveUiTranslations(
   entries: { key: string; locale: string; value: string }[]
 ): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   if (!Array.isArray(entries) || entries.length > 500) return { ok: false, error: "Неверные данные" };
   try {
     for (const entry of entries) await saveOne(entry.key, entry.locale, entry.value);
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Ошибка" };
   }
+  const keys = [...new Set(entries.map((e) => e.key.split(".").slice(0, 2).join(".")))];
+  await audit(me, { section: "translations", action: "update", summary: `Изменены тексты страниц: ${entries.length} полей (${keys.slice(0, 5).join(", ")}${keys.length > 5 ? "…" : ""})` });
   revalidatePath("/admin/translations");
   revalidatePath("/admin/pages", "layout");
   revalidateTranslations();

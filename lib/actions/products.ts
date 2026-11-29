@@ -1,5 +1,7 @@
 "use server";
 
+import { audit, auditName, nameFromTranslations } from "@/lib/audit";
+import { toNumber } from "@/lib/format";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/auth-guard";
@@ -80,7 +82,7 @@ async function removeUnusedImages(urls: string[]) {
 }
 
 export async function createProduct(raw: unknown): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   const parsed = productSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
 
@@ -90,12 +92,13 @@ export async function createProduct(raw: unknown): Promise<ActionResult> {
   const product = await prisma.product.create({
     data: { ...productData(parsed.data), translations: { create: translationRows(parsed.data) } },
   });
+  await audit(me, { section: "products", action: "create", summary: `Создан товар ${nameFromTranslations(parsed.data.translations, parsed.data.slug)} — ${parsed.data.price} MDL`, entityId: product.id });
   done(product.slug);
   return { ok: true, id: product.id };
 }
 
 export async function updateProduct(id: string, raw: unknown): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   const parsed = productSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
 
@@ -129,23 +132,27 @@ export async function updateProduct(id: string, raw: unknown): Promise<ActionRes
   const after = new Set<string>([...(parsed.data.images ?? []), ...(data.ogImageUrl ? [data.ogImageUrl] : [])]);
   await removeUnusedImages([...before].filter((url) => !after.has(url)));
 
+  const priceNote = toNumber(current.price) !== parsed.data.price ? ` (цена ${toNumber(current.price)} → ${parsed.data.price} MDL)` : "";
+  await audit(me, { section: "products", action: "update", summary: `Изменён товар ${nameFromTranslations(parsed.data.translations, parsed.data.slug)}${priceNote}`, entityId: id });
   done(parsed.data.slug);
   return { ok: true, id };
 }
 
 export async function toggleProductActive(id: string, isActive: boolean): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   await prisma.product.update({ where: { id }, data: { isActive } });
+  await audit(me, { section: "products", action: "update", summary: `Товар ${await auditName.product(id)} ${isActive ? "в продаже" : "снят с продажи"}`, entityId: id });
   done();
   return { ok: true };
 }
 
 export async function deleteProduct(id: string): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   const usedInOrders = await prisma.orderItem.count({ where: { productId: id } });
   if (usedInOrders > 0) {
     return { ok: false, error: "Нельзя удалить товар: он есть в истории заказов. Скройте его вместо удаления." };
   }
+  await audit(me, { section: "products", action: "delete", summary: `Удалён товар ${await auditName.product(id)}`, entityId: id });
   const product = await prisma.product.delete({ where: { id } });
   await removeUnusedImages([
     ...(product.imageUrl ? [product.imageUrl] : []),
@@ -157,7 +164,7 @@ export async function deleteProduct(id: string): Promise<ActionResult> {
 
 /** Загрузка фото сразу при выборе файла (форма товара потом сохраняет только ссылки) */
 export async function uploadProductImages(formData: FormData): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
   if (files.length === 0) return { ok: false, error: "Файлы не выбраны" };
   if (files.length > 10) return { ok: false, error: "За один раз — не больше 10 фото" };
@@ -166,6 +173,7 @@ export async function uploadProductImages(formData: FormData): Promise<ActionRes
   try {
     const urls: string[] = [];
     for (const file of files) urls.push((await uploadImage(file, folder)).url);
+    await audit(me, { section: "media", action: "upload", summary: `Загружено фото: ${urls.length} (${folder})` });
     revalidatePath("/admin/media");
     return { ok: true, urls };
   } catch (error) {

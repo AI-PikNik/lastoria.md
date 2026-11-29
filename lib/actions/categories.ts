@@ -1,5 +1,6 @@
 "use server";
 
+import { audit, auditName, nameFromTranslations } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/auth-guard";
@@ -26,7 +27,7 @@ function done(): ActionResult {
 }
 
 export async function createCategory(raw: unknown): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   const parsed = categorySchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
 
@@ -47,11 +48,12 @@ export async function createCategory(raw: unknown): Promise<ActionResult> {
       translations: { create: translationRows(parsed.data) },
     },
   });
+  await audit(me, { section: "categories", action: "create", summary: `Создана группа ${nameFromTranslations(parsed.data.translations, parsed.data.slug)}`, entityId: category.id });
   return { ...done(), id: category.id };
 }
 
 export async function updateCategory(id: string, raw: unknown): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   const parsed = categorySchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
 
@@ -84,32 +86,36 @@ export async function updateCategory(id: string, raw: unknown): Promise<ActionRe
       })
     ),
   ]);
+  await audit(me, { section: "categories", action: "update", summary: `Изменена группа ${nameFromTranslations(parsed.data.translations, parsed.data.slug)}`, entityId: id });
   return { ...done(), id };
 }
 
 export async function setCategoryOnHome(id: string, showOnHome: boolean): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   await prisma.category.update({ where: { id }, data: { showOnHome } });
+  await audit(me, { section: "categories", action: "update", summary: `Группа ${await auditName.category(id)}: ${showOnHome ? "показана" : "скрыта"} на главной`, entityId: id });
   return done();
 }
 
 export async function setCategoryActive(id: string, isActive: boolean): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   await prisma.category.update({ where: { id }, data: { isActive } });
+  await audit(me, { section: "categories", action: "update", summary: `Группа ${await auditName.category(id)} ${isActive ? "показана на сайте" : "скрыта с сайта"}`, entityId: id });
   return done();
 }
 
 /** Порядок групп на сайте = порядок id в массиве */
 export async function reorderCategories(ids: string[]): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string")) return { ok: false, error: "Неверные данные" };
   await prisma.$transaction(ids.map((id, index) => prisma.category.update({ where: { id }, data: { sortOrder: index + 1 } })));
+  await audit(me, { section: "categories", action: "reorder", summary: "Изменён порядок групп товаров" });
   return done();
 }
 
 /** Удалить можно только пустую и не системную группу; иначе — скрыть */
 export async function deleteCategory(id: string): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   const category = await prisma.category.findUnique({
     where: { id },
     include: { _count: { select: { products: true } } },
@@ -124,6 +130,7 @@ export async function deleteCategory(id: string): Promise<ActionResult> {
       error: `В группе ${category._count.products} товар(ов). Перенесите их в другую группу или скройте группу.`,
     };
   }
+  await audit(me, { section: "categories", action: "delete", summary: `Удалена группа ${await auditName.category(id)}`, entityId: id });
   await prisma.category.delete({ where: { id } });
   return done();
 }

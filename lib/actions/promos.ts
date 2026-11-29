@@ -1,5 +1,6 @@
 "use server";
 
+import { audit, auditName } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/auth-guard";
@@ -60,7 +61,7 @@ function parsePromoForm(formData: FormData) {
 }
 
 export async function createPromo(formData: FormData): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   const parsed = parsePromoForm(formData);
   if (!parsed.success) {
     return { ok: false, error: "Проверьте поля формы", fieldErrors: flatten(parsed.error) };
@@ -81,13 +82,14 @@ export async function createPromo(formData: FormData): Promise<ActionResult> {
     },
   });
 
+  await audit(me, { section: "promos", action: "create", summary: `Создано промо «${parsed.data.name}»${parsed.data.code ? ` (код ${parsed.data.code})` : ""}` });
   revalidatePath("/admin/promos");
   revalidatePublicSite();
   return { ok: true };
 }
 
 export async function updatePromo(id: string, formData: FormData): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   const parsed = parsePromoForm(formData);
   if (!parsed.success) {
     return { ok: false, error: "Проверьте поля формы", fieldErrors: flatten(parsed.error) };
@@ -111,21 +113,24 @@ export async function updatePromo(id: string, formData: FormData): Promise<Actio
     },
   });
 
+  await audit(me, { section: "promos", action: "update", summary: `Изменено промо «${parsed.data.name}»`, entityId: id });
   revalidatePath("/admin/promos");
   revalidatePublicSite();
   return { ok: true };
 }
 
 export async function togglePromoActive(id: string, isActive: boolean): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   await prisma.promo.update({ where: { id }, data: { isActive } });
+  await audit(me, { section: "promos", action: "update", summary: `Промо ${await auditName.promo(id)} ${isActive ? "включено" : "выключено"}`, entityId: id });
   revalidatePath("/admin/promos");
   revalidatePublicSite();
   return { ok: true };
 }
 
 export async function deletePromo(id: string): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
+  await audit(me, { section: "promos", action: "delete", summary: `Удалено промо ${await auditName.promo(id)}`, entityId: id });
   await prisma.promo.delete({ where: { id } });
   revalidatePath("/admin/promos");
   revalidatePublicSite();

@@ -560,3 +560,25 @@ model StockMovement {
   @@index([createdAt])
   @@map("stock_movements")
 }
+
+/// Журнал действий сотрудников в админке: кто, когда, что сделал
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  userName  String?
+  /// Раздел: orders, products, categories, promos, stock, delivery, content, settings, users, customers, media, auth
+  section   String
+  /// Действие в разделе: create, update, delete, status, adjust, login…
+  action    String
+  /// Понятное описание на русском
+  summary   String
+  /// Ссылка на объект (id заказа, товара…)
+  entityId  String?
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([section, createdAt])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}

@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Image as ImageIcon,
   FileText,
+  History,
   CircleHelp,
   Languages,
   LayoutDashboard,
@@ -44,6 +45,7 @@ const NAV = [
   { href: "/admin/customers", label: "Клиенты", icon: Users },
   { href: "/admin/media", label: "Медиатека", icon: ImageIcon },
   { href: "/admin/users", label: "Сотрудники", icon: UserCog },
+  { href: "/admin/log", label: "Журнал действий", icon: History },
   { href: "/admin/settings", label: "Настройки", icon: Settings },
   { href: "/admin/profile", label: "Мои уведомления", icon: BellRing, staff: true },
 ];

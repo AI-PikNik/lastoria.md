@@ -1,5 +1,6 @@
 "use server";
 
+import { audit } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/auth-guard";
@@ -12,7 +13,7 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 const json = (value: unknown) => value as Prisma.InputJsonValue;
 
 export async function updateSettings(raw: unknown): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   const parsed = settingsSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
   const d = parsed.data;
@@ -48,17 +49,19 @@ export async function updateSettings(raw: unknown): Promise<ActionResult> {
 
   revalidatePath("/admin/settings");
   revalidatePublicSite();
+  await audit(me, { section: "settings", action: "update", summary: "Сохранены настройки сайта" });
   return { ok: true };
 }
 
 /** Логотип / favicon (JPG, PNG, WEBP, SVG, ICO) или картинка героя главной */
 export async function uploadBrandAsset(formData: FormData): Promise<ActionResult> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   const file = formData.get("file");
   const kind = formData.get("kind");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Файл не выбран" };
   try {
     const result = kind === "hero" ? await uploadImage(file, "brand") : await uploadBrandFile(file);
+    await audit(me, { section: "media", action: "upload", summary: `Загружен файл бренда (${kind === "hero" ? "картинка главной" : kind === "favicon" ? "favicon" : "логотип"})` });
     revalidatePath("/admin/media");
     return { ok: true, url: result.url };
   } catch (error) {

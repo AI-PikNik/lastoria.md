@@ -1,5 +1,6 @@
 "use server";
 
+import { audit } from "@/lib/audit";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -20,7 +21,7 @@ async function otherActiveAdmins(exceptId: string) {
 }
 
 export async function createUser(raw: unknown): Promise<ActionResult> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const parsed = userCreateSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   if (await emailTaken(parsed.data.email)) return { ok: false, fieldErrors: { email: "Такой email уже есть" } };
@@ -33,6 +34,7 @@ export async function createUser(raw: unknown): Promise<ActionResult> {
       passwordHash: await bcrypt.hash(parsed.data.password, 10),
     },
   });
+  await audit(me, { section: "users", action: "create", summary: `Добавлен сотрудник ${parsed.data.name} (${parsed.data.email}), роль: ${parsed.data.role === "ADMIN" ? "администратор" : "оператор"}` });
   revalidatePath("/admin/users");
   return { ok: true };
 }
@@ -65,6 +67,7 @@ export async function updateUser(id: string, raw: unknown): Promise<ActionResult
       ...(d.password ? { passwordHash: await bcrypt.hash(d.password, 10) } : {}),
     },
   });
+  await audit(me, { section: "users", action: "update", summary: `Изменён сотрудник ${d.name} (${d.email}): роль ${d.role === "ADMIN" ? "администратор" : "оператор"}${d.isActive ? "" : ", отключён"}${d.password ? ", новый пароль" : ""}`, entityId: id });
   revalidatePath("/admin/users");
   return { ok: true };
 }
@@ -77,6 +80,7 @@ export async function deleteUser(id: string): Promise<ActionResult> {
   if (target.role === "ADMIN" && target.isActive && (await otherActiveAdmins(id)) === 0) {
     return { ok: false, error: "Это последний активный администратор." };
   }
+  await audit(me, { section: "users", action: "delete", summary: `Удалён сотрудник ${target.name} (${target.email})`, entityId: id });
   await prisma.user.delete({ where: { id } });
   revalidatePath("/admin/users");
   return { ok: true };

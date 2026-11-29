@@ -5,14 +5,15 @@ import { prisma } from "@/lib/prisma";
 import { syncOrderStock } from "@/lib/stock";
 import { addressColumns, orderAddressText } from "@/lib/address";
 import { requireStaff } from "@/lib/auth-guard";
-import { notifyOrderEdited, notifyOrderStatusChange } from "@/lib/notifications";
+import { notifyOrderEdited, notifyOrderStatusChange, orderNumber } from "@/lib/notifications";
+import { audit } from "@/lib/audit";
 import { flattenZodError, orderEditSchema } from "@/lib/validation";
 import { orderTotals, recalcOrderLines } from "@/lib/order-edit";
 import { parseVariants } from "@/lib/variants";
 import { pickLocalized, pickTranslation } from "@/lib/i18n/translate";
 import { isLocale } from "@/lib/i18n/locales";
 import { toNumber } from "@/lib/format";
-import { NEXT_ORDER_STATUS } from "@/lib/constants";
+import { NEXT_ORDER_STATUS, ORDER_STATUS_LABELS } from "@/lib/constants";
 import type { OrderStatus } from "@/lib/generated/prisma/client";
 
 export interface ActionResult {
@@ -55,6 +56,12 @@ async function transitionOrder(
 
   // Склад: подтверждение списывает ингредиенты, отмена возвращает
   await syncOrderStock(id, staff.name);
+  await audit(staff, {
+    section: "orders",
+    action: "status",
+    summary: `Заказ №${orderNumber(order)}: ${ORDER_STATUS_LABELS[order.status]} → ${ORDER_STATUS_LABELS[toStatus]}${note ? ` (${note})` : ""}`,
+    entityId: id,
+  });
   await notifyOrderStatusChange(updated);
 
   revalidatePath("/admin/orders");
@@ -222,6 +229,15 @@ export async function updateOrderContent(id: string, raw: unknown): Promise<Acti
   });
 
   await syncOrderStock(id, staff.name);
+  await audit(staff, {
+    section: "orders",
+    action: "edit",
+    // без кода домофона — в журнале только факт смены адреса
+    summary: `Изменён заказ №${orderNumber(order)}: ${
+      [...changes.map((c) => (c.startsWith("адрес:") ? "адрес изменён" : c)), input.note || ""].filter(Boolean).join("; ") || "контакты / оплата"
+    }`.slice(0, 1000),
+    entityId: id,
+  });
   await notifyOrderEdited(updated, staff.name);
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${id}`);

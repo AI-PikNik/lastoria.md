@@ -99,6 +99,15 @@ normalize_permissions
 echo "Готово: папки 755, файлы 644, утилиты node_modules/.bin исполняемые"
 
 step "1/6 Установка библиотек"
+# aaPanel может сам переключить «Pkg Manager» на yarn/pnpm и поставить
+# библиотеки мимо package-lock.json. Их lock-файлы убираем: библиотеки
+# проекта ставит только npm (npm ci сам удаляет и пересоздаёт node_modules).
+for lock in yarn.lock pnpm-lock.yaml; do
+  if [ -f "$lock" ]; then
+    rm -f "$lock"
+    echo "Удалён $lock (его создала панель; библиотеки ставятся только через npm)"
+  fi
+done
 # npm ci ставит строго по package-lock.json и не меняет его — иначе следующий
 # «git pull» остановится из-за локальных изменений в package-lock.json
 if [ -f package-lock.json ]; then

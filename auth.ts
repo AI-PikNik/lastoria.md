@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { clientIpFrom } from "@/lib/client-ip";
 import { isLimited, recordFailure, resetLimit } from "@/lib/rate-limit";
+import { audit } from "@/lib/audit";
 
 /** Неудачных попыток входа: на один email и с одного IP за 15 минут */
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -46,12 +47,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const user = await prisma.user.findFirst({ where: { email: { equals: email.trim(), mode: "insensitive" } } });
         const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+        const ip = clientIpFrom(request.headers);
         if (!user || !user.isActive || !valid) {
           recordFailure(emailKey, LOGIN_WINDOW_MS);
           recordFailure(ipKey, LOGIN_WINDOW_MS);
+          // В журнал — только попытки на существующие учётки (перебор чужих адресов не засоряет его)
+          if (user) {
+            await audit(user, {
+              section: "auth",
+              action: "login_failed",
+              summary: user.isActive ? `Неверный пароль при входе (IP ${ip})` : `Попытка входа в отключённую учётку (IP ${ip})`,
+              entityId: user.id,
+            });
+          }
           return null;
         }
         resetLimit(emailKey);
+        await audit(user, { section: "auth", action: "login", summary: `Вход в админку (IP ${ip})`, entityId: user.id });
 
         await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
 

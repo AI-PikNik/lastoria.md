@@ -12,7 +12,8 @@ import { parseVariants } from "@/lib/variants";
 import { addressColumns, addressPartsOf, type AddressParts } from "@/lib/address";
 import { normalizeMoldovanPhone } from "@/lib/phone";
 import { flattenZodError, staffOrderSchema, type StaffOrderInput } from "@/lib/validation";
-import { notifyNewOrder } from "@/lib/notifications";
+import { notifyNewOrder, orderNumber } from "@/lib/notifications";
+import { audit } from "@/lib/audit";
 import { syncOrderStock } from "@/lib/stock";
 import { guestPhone } from "@/lib/staff-order-utils";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -258,6 +259,12 @@ export async function createStaffOrder(raw: StaffOrderInput): Promise<StaffOrder
   });
 
   if (confirmed) await syncOrderStock(order.id, staff.name);
+  await audit(staff, {
+    section: "orders",
+    action: "create",
+    summary: `Оформлен заказ №${orderNumber(order)} ${sourceNote} на ${toNumber(order.total)} MDL${confirmed ? ", сразу подтверждён" : ""}`,
+    entityId: order.id,
+  });
   await notifyNewOrder(order);
   revalidatePath("/admin");
   revalidatePath("/admin/orders");

@@ -440,15 +440,23 @@ export function NewOrderForm({ products, cities }: { products: ProductPickerOpti
                     variant="outline"
                     size="lg"
                     className="justify-between"
-                    disabled={source !== "IN_STORE"}
-                    onClick={() => { add(choosing, null, true); setChoosing(null); }}
+                    onClick={() => {
+                      add(choosing, null, true);
+                      setChoosing(null);
+                      // Куски продаются только в зале — источник переключаем сами, без лишнего шага
+                      if (source !== "IN_STORE") {
+                        setSource("IN_STORE");
+                        setFulfillment("PICKUP");
+                        toast.info("Куски — только в зале: источник переключён на «На месте»");
+                      }
+                    }}
                   >
                     <span className="flex items-center gap-2"><Store className="size-4" /> Кусок (1/{choosing.slice.count})</span>
                     <span>{money(choosing.slice.price)}</span>
                   </Button>
                 )}
                 {choosing.slice && source !== "IN_STORE" && (
-                  <p className="text-xs text-muted-foreground">Куски — только для заказов «На месте».</p>
+                  <p className="text-xs text-muted-foreground">Кусок продаётся только в зале — заказ переключится на «На месте».</p>
                 )}
               </div>
             </>

@@ -1,9 +1,12 @@
 "use server";
 
+import { audit, auditName } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireStaff } from "@/lib/auth-guard";
 import { adjustStock, checkLowStock } from "@/lib/stock";
+import { UNIT_LABELS } from "@/lib/stock-calc";
+import { toNumber } from "@/lib/format";
 import { flattenZodError, recipeSchema, stockAdjustSchema, stockItemSchema } from "@/lib/validation";
 import type { ActionResult } from "@/lib/action-result";
 
@@ -25,19 +28,21 @@ export async function saveStockItem(id: string | null, raw: unknown): Promise<Ac
     const item = await prisma.stockItem.create({ data });
     if (d.initialQuantity) await adjustStock(item.id, "INVENTORY", d.initialQuantity, "Начальный остаток", me.name);
   }
+  await audit(me, { section: "stock", action: id ? "update" : "create", summary: `${id ? "Изменена" : "Добавлена"} позиция склада «${d.name}»${!id && d.initialQuantity ? `, остаток ${d.initialQuantity}` : ""}${d.minQuantity != null ? `, минимум ${d.minQuantity}` : ""}`, entityId: id });
   done();
   return { ok: true };
 }
 
 /** Удалить можно только позицию без движений; с историей — скрыть */
 export async function deleteStockItem(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const [moves, recipes] = await Promise.all([
     prisma.stockMovement.count({ where: { stockItemId: id } }),
     prisma.recipeLine.count({ where: { stockItemId: id } }),
   ]);
   if (moves > 0) return { ok: false, error: "У позиции есть история движений — её можно только скрыть (выключить «Используется»)." };
   if (recipes > 0) return { ok: false, error: "Позиция есть в рецептах товаров — сначала уберите её из рецептов." };
+  await audit(me, { section: "stock", action: "delete", summary: `Удалена позиция склада ${await auditName.stockItem(id)}`, entityId: id });
   await prisma.stockItem.delete({ where: { id } });
   done();
   return { ok: true };
@@ -49,13 +54,26 @@ export async function adjustStockItem(id: string, raw: unknown): Promise<ActionR
   const parsed = stockAdjustSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const result = await adjustStock(id, parsed.data.type, parsed.data.amount, parsed.data.comment || null, staff.name);
-  if (result.ok) done();
+  if (result.ok) {
+    const item = await prisma.stockItem.findUnique({ where: { id }, select: { name: true, unit: true, quantity: true } });
+    const { type, amount, comment } = parsed.data;
+    // Точное число (formatQty округляет штуки до целых — в журнале нужна точная цифра)
+    const qty = (n: number) => `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 }).format(n)}${item ? ` ${UNIT_LABELS[item.unit]}` : ""}`;
+    const what = type === "RECEIPT" ? `Приход: +${qty(amount)}` : type === "WRITE_OFF" ? `Списание: −${qty(amount)}` : `Инвентаризация: факт ${qty(amount)}`;
+    await audit(staff, {
+      section: "stock",
+      action: "adjust",
+      summary: `${what} «${item?.name ?? "?"}»${item ? `, остаток ${qty(toNumber(item.quantity))}` : ""}${comment ? ` — ${comment}` : ""}`,
+      entityId: id,
+    });
+    done();
+  }
   return result;
 }
 
 /** Рецепт товара для варианта (или для всех вариантов) — администратор */
 export async function saveRecipe(productId: string, raw: unknown): Promise<ActionResult> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const parsed = recipeSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте рецепт", fieldErrors: flattenZodError(parsed.error) };
   const { variantKey, lines } = parsed.data;
@@ -67,6 +85,7 @@ export async function saveRecipe(productId: string, raw: unknown): Promise<Actio
     prisma.recipeLine.deleteMany({ where: { productId, variantKey } }),
     prisma.recipeLine.createMany({ data: lines.map((l) => ({ productId, variantKey, stockItemId: l.stockItemId, quantity: l.quantity })) }),
   ]);
+  await audit(me, { section: "stock", action: "recipe", summary: `Изменён рецепт ${await auditName.product(productId)}${variantKey ? ` (вариант ${variantKey})` : ""}: ${lines.length} ингредиентов`, entityId: productId });
   revalidatePath(`/admin/products/${productId}`);
   done();
   return { ok: true };

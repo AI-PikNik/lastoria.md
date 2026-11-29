@@ -1,5 +1,6 @@
 "use server";
 
+import { audit } from "@/lib/audit";
 import { readdir, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
@@ -50,12 +51,13 @@ export async function listMediaFiles(): Promise<MediaFile[]> {
 }
 
 export async function deleteMediaFile(key: string): Promise<{ ok: boolean; error?: string }> {
-  await requireAdminSession();
+  const me = await requireAdminSession();
   try {
     await unlink(path.join(UPLOADS_ROOT, key));
   } catch {
     return { ok: false, error: "Не удалось удалить файл" };
   }
+  await audit(me, { section: "media", action: "delete", summary: `Удалён файл медиатеки ${key}` });
   revalidatePath("/admin/media");
   return { ok: true };
 }

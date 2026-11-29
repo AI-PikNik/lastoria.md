@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireStaff } from "@/lib/auth-guard";
+import { audit, auditName } from "@/lib/audit";
 import { flattenZodError, staffNotifySchema } from "@/lib/validation";
 import { getEmailProvider } from "@/lib/email";
 import { getSiteUrl } from "@/lib/site-url";
@@ -13,9 +14,14 @@ import type { ActionResult } from "@/lib/action-result";
 /** Свой профиль — любой сотрудник; чужой — только администратор */
 async function targetUser(userId: string | null) {
   const me = await requireStaff();
-  if (!userId || userId === me.id) return me.id;
+  if (!userId || userId === me.id) return { id: me.id, me };
   await requireAdmin();
-  return userId;
+  return { id: userId, me };
+}
+
+/** Кого касается изменение — для журнала действий */
+async function whom(id: string, me: { id: string }) {
+  return id === me.id ? "свои" : `сотрудника ${await auditName.user(id)}`;
 }
 
 function done() {
@@ -24,7 +30,7 @@ function done() {
 }
 
 export async function saveStaffNotify(userId: string | null, raw: unknown): Promise<ActionResult> {
-  const id = await targetUser(userId);
+  const { id, me } = await targetUser(userId);
   const parsed = staffNotifySchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const d = parsed.data;
@@ -38,13 +44,14 @@ export async function saveStaffNotify(userId: string | null, raw: unknown): Prom
       notifyLowStock: d.notifyLowStock,
     },
   });
+  await audit(me, { section: "users", action: "notify", summary: `Изменены ${await whom(id, me)} уведомления`, entityId: id });
   done();
   return { ok: true };
 }
 
 /** Ссылка t.me/<бот>?start=<код> — действует 30 минут */
 export async function createTelegramLink(userId: string | null): Promise<ActionResult> {
-  const id = await targetUser(userId);
+  const { id } = await targetUser(userId);
   if (!telegramConfigured()) return { ok: false, error: "Бот не настроен: нет TELEGRAM_BOT_TOKEN в .env (README, раздел Telegram)" };
   let bot: { username?: string };
   try {
@@ -62,15 +69,16 @@ export async function createTelegramLink(userId: string | null): Promise<ActionR
 }
 
 export async function disconnectTelegram(userId: string | null): Promise<ActionResult> {
-  const id = await targetUser(userId);
+  const { id, me } = await targetUser(userId);
   await prisma.user.update({ where: { id }, data: { telegramChatId: null, telegramLinkToken: null, telegramLinkExpires: null } });
+  await audit(me, { section: "users", action: "notify", summary: `Отключён Telegram (${await whom(id, me)} уведомления)`, entityId: id });
   done();
   return { ok: true };
 }
 
 /** Пробное уведомление в Telegram и на e-mail сотрудника */
 export async function sendTestNotification(userId: string | null): Promise<ActionResult> {
-  const id = await targetUser(userId);
+  const { id } = await targetUser(userId);
   const user = await prisma.user.findUnique({ where: { id } });
   if (!user) return { ok: false, error: "Сотрудник не найден" };
   const sent: string[] = [];
@@ -103,13 +111,14 @@ export async function sendTestNotification(userId: string | null): Promise<Actio
 
 /** Подключить webhook бота (нужно один раз, чтобы работала кнопка «Подключить Telegram») */
 export async function connectTelegramBot(): Promise<ActionResult> {
-  await requireAdmin();
+  const me = await requireAdmin();
   if (!telegramConfigured()) return { ok: false, error: "Нет TELEGRAM_BOT_TOKEN в .env" };
   const url = `${getSiteUrl()}/api/telegram/webhook`;
   if (!url.startsWith("https://")) return { ok: false, error: `Telegram принимает только HTTPS-адрес, а сайт: ${getSiteUrl()} (NEXT_PUBLIC_SITE_URL в .env)` };
   try {
     await telegramApi("setWebhook", { url, secret_token: telegramWebhookSecret(), allowed_updates: ["message"], drop_pending_updates: true });
     const bot = await telegramApi<{ username?: string }>("getMe", {});
+    await audit(me, { section: "settings", action: "telegram", summary: `Бот @${bot.username ?? "?"} подключён к сайту` });
     return { ok: true, error: `Бот @${bot.username ?? "?"} подключён: ${url}` };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
