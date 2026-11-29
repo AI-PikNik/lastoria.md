@@ -6,6 +6,7 @@ import {
   BarChart3,
   BellRing,
   ClipboardList,
+  Eraser,
   ExternalLink,
   Image as ImageIcon,
   FileText,
@@ -25,10 +26,11 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CURRENT_RELEASE } from "@/lib/releases";
+import { canManage, isSuperAdmin, type StaffRole } from "@/lib/roles";
 
-type Role = "ADMIN" | "MANAGER";
+type Role = StaffRole;
 
-/** staff: true — пункт виден и оператору; остальное только администратору */
+/** staff: true — пункт виден и оператору; superAdmin: true — только администратору; остальное — администратору и менеджеру зала */
 const NAV = [
   { href: "/admin", label: "Дашборд", icon: LayoutDashboard, exact: true, staff: true },
   { href: "/admin/orders", label: "Заказы", icon: ClipboardList, staff: true },
@@ -46,12 +48,13 @@ const NAV = [
   { href: "/admin/media", label: "Медиатека", icon: ImageIcon },
   { href: "/admin/users", label: "Сотрудники", icon: UserCog },
   { href: "/admin/log", label: "Журнал действий", icon: History },
+  { href: "/admin/data", label: "Очистка данных", icon: Eraser, superAdmin: true },
   { href: "/admin/settings", label: "Настройки", icon: Settings },
   { href: "/admin/profile", label: "Мои уведомления", icon: BellRing, staff: true },
 ];
 
 function navFor(role: Role) {
-  return NAV.filter((item) => role === "ADMIN" || item.staff);
+  return NAV.filter((item) => (item.superAdmin ? isSuperAdmin(role) : item.staff || canManage(role)));
 }
 
 function useActive() {

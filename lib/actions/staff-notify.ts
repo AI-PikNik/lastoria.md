@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireStaff } from "@/lib/auth-guard";
 import { audit, auditName } from "@/lib/audit";
+import { canManageStaff } from "@/lib/roles";
 import { flattenZodError, staffNotifySchema } from "@/lib/validation";
 import { getEmailProvider } from "@/lib/email";
 import { getSiteUrl } from "@/lib/site-url";
@@ -16,6 +17,9 @@ async function targetUser(userId: string | null) {
   const me = await requireStaff();
   if (!userId || userId === me.id) return { id: me.id, me };
   await requireAdmin();
+  // Уведомления администратора меняет только администратор (иначе их можно перенаправить себе)
+  const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+  if (!target || !canManageStaff(me.role, target.role)) return { id: "", me, denied: "Уведомления администратора меняет только администратор" };
   return { id: userId, me };
 }
 
@@ -30,7 +34,8 @@ function done() {
 }
 
 export async function saveStaffNotify(userId: string | null, raw: unknown): Promise<ActionResult> {
-  const { id, me } = await targetUser(userId);
+  const { id, me, denied } = await targetUser(userId);
+  if (denied) return { ok: false, error: denied };
   const parsed = staffNotifySchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const d = parsed.data;
@@ -51,7 +56,8 @@ export async function saveStaffNotify(userId: string | null, raw: unknown): Prom
 
 /** Ссылка t.me/<бот>?start=<код> — действует 30 минут */
 export async function createTelegramLink(userId: string | null): Promise<ActionResult> {
-  const { id } = await targetUser(userId);
+  const { id, denied } = await targetUser(userId);
+  if (denied) return { ok: false, error: denied };
   if (!telegramConfigured()) return { ok: false, error: "Бот не настроен: нет TELEGRAM_BOT_TOKEN в .env (README, раздел Telegram)" };
   let bot: { username?: string };
   try {
@@ -69,7 +75,8 @@ export async function createTelegramLink(userId: string | null): Promise<ActionR
 }
 
 export async function disconnectTelegram(userId: string | null): Promise<ActionResult> {
-  const { id, me } = await targetUser(userId);
+  const { id, me, denied } = await targetUser(userId);
+  if (denied) return { ok: false, error: denied };
   await prisma.user.update({ where: { id }, data: { telegramChatId: null, telegramLinkToken: null, telegramLinkExpires: null } });
   await audit(me, { section: "users", action: "notify", summary: `Отключён Telegram (${await whom(id, me)} уведомления)`, entityId: id });
   done();
@@ -78,7 +85,8 @@ export async function disconnectTelegram(userId: string | null): Promise<ActionR
 
 /** Пробное уведомление в Telegram и на e-mail сотрудника */
 export async function sendTestNotification(userId: string | null): Promise<ActionResult> {
-  const { id } = await targetUser(userId);
+  const { id, denied } = await targetUser(userId);
+  if (denied) return { ok: false, error: denied };
   const user = await prisma.user.findUnique({ where: { id } });
   if (!user) return { ok: false, error: "Сотрудник не найден" };
   const sent: string[] = [];

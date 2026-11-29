@@ -316,23 +316,44 @@ export function flattenZodError(error: z.ZodError): Record<string, string> {
 
 /* ─────────────── Сотрудники ─────────────── */
 
-export const staffRoleSchema = z.enum(["ADMIN", "MANAGER"]);
+export const staffRoleSchema = z.enum(["ADMIN", "HALL_MANAGER", "MANAGER"]);
 
-export const userCreateSchema = z.object({
-  name: z.string().trim().min(2, "Имя — минимум 2 символа").max(100),
-  email: z.string().trim().toLowerCase().email("Неверный email"),
-  role: staffRoleSchema,
-  password: z.string().min(8, "Пароль — минимум 8 символов").max(200),
-});
+const PASSWORDS_DIFFER = "Пароли не совпадают";
 
-export const userUpdateSchema = z.object({
-  name: z.string().trim().min(2, "Имя — минимум 2 символа").max(100),
-  email: z.string().trim().toLowerCase().email("Неверный email"),
-  role: staffRoleSchema,
-  isActive: z.boolean(),
-  /** Пусто — пароль не меняется */
-  password: z.union([z.literal(""), z.string().min(8, "Пароль — минимум 8 символов").max(200)]).default(""),
-});
+export const userCreateSchema = z
+  .object({
+    name: z.string().trim().min(2, "Имя — минимум 2 символа").max(100),
+    email: z.string().trim().toLowerCase().email("Неверный email"),
+    role: staffRoleSchema,
+    password: z.string().min(8, "Пароль — минимум 8 символов").max(200),
+    passwordConfirm: z.string().max(200),
+  })
+  .refine((d) => d.password === d.passwordConfirm, { path: ["passwordConfirm"], message: PASSWORDS_DIFFER });
+
+export const userUpdateSchema = z
+  .object({
+    name: z.string().trim().min(2, "Имя — минимум 2 символа").max(100),
+    email: z.string().trim().toLowerCase().email("Неверный email"),
+    role: staffRoleSchema,
+    isActive: z.boolean(),
+    /** Пусто — пароль не меняется */
+    password: z.union([z.literal(""), z.string().min(8, "Пароль — минимум 8 символов").max(200)]).default(""),
+    passwordConfirm: z.string().max(200).default(""),
+  })
+  .refine((d) => !d.password || d.password === d.passwordConfirm, { path: ["passwordConfirm"], message: PASSWORDS_DIFFER });
+
+/** Очистка данных (только администратор) */
+export const PURGE_PHRASE = "УДАЛИТЬ";
+export const purgeSchema = z
+  .object({
+    orders: z.boolean(),
+    customers: z.boolean(),
+    staff: z.boolean(),
+    phrase: z.string().trim(),
+    password: z.string().min(1, "Введите свой пароль").max(200),
+  })
+  .refine((d) => d.orders || d.customers || d.staff, { path: ["form"], message: "Отметьте, что удалить" })
+  .refine((d) => d.phrase.toUpperCase() === PURGE_PHRASE, { path: ["phrase"], message: `Впишите слово ${PURGE_PHRASE}` });
 
 /* ─────────────── Редактирование заказа (админка) ─────────────── */
 

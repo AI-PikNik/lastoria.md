@@ -2,13 +2,14 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-guard";
 import { UsersManager } from "@/components/admin/users-manager";
 import { telegramConfigured } from "@/lib/telegram";
+import { ROLE_ORDER } from "@/lib/roles";
 
 export const metadata = { title: "Сотрудники" };
 
 export default async function AdminUsersPage() {
   const me = await requireAdmin();
-  const users = await prisma.user.findMany({
-    orderBy: [{ role: "asc" }, { createdAt: "asc" }],
+  const rows = await prisma.user.findMany({
+    orderBy: { createdAt: "asc" },
     select: {
       id: true,
       name: true,
@@ -25,17 +26,22 @@ export default async function AdminUsersPage() {
     },
   });
 
+  // От старшей роли к младшей (порядок значений enum в базе другой)
+  const users = rows.sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
+
   return (
     <div className="space-y-4">
       <div>
         <h1 className="font-display text-2xl font-bold">Сотрудники</h1>
         <p className="text-sm text-muted-foreground">
-          <strong>Администратор</strong> — полный доступ. <strong>Оператор</strong> — только дашборд и заказы:
-          видит новые заказы, меняет статусы и редактирует состав заказа; каталог, цены, настройки ему недоступны.
+          <strong>Администратор</strong> — полный доступ, очистка данных и учётки других администраторов.{" "}
+          <strong>Менеджер зала</strong> — всё остальное: каталог, цены, склад, промо, настройки, сотрудники
+          (кроме администраторов). <strong>Оператор</strong> — дашборд, заказы и склад (приход, списание).
         </p>
       </div>
       <UsersManager
         currentUserId={me.id}
+        currentRole={me.role}
         telegramReady={telegramConfigured()}
         users={users.map(({ telegramChatId, notifyEmail, notifyNewOrders, notifyCancelled, notifyLowStock, ...u }) => ({
           ...u,

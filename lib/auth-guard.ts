@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
-export type StaffRole = "ADMIN" | "MANAGER";
+import { canManage, isSuperAdmin, type StaffRole } from "@/lib/roles";
+
+export type { StaffRole };
 
 export interface StaffUser {
   id: string;
@@ -29,19 +31,26 @@ export const getStaffUser = cache(async (): Promise<StaffUser | null> => {
   return { id: user.id, email: user.email, name: user.name, role: user.role };
 });
 
-/** Любой сотрудник: администратор или оператор (дашборд, заказы) */
+/** Любой сотрудник (дашборд, заказы, склад) */
 export async function requireStaff(): Promise<StaffUser> {
   const user = await getStaffUser();
   if (!user) redirect("/admin/login");
   return user;
 }
 
-/** Только администратор. Оператора отправляем к заказам. */
+/** Управление: администратор или менеджер зала. Оператора отправляем к заказам. */
 export async function requireAdmin(): Promise<StaffUser> {
   const user = await requireStaff();
-  if (user.role !== "ADMIN") redirect("/admin/orders");
+  if (!canManage(user.role)) redirect("/admin/orders");
   return user;
 }
 
-/** Совместимость: все server actions каталога/настроек — только для администратора */
+/** Только администратор: очистка данных, учётки администраторов */
+export async function requireSuperAdmin(): Promise<StaffUser> {
+  const user = await requireStaff();
+  if (!isSuperAdmin(user.role)) redirect(canManage(user.role) ? "/admin" : "/admin/orders");
+  return user;
+}
+
+/** Совместимость: server actions каталога/настроек — администратор или менеджер зала */
 export const requireAdminSession = requireAdmin;

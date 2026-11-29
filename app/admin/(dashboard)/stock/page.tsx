@@ -6,6 +6,7 @@ import { adminName } from "@/lib/admin-data";
 import { parseVariants } from "@/lib/variants";
 import { formatQty, portionsAvailable, recipeFor, round3, type RecipeLineLite, type StockUnitCode } from "@/lib/stock-calc";
 import { cn } from "@/lib/utils";
+import { canManage } from "@/lib/roles";
 import { StockManager, type StockRow } from "@/components/admin/stock-manager";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -80,7 +81,7 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
         ))}
       </nav>
 
-      {tab === "stock" && <StockManager items={items} isAdmin={me.role === "ADMIN"} sections={sections} />}
+      {tab === "stock" && <StockManager items={items} isAdmin={canManage(me.role)} sections={sections} />}
       {tab === "buy" && <BuyList items={items} />}
       {tab === "portions" && <Portions stock={new Map(items.map((i) => [i.id, i.quantity]))} />}
       {tab === "journal" && <Journal itemFilter={itemFilter} byId={byId} />}

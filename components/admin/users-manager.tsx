@@ -7,6 +7,7 @@ import { BellRing, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { StaffNotifyForm, type StaffNotifyValues } from "./staff-notify-form";
 import { createUser, deleteUser, updateUser } from "@/lib/actions/users";
 import { formatDateTime } from "@/lib/format";
+import { ROLE_HINTS, ROLE_LABELS, assignableRoles, canManageStaff, type StaffRole } from "@/lib/roles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 
-type Role = "ADMIN" | "MANAGER";
+type Role = StaffRole;
 
 export interface StaffRow {
   id: string;
@@ -27,15 +28,15 @@ export interface StaffRow {
   notify: StaffNotifyValues;
 }
 
-const ROLE_LABEL: Record<Role, string> = { ADMIN: "Администратор", MANAGER: "Оператор" };
-
 export function UsersManager({
   users,
   currentUserId,
+  currentRole,
   telegramReady,
 }: {
   users: StaffRow[];
   currentUserId: string;
+  currentRole: Role;
   telegramReady: boolean;
 }) {
   const router = useRouter();
@@ -63,7 +64,7 @@ export function UsersManager({
               <p className="flex flex-wrap items-center gap-2 font-medium">
                 {user.name}
                 {user.id === currentUserId && <Badge variant="secondary">это вы</Badge>}
-                <Badge variant={user.role === "ADMIN" ? "default" : "outline"}>{ROLE_LABEL[user.role]}</Badge>
+                <Badge variant={user.role === "ADMIN" ? "default" : user.role === "HALL_MANAGER" ? "secondary" : "outline"}>{ROLE_LABELS[user.role]}</Badge>
                 {!user.isActive && <Badge variant="warning">отключён</Badge>}
               </p>
               <p className="text-xs text-muted-foreground">
@@ -77,13 +78,19 @@ export function UsersManager({
                 {user.notify.notifyLowStock && <Badge variant="outline">закупка</Badge>}
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => setNotifyFor(user)}>
-              <BellRing /> Уведомления
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setEditing(user)}>
-              <Pencil /> Изменить
-            </Button>
-            {user.id !== currentUserId && (
+            {!canManageStaff(currentRole, user.role) && user.id !== currentUserId ? (
+              <span className="text-xs text-muted-foreground">меняет только администратор</span>
+            ) : (
+              <>
+                <Button variant="outline" size="sm" onClick={() => setNotifyFor(user)}>
+                  <BellRing /> Уведомления
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setEditing(user)}>
+                  <Pencil /> Изменить
+                </Button>
+              </>
+            )}
+            {user.id !== currentUserId && canManageStaff(currentRole, user.role) && (
               <Button variant="ghost" size="sm" onClick={() => remove(user)} title="Удалить">
                 <Trash2 className="text-destructive" />
               </Button>
@@ -116,6 +123,7 @@ export function UsersManager({
             <UserForm
               user={editing === "new" ? null : editing}
               isSelf={editing !== "new" && editing.id === currentUserId}
+              roles={assignableRoles(currentRole)}
               onDone={() => {
                 setEditing(null);
                 router.refresh();
@@ -128,21 +136,28 @@ export function UsersManager({
   );
 }
 
-function UserForm({ user, isSelf, onDone }: { user: StaffRow | null; isSelf: boolean; onDone: () => void }) {
+function UserForm({ user, isSelf, roles, onDone }: { user: StaffRow | null; isSelf: boolean; roles: Role[]; onDone: () => void }) {
   const [name, setName] = React.useState(user?.name ?? "");
   const [email, setEmail] = React.useState(user?.email ?? "");
   const [role, setRole] = React.useState<Role>(user?.role ?? "MANAGER");
   const [isActive, setIsActive] = React.useState(user?.isActive ?? true);
   const [password, setPassword] = React.useState("");
+  const [passwordConfirm, setPasswordConfirm] = React.useState("");
+  const mismatch = passwordConfirm !== "" && password !== passwordConfirm;
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [pending, setPending] = React.useState(false);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (password && password !== passwordConfirm) {
+      setErrors({ passwordConfirm: "Пароли не совпадают" });
+      toast.error("Пароли не совпадают");
+      return;
+    }
     setPending(true);
     const result = user
-      ? await updateUser(user.id, { name, email, role, isActive, password })
-      : await createUser({ name, email, role, password });
+      ? await updateUser(user.id, { name, email, role, isActive, password, passwordConfirm })
+      : await createUser({ name, email, role, password, passwordConfirm });
     setPending(false);
     if (!result.ok) {
       setErrors(result.fieldErrors ?? {});
@@ -171,9 +186,14 @@ function UserForm({ user, isSelf, onDone }: { user: StaffRow | null; isSelf: boo
       <label className="block space-y-1 text-sm font-medium">
         Роль
         <NativeSelect value={role} onChange={(e) => setRole(e.target.value as Role)} disabled={isSelf}>
-          <option value="MANAGER">Оператор — только дашборд и заказы</option>
-          <option value="ADMIN">Администратор — полный доступ</option>
+          {/* Своя роль видна всегда, даже если назначать её нельзя */}
+          {[...new Set([...roles, role])].map((r) => (
+            <option key={r} value={r}>
+              {ROLE_LABELS[r]} — {ROLE_HINTS[r]}
+            </option>
+          ))}
         </NativeSelect>
+        {errors.role && <span className="block text-xs text-destructive">{errors.role}</span>}
       </label>
       <label className="block space-y-1 text-sm font-medium">
         <span className="flex items-center gap-1">
@@ -190,6 +210,22 @@ function UserForm({ user, isSelf, onDone }: { user: StaffRow | null; isSelf: boo
         />
         {errors.password && <span className="block text-xs text-destructive">{errors.password}</span>}
       </label>
+      {(!user || password !== "") && (
+        <label className="block space-y-1 text-sm font-medium">
+          Повторите пароль
+          <Input
+            type="password"
+            autoComplete="new-password"
+            value={passwordConfirm}
+            onChange={(e) => setPasswordConfirm(e.target.value)}
+            required={!user || password !== ""}
+            aria-invalid={mismatch || !!errors.passwordConfirm}
+          />
+          {(mismatch || errors.passwordConfirm) && (
+            <span className="block text-xs text-destructive">{mismatch ? "Пароли не совпадают" : errors.passwordConfirm}</span>
+          )}
+        </label>
+      )}
       {user && (
         <label className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
           <span>
