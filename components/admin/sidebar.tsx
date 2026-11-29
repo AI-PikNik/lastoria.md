@@ -20,6 +20,7 @@ import {
   Tags,
   Truck,
   Users,
+  Warehouse,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CURRENT_RELEASE } from "@/lib/releases";
@@ -31,6 +32,7 @@ const NAV = [
   { href: "/admin", label: "Дашборд", icon: LayoutDashboard, exact: true, staff: true },
   { href: "/admin/orders", label: "Заказы", icon: ClipboardList, staff: true },
   { href: "/admin/products", label: "Товары", icon: Pizza },
+  { href: "/admin/stock", label: "Склад", icon: Warehouse, staff: true },
   { href: "/admin/categories", label: "Группы товаров", icon: Tags },
   { href: "/admin/promos", label: "Промо и скидки", icon: Percent },
   { href: "/admin/delivery", label: "Доставка", icon: Truck },

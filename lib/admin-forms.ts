@@ -44,7 +44,6 @@ export interface ProductFormValues {
   slicePrice: string;
   sku: string;
   sortOrder: string;
-  stock: string;
   images: string[];
   ogImageUrl: string | null;
   variants: { key: string; priceDelta: string; names: LocalizedValue }[];
@@ -80,7 +79,6 @@ export function emptyProductForm(categoryId = ""): ProductFormValues {
     slicePrice: "",
     sku: "",
     sortOrder: "0",
-    stock: "",
     images: [],
     ogImageUrl: null,
     variants: [],

@@ -255,3 +255,59 @@ describe("адрес доставки по частям", () => {
     expect(checkoutSchema.safeParse({ ...base, fulfillment: "PICKUP" }).success).toBe(true);
   });
 });
+
+describe("склад: расход по рецептам", () => {
+  const lines = [
+    // Маргарита: базовый рецепт (25 см) и свой для 35 см
+    { productId: "marg", variantKey: null, stockItemId: "dough", quantity: 0.25 },
+    { productId: "marg", variantKey: null, stockItemId: "mozz", quantity: 0.12 },
+    { productId: "marg", variantKey: "35", stockItemId: "dough", quantity: 0.4 },
+    { productId: "marg", variantKey: "35", stockItemId: "mozz", quantity: 0.2 },
+    // Coca-Cola: 1 бутылка
+    { productId: "cola", variantKey: null, stockItemId: "cola-bottle", quantity: 1 },
+  ];
+
+  it("рецепт варианта заменяет базовый, без своего — базовый", async () => {
+    const { recipeFor } = await import("@/lib/stock-calc");
+    expect(recipeFor(lines, "marg", "35").map((l) => l.quantity)).toEqual([0.4, 0.2]);
+    expect(recipeFor(lines, "marg", "25").map((l) => l.quantity)).toEqual([0.25, 0.12]);
+    expect(recipeFor(lines, "nope", null)).toEqual([]);
+  });
+
+  it("расход заказа: целые, варианты и куски (1/N рецепта)", async () => {
+    const { orderConsumption } = await import("@/lib/stock-calc");
+    const used = orderConsumption(
+      [
+        { productId: "marg", variantKey: "25", qty: 2, isSlice: false },
+        { productId: "marg", variantKey: "35", qty: 1, isSlice: false },
+        { productId: "marg", variantKey: null, qty: 2, isSlice: true, sliceCount: 4 },
+        { productId: "cola", variantKey: null, qty: 3, isSlice: false },
+        { productId: null, variantKey: null, qty: 1, isSlice: false },
+      ],
+      lines
+    );
+    // тесто: 2×0,25 + 0,4 + 2/4×0,25 = 1,025
+    expect(used.get("dough")).toBe(1.025);
+    expect(used.get("mozz")).toBe(0.5);
+    expect(used.get("cola-bottle")).toBe(3);
+  });
+
+  it("разница списания: правка и отмена заказа возвращают остаток", async () => {
+    const { stockDiff } = await import("@/lib/stock-calc");
+    const already = new Map([["dough", 0.5], ["cola-bottle", 2]]);
+    // стало 3 колы и без пиццы
+    const diff = stockDiff(new Map([["cola-bottle", 3]]), already);
+    expect(diff.get("dough")).toBe(0.5); // вернуть
+    expect(diff.get("cola-bottle")).toBe(-1); // списать ещё
+    expect(stockDiff(new Map(), new Map()).size).toBe(0);
+  });
+
+  it("сколько можно приготовить из остатков", async () => {
+    const { portionsAvailable, recipeFor, formatQty } = await import("@/lib/stock-calc");
+    const stock = new Map([["dough", 2], ["mozz", 0.5]]);
+    expect(portionsAvailable(recipeFor(lines, "marg", null), stock)).toBe(4); // моцарелла: 0,5/0,12
+    expect(portionsAvailable([], stock)).toBeNull();
+    expect(formatQty(1.25, "KG")).toBe("1,25 кг");
+    expect(formatQty(12, "PCS")).toBe("12 шт");
+  });
+});

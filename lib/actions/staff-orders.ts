@@ -13,6 +13,7 @@ import { addressColumns, addressPartsOf, type AddressParts } from "@/lib/address
 import { normalizeMoldovanPhone } from "@/lib/phone";
 import { flattenZodError, staffOrderSchema, type StaffOrderInput } from "@/lib/validation";
 import { notifyNewOrder } from "@/lib/notifications";
+import { syncOrderStock } from "@/lib/stock";
 import { guestPhone } from "@/lib/staff-order-utils";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
@@ -256,6 +257,7 @@ export async function createStaffOrder(raw: StaffOrderInput): Promise<StaffOrder
     include: { items: true },
   });
 
+  if (confirmed) await syncOrderStock(order.id, staff.name);
   await notifyNewOrder(order);
   revalidatePath("/admin");
   revalidatePath("/admin/orders");

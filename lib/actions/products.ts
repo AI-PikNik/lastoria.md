@@ -48,7 +48,6 @@ function productData(input: ProductInput) {
     slicePrice: input.sellBySlice ? (input.slicePrice ?? null) : null,
     sku: input.sku || null,
     sortOrder: input.sortOrder,
-    stock: input.stock ?? null,
     // Первое фото — главное, все фото по порядку — галерея
     imageUrl: images[0] ?? null,
     galleryUrls: json(images),

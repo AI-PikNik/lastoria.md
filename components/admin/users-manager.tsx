@@ -74,6 +74,7 @@ export function UsersManager({
                 {user.notify.notifyEmail && <Badge variant="outline">e-mail</Badge>}
                 {user.notify.notifyNewOrders && <Badge variant="outline">новые заказы</Badge>}
                 {user.notify.notifyCancelled && <Badge variant="outline">отмены</Badge>}
+                {user.notify.notifyLowStock && <Badge variant="outline">закупка</Badge>}
               </p>
             </div>
             <Button variant="outline" size="sm" onClick={() => setNotifyFor(user)}>

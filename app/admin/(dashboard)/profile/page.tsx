@@ -26,6 +26,7 @@ export default async function ProfilePage() {
           notifyEmail: user.notifyEmail ?? "",
           notifyNewOrders: user.notifyNewOrders,
           notifyCancelled: user.notifyCancelled,
+          notifyLowStock: user.notifyLowStock,
         }}
       />
     </div>

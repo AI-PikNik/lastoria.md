@@ -21,6 +21,7 @@ export default async function AdminUsersPage() {
       notifyEmail: true,
       notifyNewOrders: true,
       notifyCancelled: true,
+      notifyLowStock: true,
     },
   });
 
@@ -36,7 +37,7 @@ export default async function AdminUsersPage() {
       <UsersManager
         currentUserId={me.id}
         telegramReady={telegramConfigured()}
-        users={users.map(({ telegramChatId, notifyEmail, notifyNewOrders, notifyCancelled, ...u }) => ({
+        users={users.map(({ telegramChatId, notifyEmail, notifyNewOrders, notifyCancelled, notifyLowStock, ...u }) => ({
           ...u,
           lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
           createdAt: u.createdAt.toISOString(),
@@ -45,6 +46,7 @@ export default async function AdminUsersPage() {
             notifyEmail: notifyEmail ?? "",
             notifyNewOrders,
             notifyCancelled,
+            notifyLowStock,
           },
         }))}
       />

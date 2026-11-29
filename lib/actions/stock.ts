@@ -1,0 +1,73 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireAdmin, requireStaff } from "@/lib/auth-guard";
+import { adjustStock, checkLowStock } from "@/lib/stock";
+import { flattenZodError, recipeSchema, stockAdjustSchema, stockItemSchema } from "@/lib/validation";
+import type { ActionResult } from "@/lib/action-result";
+
+function done() {
+  revalidatePath("/admin/stock");
+}
+
+/** Создать или изменить позицию склада (администратор) */
+export async function saveStockItem(id: string | null, raw: unknown): Promise<ActionResult> {
+  const me = await requireAdmin();
+  const parsed = stockItemSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
+  const d = parsed.data;
+  const data = { name: d.name, section: d.section || null, unit: d.unit, minQuantity: d.minQuantity, isActive: d.isActive, note: d.note || null };
+  if (id) {
+    await prisma.stockItem.update({ where: { id }, data });
+    await checkLowStock([id]);
+  } else {
+    const item = await prisma.stockItem.create({ data });
+    if (d.initialQuantity) await adjustStock(item.id, "INVENTORY", d.initialQuantity, "Начальный остаток", me.name);
+  }
+  done();
+  return { ok: true };
+}
+
+/** Удалить можно только позицию без движений; с историей — скрыть */
+export async function deleteStockItem(id: string): Promise<ActionResult> {
+  await requireAdmin();
+  const [moves, recipes] = await Promise.all([
+    prisma.stockMovement.count({ where: { stockItemId: id } }),
+    prisma.recipeLine.count({ where: { stockItemId: id } }),
+  ]);
+  if (moves > 0) return { ok: false, error: "У позиции есть история движений — её можно только скрыть (выключить «Используется»)." };
+  if (recipes > 0) return { ok: false, error: "Позиция есть в рецептах товаров — сначала уберите её из рецептов." };
+  await prisma.stockItem.delete({ where: { id } });
+  done();
+  return { ok: true };
+}
+
+/** Приход, списание, инвентаризация (администратор и оператор) */
+export async function adjustStockItem(id: string, raw: unknown): Promise<ActionResult> {
+  const staff = await requireStaff();
+  const parsed = stockAdjustSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
+  const result = await adjustStock(id, parsed.data.type, parsed.data.amount, parsed.data.comment || null, staff.name);
+  if (result.ok) done();
+  return result;
+}
+
+/** Рецепт товара для варианта (или для всех вариантов) — администратор */
+export async function saveRecipe(productId: string, raw: unknown): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = recipeSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "Проверьте рецепт", fieldErrors: flattenZodError(parsed.error) };
+  const { variantKey, lines } = parsed.data;
+  const ids = new Set(lines.map((l) => l.stockItemId));
+  if (ids.size !== lines.length) return { ok: false, error: "Одна и та же позиция склада указана дважды" };
+  const found = await prisma.stockItem.count({ where: { id: { in: [...ids] } } });
+  if (found !== ids.size) return { ok: false, error: "Позиция склада не найдена — обновите страницу" };
+  await prisma.$transaction([
+    prisma.recipeLine.deleteMany({ where: { productId, variantKey } }),
+    prisma.recipeLine.createMany({ data: lines.map((l) => ({ productId, variantKey, stockItemId: l.stockItemId, quantity: l.quantity })) }),
+  ]);
+  revalidatePath(`/admin/products/${productId}`);
+  done();
+  return { ok: true };
+}

@@ -8,14 +8,16 @@ import { parseVariants } from "@/lib/variants";
 import { adminName, getCategoryOptions } from "@/lib/admin-data";
 import { ProductForm, type ProductFormValues } from "@/components/admin/product-form";
 import { toLocalized } from "@/lib/admin-forms";
+import { RecipeEditor } from "@/components/admin/recipe-editor";
 
 export const metadata = { title: "Редактирование товара" };
 
 export default async function EditProductPage({ params }: PageProps<"/admin/products/[id]">) {
   const { id } = await params;
-  const [product, categories] = await Promise.all([
-    prisma.product.findUnique({ where: { id }, include: { translations: true } }),
+  const [product, categories, stockItems] = await Promise.all([
+    prisma.product.findUnique({ where: { id }, include: { translations: true, recipeLines: true } }),
     getCategoryOptions(),
+    prisma.stockItem.findMany({ where: { isActive: true }, orderBy: [{ section: "asc" }, { name: "asc" }] }),
   ]);
   if (!product) notFound();
 
@@ -39,7 +41,6 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
     slicePrice: product.slicePrice != null ? String(toNumber(product.slicePrice)) : "",
     sku: product.sku ?? "",
     sortOrder: String(product.sortOrder),
-    stock: product.stock != null ? String(product.stock) : "",
     images,
     ogImageUrl: product.ogImageUrl,
     variants: parseVariants(product.variants).map((v) => ({
@@ -76,6 +77,23 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
       <h1 className="font-display text-2xl font-bold">{adminName(product.translations, product.slug)}</h1>
       {/* key: после сохранения форма получает свежие данные из БД */}
       <ProductForm key={product.updatedAt.toISOString()} productId={product.id} initial={initial} categories={categories} />
+
+      <section id="recipe" className="scroll-mt-4 space-y-3 rounded-xl border-2 border-border-strong bg-card p-5">
+        <div>
+          <h2 className="text-lg font-semibold">Рецепт (склад)</h2>
+          <p className="text-sm text-muted-foreground">
+            Сколько ингредиентов уходит на одну штуку. При подтверждении заказа это списывается со склада, при отмене —
+            возвращается. Без рецепта товар со склада не списывается.
+          </p>
+        </div>
+        <RecipeEditor
+          productId={product.id}
+          variants={parseVariants(product.variants).map((v) => ({ key: v.key, name: v.names.ru || v.names.ro || v.key }))}
+          stockItems={stockItems.map((s) => ({ id: s.id, name: s.name, unit: s.unit, section: s.section ?? "" }))}
+          lines={product.recipeLines.map((l) => ({ variantKey: l.variantKey, stockItemId: l.stockItemId, quantity: toNumber(l.quantity) }))}
+          slice={product.sellBySlice && product.sliceCount ? { count: product.sliceCount } : null}
+        />
+      </section>
     </div>
   );
 }

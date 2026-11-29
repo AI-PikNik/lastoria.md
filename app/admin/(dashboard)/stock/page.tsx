@@ -1,0 +1,286 @@
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import { requireStaff } from "@/lib/auth-guard";
+import { toNumber, formatDateTime } from "@/lib/format";
+import { adminName } from "@/lib/admin-data";
+import { parseVariants } from "@/lib/variants";
+import { formatQty, portionsAvailable, recipeFor, round3, type RecipeLineLite, type StockUnitCode } from "@/lib/stock-calc";
+import { cn } from "@/lib/utils";
+import { StockManager, type StockRow } from "@/components/admin/stock-manager";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { StockMovementType } from "@/lib/generated/prisma/client";
+
+export const metadata = { title: "Склад" };
+
+const TABS = [
+  { key: "stock", label: "Остатки" },
+  { key: "buy", label: "Закупить" },
+  { key: "portions", label: "Хватит на" },
+  { key: "journal", label: "Журнал" },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
+
+const MOVE_LABELS: Record<StockMovementType, string> = {
+  RECEIPT: "Приход",
+  WRITE_OFF: "Списание",
+  INVENTORY: "Инвентаризация",
+  ORDER: "Заказ",
+  ORDER_RETURN: "Возврат",
+};
+
+export default async function StockPage({ searchParams }: PageProps<"/admin/stock">) {
+  const me = await requireStaff();
+  const params = await searchParams;
+  const tab: Tab = TABS.some((t) => t.key === params.tab) ? (params.tab as Tab) : "stock";
+  const itemFilter = typeof params.item === "string" ? params.item : "";
+
+  const rows = await prisma.stockItem.findMany({
+    orderBy: [{ section: "asc" }, { name: "asc" }],
+    include: { _count: { select: { recipeLines: true } } },
+  });
+  const items: StockRow[] = rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    section: r.section ?? "",
+    unit: r.unit,
+    quantity: toNumber(r.quantity),
+    minQuantity: r.minQuantity != null ? toNumber(r.minQuantity) : null,
+    isActive: r.isActive,
+    note: r.note ?? "",
+    recipes: r._count.recipeLines,
+  }));
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const sections = [...new Set(items.map((i) => i.section).filter(Boolean))].sort();
+  const lowCount = items.filter((i) => i.isActive && i.minQuantity != null && i.quantity < i.minQuantity).length;
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="font-display text-2xl font-bold">Склад</h1>
+        <p className="text-sm text-muted-foreground">
+          Остатки ингредиентов и товаров. При подтверждении заказа расход списывается по рецептам (блок «Рецепт» в
+          карточке товара), при отмене — возвращается.
+        </p>
+      </div>
+
+      <nav className="flex flex-wrap gap-2">
+        {TABS.map((t) => (
+          <Link
+            key={t.key}
+            href={`/admin/stock?tab=${t.key}`}
+            className={cn(
+              "rounded-full border-2 px-4 py-1.5 text-sm font-semibold",
+              tab === t.key ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card hover:border-primary"
+            )}
+          >
+            {t.label}
+            {t.key === "buy" && lowCount > 0 && <span className="ml-1.5 rounded-full bg-destructive px-1.5 text-xs text-white">{lowCount}</span>}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "stock" && <StockManager items={items} isAdmin={me.role === "ADMIN"} sections={sections} />}
+      {tab === "buy" && <BuyList items={items} />}
+      {tab === "portions" && <Portions stock={new Map(items.map((i) => [i.id, i.quantity]))} />}
+      {tab === "journal" && <Journal itemFilter={itemFilter} byId={byId} />}
+    </div>
+  );
+}
+
+/** Что закупить: позиции ниже минимума */
+function BuyList({ items }: { items: StockRow[] }) {
+  const low = items
+    .filter((i) => i.isActive && i.minQuantity != null && i.quantity < i.minQuantity)
+    .sort((a, b) => a.quantity / (a.minQuantity || 1) - b.quantity / (b.minQuantity || 1));
+  const noMin = items.filter((i) => i.isActive && i.minQuantity == null).length;
+  return (
+    <div className="space-y-3">
+      {low.length === 0 ? (
+        <p className="rounded-xl border-2 border-dashed border-border-strong p-6 text-center text-sm text-muted-foreground">
+          Всё в норме: ни одна позиция не ниже минимума.
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Позиция</TableHead>
+                <TableHead className="text-right">Осталось</TableHead>
+                <TableHead className="text-right">Минимум</TableHead>
+                <TableHead className="text-right">До минимума</TableHead>
+                <TableHead className="text-right">Запас ×2</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {low.map((i) => (
+                <TableRow key={i.id}>
+                  <TableCell className="font-medium">
+                    {i.name}
+                    {i.note && <span className="block text-xs text-muted-foreground">{i.note}</span>}
+                  </TableCell>
+                  <TableCell className="text-right font-semibold text-destructive tabular-nums">{formatQty(i.quantity, i.unit)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(i.minQuantity!, i.unit)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(round3(i.minQuantity! - i.quantity), i.unit)}</TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">{formatQty(round3(i.minQuantity! * 2 - i.quantity), i.unit)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        «Запас ×2» — сколько докупить, чтобы остаток стал вдвое больше минимума.
+        {noMin > 0 && ` У ${noMin} позиций минимум не задан — они сюда не попадают.`} Оповещение «Пора закупить» приходит в
+        Telegram и на e-mail сотрудникам, включившим его в «Мои уведомления».
+      </p>
+    </div>
+  );
+}
+
+/** Сколько штук каждого товара можно приготовить из остатков */
+async function Portions({ stock }: { stock: Map<string, number> }) {
+  const products = await prisma.product.findMany({
+    where: { isActive: true },
+    orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }],
+    include: { translations: true, recipeLines: true },
+  });
+  const rows = products.map((p) => {
+    const lines: RecipeLineLite[] = p.recipeLines.map((l) => ({ productId: p.id, variantKey: l.variantKey, stockItemId: l.stockItemId, quantity: toNumber(l.quantity) }));
+    const variants = parseVariants(p.variants);
+    const options = variants.length
+      ? variants.map((v) => ({ label: v.names.ru || v.key, portions: portionsAvailable(recipeFor(lines, p.id, v.key), stock) }))
+      : [{ label: "", portions: portionsAvailable(recipeFor(lines, p.id, null), stock) }];
+    const known = options.filter((o) => o.portions !== null);
+    return { id: p.id, name: adminName(p.translations, p.slug), options, min: known.length ? Math.min(...known.map((o) => o.portions!)) : null };
+  });
+  const withRecipe = rows.filter((r) => r.min !== null).sort((a, b) => a.min! - b.min!);
+  const without = rows.filter((r) => r.min === null);
+  return (
+    <div className="space-y-4">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Товар</TableHead>
+              <TableHead className="text-right">Можно приготовить</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {withRecipe.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell>
+                  <Link href={`/admin/products/${r.id}#recipe`} className="font-medium text-primary hover:underline">
+                    {r.name}
+                  </Link>
+                </TableCell>
+                <TableCell className="text-right">
+                  <span className="inline-flex flex-wrap justify-end gap-1.5">
+                    {r.options.map((o) => (
+                      <Badge key={o.label} variant={o.portions === 0 ? "destructive" : (o.portions ?? 0) < 5 ? "warning" : "outline"}>
+                        {o.label && `${o.label}: `}
+                        {o.portions ?? "—"} шт.
+                      </Badge>
+                    ))}
+                  </span>
+                </TableCell>
+              </TableRow>
+            ))}
+            {withRecipe.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={2} className="py-6 text-center text-muted-foreground">
+                  Ни у одного товара нет рецепта — откройте товар → блок «Рецепт».
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      {without.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Без рецепта (со склада не списываются):{" "}
+          {without.map((r, i) => (
+            <span key={r.id}>
+              {i > 0 && ", "}
+              <Link href={`/admin/products/${r.id}#recipe`} className="text-primary hover:underline">
+                {r.name}
+              </Link>
+            </span>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Журнал движения (последние 300 записей) */
+async function Journal({ itemFilter, byId }: { itemFilter: string; byId: Map<string, StockRow> }) {
+  const moves = await prisma.stockMovement.findMany({
+    where: itemFilter ? { stockItemId: itemFilter } : {},
+    orderBy: { createdAt: "desc" },
+    take: 300,
+  });
+  const filtered = itemFilter ? byId.get(itemFilter) : null;
+  return (
+    <div className="space-y-3">
+      {filtered && (
+        <p className="text-sm">
+          Позиция: <b>{filtered.name}</b> · <Link href="/admin/stock?tab=journal" className="text-primary hover:underline">все позиции</Link>
+        </p>
+      )}
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Когда</TableHead>
+              <TableHead>Позиция</TableHead>
+              <TableHead>Операция</TableHead>
+              <TableHead className="text-right">Изменение</TableHead>
+              <TableHead className="text-right">Остаток</TableHead>
+              <TableHead>Кто / комментарий</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {moves.map((m) => {
+              const item = byId.get(m.stockItemId);
+              const unit = (item?.unit ?? "PCS") as StockUnitCode;
+              const delta = toNumber(m.delta);
+              return (
+                <TableRow key={m.id}>
+                  <TableCell className="whitespace-nowrap text-sm">{formatDateTime(m.createdAt)}</TableCell>
+                  <TableCell>{item?.name ?? "—"}</TableCell>
+                  <TableCell>
+                    <Badge variant={m.type === "ORDER" || m.type === "WRITE_OFF" ? "outline" : "secondary"}>{MOVE_LABELS[m.type]}</Badge>
+                  </TableCell>
+                  <TableCell className={cn("text-right tabular-nums", delta < 0 ? "text-destructive" : "text-success")}>
+                    {delta > 0 ? "+" : ""}
+                    {formatQty(delta, unit)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(toNumber(m.balanceAfter), unit)}</TableCell>
+                  <TableCell className="text-sm">
+                    {m.userName && <span className="font-medium">{m.userName}</span>}
+                    {m.userName && m.comment && " · "}
+                    {m.orderId ? (
+                      <Link href={`/admin/orders/${m.orderId}`} className="text-primary hover:underline">
+                        {m.comment}
+                      </Link>
+                    ) : (
+                      m.comment
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+            {moves.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
+                  Движений пока нет
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,99 @@
+/**
+ * Расчёт расхода склада по заказу (без базы — покрыт тестами).
+ * Рецепт товара: строки с variantKey = null — для всех вариантов; если у
+ * варианта есть свои строки, они заменяют базовые целиком.
+ * Кусок пиццы списывает 1/N рецепта (N — кусков в пицце), по базовому рецепту.
+ */
+
+export const STOCK_UNITS = ["KG", "G", "L", "ML", "PCS"] as const;
+export type StockUnitCode = (typeof STOCK_UNITS)[number];
+
+export const UNIT_LABELS: Record<StockUnitCode, string> = { KG: "кг", G: "г", L: "л", ML: "мл", PCS: "шт" };
+
+export interface RecipeLineLite {
+  productId: string;
+  variantKey: string | null;
+  stockItemId: string;
+  quantity: number;
+}
+
+export interface ConsumptionItem {
+  productId: string | null;
+  variantKey: string | null;
+  qty: number;
+  isSlice: boolean;
+  /** Кусков в пицце (для isSlice) */
+  sliceCount?: number | null;
+}
+
+/** Округление до 0,001 — точность хранения на складе */
+export const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/** Строки рецепта для товара и варианта (варианта — если есть, иначе базовые) */
+export function recipeFor(lines: RecipeLineLite[], productId: string, variantKey: string | null): RecipeLineLite[] {
+  const own = lines.filter((l) => l.productId === productId);
+  if (variantKey) {
+    const variantLines = own.filter((l) => l.variantKey === variantKey);
+    if (variantLines.length > 0) return variantLines;
+  }
+  const base = own.filter((l) => l.variantKey === null);
+  if (base.length > 0 || !variantKey) return base;
+  return [];
+}
+
+/** Сколько каждой позиции склада уходит на заказ: stockItemId → количество */
+export function orderConsumption(items: ConsumptionItem[], lines: RecipeLineLite[]): Map<string, number> {
+  const total = new Map<string, number>();
+  for (const item of items) {
+    if (!item.productId || item.qty <= 0) continue;
+    let recipe: RecipeLineLite[];
+    let factor = item.qty;
+    if (item.isSlice) {
+      recipe = recipeFor(lines, item.productId, null);
+      // У пиццы только с рецептами вариантов — берём первый вариант
+      if (recipe.length === 0) {
+        const firstVariant = lines.find((l) => l.productId === item.productId)?.variantKey ?? null;
+        recipe = firstVariant ? recipeFor(lines, item.productId, firstVariant) : [];
+      }
+      factor = item.qty / Math.max(item.sliceCount ?? 1, 1);
+    } else {
+      recipe = recipeFor(lines, item.productId, item.variantKey);
+    }
+    for (const line of recipe) {
+      total.set(line.stockItemId, round3((total.get(line.stockItemId) ?? 0) + line.quantity * factor));
+    }
+  }
+  return total;
+}
+
+/**
+ * Что нужно провести по складу, чтобы списание по заказу стало равно нужному:
+ * already — уже списано по заказу (положительные числа = расход).
+ * Ответ: stockItemId → изменение остатка (− списать ещё, + вернуть).
+ */
+export function stockDiff(desired: Map<string, number>, already: Map<string, number>): Map<string, number> {
+  const diff = new Map<string, number>();
+  for (const id of new Set([...desired.keys(), ...already.keys()])) {
+    const delta = round3((already.get(id) ?? 0) - (desired.get(id) ?? 0));
+    if (Math.abs(delta) >= 0.0005) diff.set(id, delta);
+  }
+  return diff;
+}
+
+/** Сколько штук товара можно приготовить из остатков (null — нет рецепта) */
+export function portionsAvailable(recipe: RecipeLineLite[], stock: Map<string, number>): number | null {
+  if (recipe.length === 0) return null;
+  let min = Infinity;
+  for (const line of recipe) {
+    if (line.quantity <= 0) continue;
+    min = Math.min(min, Math.floor((stock.get(line.stockItemId) ?? 0) / line.quantity + 1e-9));
+  }
+  return min === Infinity ? null : Math.max(min, 0);
+}
+
+/** «1,250 кг», «12 шт» */
+export function formatQty(value: number, unit: StockUnitCode): string {
+  const digits = unit === "PCS" ? 0 : 3;
+  const text = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: digits }).format(round3(value));
+  return `${text} ${UNIT_LABELS[unit]}`;
+}

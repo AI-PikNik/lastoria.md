@@ -35,6 +35,7 @@ export async function saveStaffNotify(userId: string | null, raw: unknown): Prom
       notifyEmail: d.notifyEmail || null,
       notifyNewOrders: d.notifyNewOrders,
       notifyCancelled: d.notifyCancelled,
+      notifyLowStock: d.notifyLowStock,
     },
   });
   done();

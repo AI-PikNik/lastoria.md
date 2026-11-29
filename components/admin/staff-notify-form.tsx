@@ -20,6 +20,7 @@ export interface StaffNotifyValues {
   notifyEmail: string;
   notifyNewOrders: boolean;
   notifyCancelled: boolean;
+  notifyLowStock: boolean;
 }
 
 /** Личные уведомления сотрудника: Telegram, e-mail и что получать */
@@ -126,6 +127,7 @@ export function StaffNotifyForm({
           [
             ["notifyNewOrders", "Новые заказы", "С сайта, по телефону и в зале"],
             ["notifyCancelled", "Отмены заказов", "Когда заказ отменён"],
+            ["notifyLowStock", "Пора закупить", "Остаток на складе ниже минимума"],
           ] as const
         ).map(([key, title, hint]) => (
           <label key={key} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
@@ -136,7 +138,6 @@ export function StaffNotifyForm({
             <Switch checked={v[key]} onCheckedChange={(on) => set(key, on)} />
           </label>
         ))}
-        <p className="text-xs text-muted-foreground">«Пора закупить» (склад) появится в версии 0.8.</p>
       </div>
 
       <div className="flex flex-wrap gap-2">

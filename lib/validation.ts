@@ -81,7 +81,6 @@ export const productSchema = z
     slicePrice: z.coerce.number().positive("Цена куска должна быть больше нуля").nullable().optional(),
     sku: text(100),
     sortOrder: z.coerce.number().int().default(0),
-    stock: z.coerce.number().int().nullable().optional(),
     /** Фото по порядку: первое — главное */
     images: z.array(z.string().max(500)).max(20).default([]),
     ogImageUrl: z.string().max(500).nullable().optional(),
@@ -471,4 +470,40 @@ export const staffNotifySchema = z.object({
   notifyEmail: z.string().trim().toLowerCase().email("Неверный email").optional().or(z.literal("")),
   notifyNewOrders: z.boolean().default(false),
   notifyCancelled: z.boolean().default(false),
+  notifyLowStock: z.boolean().default(false),
+});
+
+/* ─────────────── Склад ─────────────── */
+
+/** Число со склада: «1,5» и «1.5» — одно и то же */
+const stockNumber = z.preprocess(
+  (v) => (typeof v === "string" ? v.replace(",", ".").trim() : v),
+  z.coerce.number({ message: "Введите число" }).min(0, "Не может быть отрицательным").max(1_000_000)
+);
+
+export const stockUnitSchema = z.enum(["KG", "G", "L", "ML", "PCS"]);
+
+export const stockItemSchema = z.object({
+  name: z.string().trim().min(2, "Название — минимум 2 символа").max(120),
+  section: z.string().trim().max(60).optional().or(z.literal("")),
+  unit: stockUnitSchema,
+  minQuantity: z.union([z.literal(""), z.null(), stockNumber]).optional().transform((v) => (v === "" || v == null ? null : v)),
+  /** Только при создании — начальный остаток (запишется как инвентаризация) */
+  initialQuantity: z.union([z.literal(""), z.null(), stockNumber]).optional().transform((v) => (v === "" || v == null ? null : v)),
+  isActive: z.boolean().default(true),
+  note: z.string().trim().max(300).optional().or(z.literal("")),
+});
+
+export const stockAdjustSchema = z.object({
+  type: z.enum(["RECEIPT", "WRITE_OFF", "INVENTORY"]),
+  amount: stockNumber,
+  comment: z.string().trim().max(300).optional().or(z.literal("")),
+});
+
+export const recipeSchema = z.object({
+  /** null — для всех вариантов */
+  variantKey: z.string().max(40).nullable(),
+  lines: z
+    .array(z.object({ stockItemId: z.string().min(1), quantity: stockNumber.refine((n) => n > 0, "Расход больше нуля") }))
+    .max(40),
 });

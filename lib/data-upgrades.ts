@@ -71,6 +71,35 @@ const UPGRADES: Upgrade[] = [
       return "создано из «Настройки → Ресторан»";
     },
   },
+  {
+    id: "product-stock-to-warehouse-v1",
+    title: "«Остаток» товаров перенесён на склад",
+    async run(db) {
+      const products = await db.product.findMany({ where: { stock: { not: null } }, include: { translations: true } });
+      let moved = 0;
+      for (const product of products) {
+        const ru = product.translations.find((t) => t.locale === "ru")?.name;
+        const ro = product.translations.find((t) => t.locale === "ro")?.name;
+        const item = await db.stockItem.create({
+          data: { name: ru || ro || product.slug, section: "Товары", unit: "PCS", quantity: product.stock ?? 0 },
+        });
+        await db.stockMovement.create({
+          data: {
+            stockItemId: item.id,
+            type: "INVENTORY",
+            delta: product.stock ?? 0,
+            balanceAfter: product.stock ?? 0,
+            comment: "Перенесено из поля «Остаток» товара",
+          },
+        });
+        // 1 продажа = 1 штука со склада
+        await db.recipeLine.create({ data: { productId: product.id, variantKey: null, stockItemId: item.id, quantity: 1 } });
+        await db.product.update({ where: { id: product.id }, data: { stock: null } });
+        moved += 1;
+      }
+      return moved ? `перенесено товаров: ${moved}` : "товаров с остатком не было — пропущено";
+    },
+  },
 ];
 
 /** Выполнить недостающие обновления; возвращает журнал для вывода в консоль */

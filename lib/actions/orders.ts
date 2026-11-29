@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { syncOrderStock } from "@/lib/stock";
 import { addressColumns, orderAddressText } from "@/lib/address";
 import { requireStaff } from "@/lib/auth-guard";
 import { notifyOrderEdited, notifyOrderStatusChange } from "@/lib/notifications";
@@ -26,7 +27,7 @@ async function transitionOrder(
   toStatus: OrderStatus,
   note?: string
 ): Promise<ActionResult> {
-  await requireStaff();
+  const staff = await requireStaff();
 
   const order = await prisma.order.findUnique({ where: { id } });
   if (!order) return { ok: false, error: "Заказ не найден" };
@@ -52,6 +53,8 @@ async function transitionOrder(
     include: { items: true },
   });
 
+  // Склад: подтверждение списывает ингредиенты, отмена возвращает
+  await syncOrderStock(id, staff.name);
   await notifyOrderStatusChange(updated);
 
   revalidatePath("/admin/orders");
@@ -218,6 +221,7 @@ export async function updateOrderContent(id: string, raw: unknown): Promise<Acti
     });
   });
 
+  await syncOrderStock(id, staff.name);
   await notifyOrderEdited(updated, staff.name);
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${id}`);

@@ -105,7 +105,6 @@ export function ProductForm({
       slicePrice: v.sellBySlice && v.slicePrice ? v.slicePrice : null,
       sku: v.sku,
       sortOrder: v.sortOrder || 0,
-      stock: v.stock ? v.stock : null,
       images: v.images,
       ogImageUrl: v.ogImageUrl,
       variants: v.variants.map((variant) => ({ ...variant, priceDelta: variant.priceDelta || 0 })),
@@ -211,14 +210,9 @@ export function ProductForm({
             <Field label="Артикул (SKU)">
               <Input value={v.sku} onChange={(e) => set("sku", e.target.value)} />
             </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Порядок в группе">
-                <Input type="number" value={v.sortOrder} onChange={(e) => set("sortOrder", e.target.value)} />
-              </Field>
-              <Field label="Остаток (пусто — без учёта)">
-                <Input type="number" value={v.stock} onChange={(e) => set("stock", e.target.value)} />
-              </Field>
-            </div>
+            <Field label="Порядок в группе" hint="Остатки и расход ведутся на «Складе», расход — в блоке «Рецепт» ниже">
+              <Input type="number" value={v.sortOrder} onChange={(e) => set("sortOrder", e.target.value)} />
+            </Field>
             <div className="grid gap-2 sm:grid-cols-2 md:col-span-2">
               <Toggle
                 label="В продаже"

@@ -6,6 +6,7 @@ import { FULFILLMENT_LABELS, ORDER_SOURCE_LABELS, ORDER_STATUS_LABELS, PAYMENT_M
 import { orderAddressText } from "@/lib/address";
 import { sendTelegramTo, telegramConfigured } from "@/lib/telegram";
 import { isPlaceholderPhone } from "@/lib/staff-order-utils";
+import { formatQty, type StockUnitCode } from "@/lib/stock-calc";
 import { formatMoney } from "@/lib/format";
 import { getMessagesFor } from "@/lib/i18n/messages";
 import { LOCALE_LABELS, isLocale, localizedPath, type AppLocale } from "@/lib/i18n/locales";
@@ -62,14 +63,17 @@ async function logNotification(
 /* ─────────────── Telegram (для персонала — на русском) ─────────────── */
 
 /** Кому отправлять: общий чат из настроек/.env и сотрудники, подписанные на событие */
-export type StaffEvent = "new" | "cancelled";
+export type StaffEvent = "new" | "cancelled" | "lowStock";
 
 async function recipients(event: StaffEvent | null) {
   const settings = await prisma.settings.findUnique({ where: { id: "main" }, select: { telegramChatId: true } });
   const generalChat = settings?.telegramChatId || process.env.TELEGRAM_ADMIN_CHAT_ID || null;
   const staff = event
     ? await prisma.user.findMany({
-        where: { isActive: true, ...(event === "new" ? { notifyNewOrders: true } : { notifyCancelled: true }) },
+        where: {
+          isActive: true,
+          ...(event === "new" ? { notifyNewOrders: true } : event === "cancelled" ? { notifyCancelled: true } : { notifyLowStock: true }),
+        },
         select: { telegramChatId: true, notifyEmail: true },
       })
     : [];
@@ -270,4 +274,38 @@ export async function notifyOrderStatusChange(order: OrderForNotification): Prom
 export async function notifyOrderEdited(order: OrderForNotification, editor: string): Promise<void> {
   const to = await recipients(null);
   await trySendTelegram(order, "STATUS_CHANGED", `Заказ изменён (${editor})`, to.chats);
+}
+
+/** «Пора закупить»: остатки ниже минимума — общий чат и подписанные сотрудники */
+export async function notifyLowStock(
+  items: { name: string; unit: StockUnitCode; quantity: number; minQuantity: number }[]
+): Promise<void> {
+  if (items.length === 0) return;
+  const e = escapeHtml;
+  const lines = items.map((i) => `• ${e(i.name)}: осталось ${formatQty(i.quantity, i.unit)} (минимум ${formatQty(i.minQuantity, i.unit)})`);
+  const text = ["<b>⚠️ Пора закупить</b>", ...lines, "", `${getSiteUrl()}/admin/stock?tab=buy`].join("\n");
+  const to = await recipients("lowStock");
+  try {
+    await sendTelegramMessage(text, to.chats);
+    await logNotification("TELEGRAM", "STATUS_CHANGED", { lowStock: items.map((i) => i.name), text }, "SENT");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("[notifications] telegram low stock failed:", message);
+    await logNotification("TELEGRAM", "STATUS_CHANGED", { lowStock: items.map((i) => i.name), text }, "FAILED", message);
+  }
+  const plain = text.replace(/<[^>]+>/g, "");
+  for (const email of to.emails) {
+    try {
+      await getEmailProvider().send({
+        to: email,
+        subject: `Пора закупить: ${items.map((i) => i.name).join(", ")}`.slice(0, 150),
+        text: plain,
+        html: `<pre style="font-family: Arial, sans-serif; white-space: pre-wrap;">${text}</pre>`,
+      });
+      await logNotification("EMAIL", "STATUS_CHANGED", { lowStock: items.map((i) => i.name), to: email }, "SENT");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await logNotification("EMAIL", "STATUS_CHANGED", { lowStock: items.map((i) => i.name), to: email }, "FAILED", message);
+    }
+  }
 }

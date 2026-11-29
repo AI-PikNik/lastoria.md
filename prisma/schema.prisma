@@ -109,6 +109,8 @@ model User {
   notifyEmail         String?
   notifyNewOrders     Boolean   @default(false)
   notifyCancelled     Boolean   @default(false)
+  /// «Пора закупить»: остаток на складе ниже минимума
+  notifyLowStock      Boolean   @default(false)
   /// Одноразовая ссылка привязки Telegram через бота (/start <token>)
   telegramLinkToken   String?   @unique
   telegramLinkExpires DateTime?
@@ -177,6 +179,7 @@ model Product {
   slicePrice   Decimal?             @db.Decimal(10, 2)
   sku          String?
   sortOrder    Int                  @default(0)
+  /// Устаревшее (до 0.8): остаток теперь на складе — StockItem + рецепт; поле не используется
   stock        Int?
   imageUrl     String?
   galleryUrls  Json                 @default("[]")
@@ -185,6 +188,8 @@ model Product {
   ogImageUrl   String?
   translations ProductTranslation[]
   orderItems   OrderItem[]
+  /// Рецепт (техкарта): расход складских позиций на одну штуку
+  recipeLines  RecipeLine[]
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
 
@@ -474,4 +479,84 @@ model LocationImage {
 
   @@index([locationId, sortOrder])
   @@map("location_images")
+}
+
+enum StockUnit {
+  KG
+  G
+  L
+  ML
+  PCS
+}
+
+enum StockMovementType {
+  /// Приход (поставка)
+  RECEIPT
+  /// Списание (порча, свои нужды)
+  WRITE_OFF
+  /// Инвентаризация: остаток приведён к фактическому
+  INVENTORY
+  /// Автосписание по подтверждённому заказу
+  ORDER
+  /// Возврат на склад (заказ отменён или изменён)
+  ORDER_RETURN
+}
+
+/// Складская позиция: ингредиент (мука, моцарелла) или товар для перепродажи (Coca-Cola 0.5)
+model StockItem {
+  id           String          @id @default(cuid())
+  name         String
+  /// Раздел на складе: «Сыры», «Напитки» …
+  section      String?
+  unit         StockUnit       @default(KG)
+  quantity     Decimal         @default(0) @db.Decimal(12, 3)
+  /// Ниже этого остатка — оповещение «Пора закупить»
+  minQuantity  Decimal?        @db.Decimal(12, 3)
+  /// Когда отправлено оповещение о нехватке (сбрасывается после пополнения)
+  lowNotifiedAt DateTime?
+  isActive     Boolean         @default(true)
+  note         String?
+  recipeLines  RecipeLine[]
+  movements    StockMovement[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([isActive, section])
+  @@map("stock_items")
+}
+
+/// Строка рецепта: сколько позиции склада уходит на одну штуку товара.
+/// variantKey = null — для всех вариантов; строки варианта заменяют базовые.
+model RecipeLine {
+  id          String    @id @default(cuid())
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantKey  String?
+  stockItemId String
+  stockItem   StockItem @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+  quantity    Decimal   @db.Decimal(12, 3)
+
+  @@index([productId])
+  @@index([stockItemId])
+  @@map("recipe_lines")
+}
+
+/// Журнал движения склада
+model StockMovement {
+  id           String            @id @default(cuid())
+  stockItemId  String
+  stockItem    StockItem         @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+  type         StockMovementType
+  /// Изменение остатка: + приход/возврат, − расход/списание
+  delta        Decimal           @db.Decimal(12, 3)
+  balanceAfter Decimal           @db.Decimal(12, 3)
+  orderId      String?
+  userName     String?
+  comment      String?
+  createdAt    DateTime          @default(now())
+
+  @@index([stockItemId, createdAt])
+  @@index([orderId])
+  @@index([createdAt])
+  @@map("stock_movements")
 }
