@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { CategoryEditor, type CategoryEditorData } from "./category-editor";
 import { MissingBadge } from "./localized-fields";
 import { SortableList } from "./sortable-list";
+import { askConfirm } from "@/components/admin/confirm-dialog";
 
 export interface CategoryRow extends CategoryEditorData {
   name: string;
@@ -50,7 +51,7 @@ export function CategoryList({ categories, labelSuggestions }: { categories: Cat
   };
 
   const remove = async (category: CategoryRow) => {
-    if (!window.confirm(`Удалить группу «${category.name}»?`)) return;
+    if (!(await askConfirm(`Удалить группу «${category.name}»?`))) return;
     const result = await deleteCategory(category.id);
     if (!result.ok) toast.error(result.error);
     else toast.success("Группа удалена");

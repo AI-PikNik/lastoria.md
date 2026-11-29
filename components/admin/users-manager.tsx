@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
+import { askConfirm } from "@/components/admin/confirm-dialog";
 
 type Role = StaffRole;
 
@@ -44,7 +45,7 @@ export function UsersManager({
   const [notifyFor, setNotifyFor] = React.useState<StaffRow | null>(null);
 
   const remove = async (user: StaffRow) => {
-    if (!window.confirm(`Удалить сотрудника ${user.name} (${user.email})?`)) return;
+    if (!(await askConfirm(`Удалить сотрудника ${user.name} (${user.email})?`))) return;
     const result = await deleteUser(user.id);
     if (!result.ok) toast.error(result.error);
     else toast.success("Сотрудник удалён");

@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { LocalizedFields } from "./localized-fields";
 import { SortableList } from "./sortable-list";
+import { askConfirm } from "@/components/admin/confirm-dialog";
 
 export interface LocationImageRow {
   id: string;
@@ -124,8 +125,8 @@ export function LocationsManager({ locations }: { locations: LocationRow[] }) {
               variant="danger"
               size="sm"
               aria-label="Удалить заведение"
-              onClick={() =>
-                window.confirm(`Удалить «${pick(location.name)}» вместе с галереей? Можно просто скрыть.`) &&
+              onClick={async () =>
+                (await askConfirm(`Удалить «${pick(location.name)}» вместе с галереей? Можно просто скрыть.`)) &&
                 run(deleteLocation(location.id), "Заведение удалено")
               }
             >
@@ -227,7 +228,7 @@ function Gallery({
                 variant="danger"
                 size="sm"
                 aria-label="Удалить фото"
-                onClick={() => window.confirm("Удалить фото из галереи?") && run(deleteLocationImage(image.id), "Фото удалено")}
+                onClick={async () => (await askConfirm("Удалить фото из галереи?")) && run(deleteLocationImage(image.id), "Фото удалено")}
               >
                 <Trash2 />
               </Button>

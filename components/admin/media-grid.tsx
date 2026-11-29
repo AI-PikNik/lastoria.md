@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Copy, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { deleteMediaFile, type MediaFile } from "@/lib/actions/media";
+import { askConfirm } from "@/components/admin/confirm-dialog";
 
 export function MediaGrid({ files }: { files: MediaFile[] }) {
   const [items, setItems] = React.useState(files);
@@ -19,7 +20,7 @@ export function MediaGrid({ files }: { files: MediaFile[] }) {
   };
 
   const remove = async (key: string) => {
-    if (!window.confirm("Удалить файл?")) return;
+    if (!(await askConfirm("Удалить файл?"))) return;
     const result = await deleteMediaFile(key);
     if (!result.ok) {
       toast.error(result.error ?? "Не удалось удалить");

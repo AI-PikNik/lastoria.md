@@ -97,3 +97,39 @@ export function formatQty(value: number, unit: StockUnitCode): string {
   const text = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: digits }).format(round3(value));
   return `${text} ${UNIT_LABELS[unit]}`;
 }
+
+/** Сравнение названий без учёта регистра, «ё» и лишних пробелов */
+export function normalizeStockName(name: string): string {
+  return name.toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
+}
+
+export interface StockNameSuggestion<T> {
+  /** Уже есть на складе — предложить приход вместо дубля */
+  existing: T[];
+  /** Названия из каталога (товары для перепродажи), которых на складе ещё нет */
+  catalog: string[];
+  /** Позиция с точно таким же названием */
+  exact: T | null;
+}
+
+/** Подсказки при вводе названия новой позиции склада */
+export function suggestStockNames<T extends { name: string }>(
+  query: string,
+  items: T[],
+  catalogNames: string[],
+  limit = 6
+): StockNameSuggestion<T> {
+  const q = normalizeStockName(query);
+  if (q.length < 2) return { existing: [], catalog: [], exact: null };
+  const rank = (name: string) => (normalizeStockName(name).startsWith(q) ? 0 : 1);
+  const existing = items
+    .filter((i) => normalizeStockName(i.name).includes(q))
+    .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, "ru"))
+    .slice(0, limit);
+  const taken = new Set(items.map((i) => normalizeStockName(i.name)));
+  const catalog = [...new Set(catalogNames)]
+    .filter((n) => normalizeStockName(n).includes(q) && !taken.has(normalizeStockName(n)))
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "ru"))
+    .slice(0, Math.max(0, limit - existing.length));
+  return { existing, catalog, exact: items.find((i) => normalizeStockName(i.name) === q) ?? null };
+}

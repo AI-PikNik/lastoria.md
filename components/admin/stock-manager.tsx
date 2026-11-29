@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ClipboardCheck, History, Loader2, Minus, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { adjustStockItem, deleteStockItem, saveStockItem } from "@/lib/actions/stock";
-import { formatQty, STOCK_UNITS, UNIT_LABELS, type StockUnitCode } from "@/lib/stock-calc";
+import { formatQty, STOCK_UNITS, suggestStockNames, UNIT_LABELS, type StockUnitCode } from "@/lib/stock-calc";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
+import { askConfirm } from "@/components/admin/confirm-dialog";
 
 export interface StockRow {
   id: string;
@@ -36,7 +37,17 @@ const ADJUST_TITLES: Record<Adjust["type"], string> = {
   INVENTORY: "Инвентаризация: фактический остаток",
 };
 
-export function StockManager({ items, isAdmin, sections }: { items: StockRow[]; isAdmin: boolean; sections: string[] }) {
+export function StockManager({
+  items,
+  isAdmin,
+  sections,
+  catalogNames,
+}: {
+  items: StockRow[];
+  isAdmin: boolean;
+  sections: string[];
+  catalogNames: string[];
+}) {
   const router = useRouter();
   const [adjust, setAdjust] = React.useState<Adjust | null>(null);
   const [editing, setEditing] = React.useState<StockRow | "new" | null>(null);
@@ -116,7 +127,7 @@ export function StockManager({ items, isAdmin, sections }: { items: StockRow[]; 
                         variant="ghost"
                         aria-label="Удалить позицию"
                         onClick={async () => {
-                          if (!window.confirm(`Удалить «${item.name}»?`)) return;
+                          if (!(await askConfirm(`Удалить «${item.name}»?`))) return;
                           const result = await deleteStockItem(item.id);
                           if (!result.ok) toast.error(result.error);
                           else toast.success("Позиция удалена");
@@ -155,6 +166,12 @@ export function StockManager({ items, isAdmin, sections }: { items: StockRow[]; 
             <ItemForm
               item={editing === "new" ? null : editing}
               sections={sections}
+              items={items}
+              catalogNames={catalogNames}
+              onUseExisting={(existing) => {
+                setEditing(null);
+                setAdjust({ item: existing, type: "RECEIPT" });
+              }}
               onDone={() => {
                 setEditing(null);
                 router.refresh();
@@ -219,7 +236,21 @@ function AdjustForm({ adjust, onDone }: { adjust: Adjust; onDone: () => void }) 
   );
 }
 
-function ItemForm({ item, sections, onDone }: { item: StockRow | null; sections: string[]; onDone: () => void }) {
+function ItemForm({
+  item,
+  sections,
+  items,
+  catalogNames,
+  onUseExisting,
+  onDone,
+}: {
+  item: StockRow | null;
+  sections: string[];
+  items: StockRow[];
+  catalogNames: string[];
+  onUseExisting: (item: StockRow) => void;
+  onDone: () => void;
+}) {
   const [v, setV] = React.useState({
     name: item?.name ?? "",
     section: item?.section ?? "",
@@ -232,6 +263,10 @@ function ItemForm({ item, sections, onDone }: { item: StockRow | null; sections:
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [pending, setPending] = React.useState(false);
   const set = <K extends keyof typeof v>(key: K, value: (typeof v)[K]) => setV((p) => ({ ...p, [key]: value }));
+  const [nameFocused, setNameFocused] = React.useState(false);
+  const others = item ? items.filter((i) => i.id !== item.id) : items;
+  const hints = suggestStockNames(v.name, others, catalogNames);
+  const showHints = nameFocused && (hints.existing.length > 0 || hints.catalog.length > 0);
 
   return (
     <form
@@ -253,11 +288,77 @@ function ItemForm({ item, sections, onDone }: { item: StockRow | null; sections:
       <DialogHeader>
         <DialogTitle>{item ? "Позиция склада" : "Новая позиция склада"}</DialogTitle>
       </DialogHeader>
-      <label className="block space-y-1 text-sm font-medium">
-        Название
-        <Input value={v.name} onChange={(e) => set("name", e.target.value)} placeholder="Моцарелла" aria-invalid={!!errors.name} />
+      <div className="relative space-y-1 text-sm font-medium">
+        <label htmlFor="stock-item-name">Название</label>
+        <Input
+          id="stock-item-name"
+          value={v.name}
+          onChange={(e) => set("name", e.target.value)}
+          onFocus={() => setNameFocused(true)}
+          // задержка — чтобы успел сработать клик по подсказке
+          onBlur={() => setTimeout(() => setNameFocused(false), 150)}
+          placeholder="Моцарелла"
+          autoComplete="off"
+          aria-invalid={!!errors.name || !!hints.exact}
+          aria-autocomplete="list"
+        />
+        {hints.exact && !errors.name && (
+          <span className="block text-xs text-destructive">
+            «{hints.exact.name}» уже есть на складе —{" "}
+            <button type="button" className="font-semibold underline" onClick={() => onUseExisting(hints.exact!)}>
+              сделать приход
+            </button>
+          </span>
+        )}
         {errors.name && <span className="block text-xs text-destructive">{errors.name}</span>}
-      </label>
+        {showHints && (
+          <ul role="listbox" className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-lg border-2 border-border-strong bg-card py-1 font-normal shadow-lg">
+            {hints.existing.map((h) => (
+              <li key={h.id}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-surface"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => (item ? set("name", h.name) : onUseExisting(h))}
+                >
+                  <span>
+                    {h.name}
+                    <span className="block text-xs text-muted-foreground">
+                      уже на складе: {formatQty(h.quantity, h.unit)}
+                      {h.section && ` · ${h.section}`}
+                      {!h.isActive && " · скрыта"}
+                    </span>
+                  </span>
+                  {!item && <span className="shrink-0 text-xs font-semibold text-primary">Приход →</span>}
+                </button>
+              </li>
+            ))}
+            {hints.catalog.map((name) => (
+              <li key={name}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-surface"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setV((p) => ({ ...p, name, unit: item ? p.unit : "PCS" }));
+                    setNameFocused(false);
+                  }}
+                >
+                  <span>
+                    {name}
+                    <span className="block text-xs text-muted-foreground">из каталога товаров</span>
+                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{item ? "" : "шт"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <label className="block space-y-1 text-sm font-medium">
           Раздел

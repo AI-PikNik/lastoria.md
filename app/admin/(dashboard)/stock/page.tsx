@@ -52,6 +52,11 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
     recipes: r._count.recipeLines,
   }));
   const byId = new Map(items.map((i) => [i.id, i]));
+  // Названия товаров каталога — подсказки для позиций «для перепродажи» (напитки и т. п.)
+  const catalogNames =
+    tab === "stock" && canManage(me.role)
+      ? (await prisma.product.findMany({ select: { slug: true, translations: true } })).map((p) => adminName(p.translations, p.slug))
+      : [];
   const sections = [...new Set(items.map((i) => i.section).filter(Boolean))].sort();
   const lowCount = items.filter((i) => i.isActive && i.minQuantity != null && i.quantity < i.minQuantity).length;
 
@@ -81,7 +86,7 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
         ))}
       </nav>
 
-      {tab === "stock" && <StockManager items={items} isAdmin={canManage(me.role)} sections={sections} />}
+      {tab === "stock" && <StockManager items={items} isAdmin={canManage(me.role)} sections={sections} catalogNames={catalogNames} />}
       {tab === "buy" && <BuyList items={items} />}
       {tab === "portions" && <Portions stock={new Map(items.map((i) => [i.id, i.quantity]))} />}
       {tab === "journal" && <Journal itemFilter={itemFilter} byId={byId} />}

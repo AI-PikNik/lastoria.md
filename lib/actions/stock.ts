@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireStaff } from "@/lib/auth-guard";
 import { adjustStock, checkLowStock } from "@/lib/stock";
-import { UNIT_LABELS } from "@/lib/stock-calc";
+import { normalizeStockName, UNIT_LABELS } from "@/lib/stock-calc";
 import { toNumber } from "@/lib/format";
 import { flattenZodError, recipeSchema, stockAdjustSchema, stockItemSchema } from "@/lib/validation";
 import type { ActionResult } from "@/lib/action-result";
@@ -20,6 +20,11 @@ export async function saveStockItem(id: string | null, raw: unknown): Promise<Ac
   const parsed = stockItemSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const d = parsed.data;
+  // Дубли запрещены: «Моцарелла» и «моцарелла » — одна позиция
+  const others = await prisma.stockItem.findMany({ where: id ? { NOT: { id } } : {}, select: { name: true } });
+  if (others.some((o) => normalizeStockName(o.name) === normalizeStockName(d.name))) {
+    return { ok: false, error: "Такая позиция уже есть на складе", fieldErrors: { name: "Такая позиция уже есть — сделайте по ней приход" } };
+  }
   const data = { name: d.name, section: d.section || null, unit: d.unit, minQuantity: d.minQuantity, isActive: d.isActive, note: d.note || null };
   if (id) {
     await prisma.stockItem.update({ where: { id }, data });

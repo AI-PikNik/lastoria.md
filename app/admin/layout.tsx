@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Toaster } from "sonner";
 import "../globals.css";
 import { fontVariables } from "@/theme/fonts";
+import { ConfirmHost } from "@/components/admin/confirm-dialog";
 
 export const metadata: Metadata = {
   title: { default: "Админ-панель La Storia", template: "%s | Админка La Storia" },
@@ -16,6 +17,7 @@ export default function AdminRootLayout({ children }: { children: ReactNode }) {
       <body data-theme="admin" className="min-h-full bg-background font-sans text-[0.9375rem] text-foreground">
         {children}
         <Toaster richColors position="top-center" closeButton />
+        <ConfirmHost />
       </body>
     </html>
   );

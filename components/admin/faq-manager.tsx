@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Switch } from "@/components/ui/switch";
 import { LocalizedFields, MissingBadge } from "./localized-fields";
 import { SortableList } from "./sortable-list";
+import { askConfirm } from "@/components/admin/confirm-dialog";
 
 export interface FaqRow {
   id: string;
@@ -77,8 +78,8 @@ export function FaqManager({ items }: { items: FaqRow[] }) {
                 <Button
                   variant="danger"
                   size="sm"
-                  onClick={() =>
-                    window.confirm(`Удалить вопрос «${pick(item.question)}»? Его можно просто скрыть.`) &&
+                  onClick={async () =>
+                    (await askConfirm(`Удалить вопрос «${pick(item.question)}»? Его можно просто скрыть.`)) &&
                     run(deleteFaqItem(item.id), "Вопрос удалён")
                   }
                   aria-label="Удалить вопрос"

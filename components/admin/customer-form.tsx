@@ -7,6 +7,7 @@ import { Pencil, Save, Trash2, X } from "lucide-react";
 import { deleteCustomer, updateCustomer } from "@/lib/actions/customers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { askConfirm } from "@/components/admin/confirm-dialog";
 
 export function CustomerForm({
   phone,
@@ -41,9 +42,9 @@ export function CustomerForm({
 
   const remove = async () => {
     if (
-      !window.confirm(
+      !(await askConfirm(
         "Удалить персональные данные клиента? Имя, телефон, email и адреса будут стёрты из всех его заказов. Суммы заказов останутся в статистике. Отменить это нельзя."
-      )
+      ))
     )
       return;
     const result = await deleteCustomer(phone);

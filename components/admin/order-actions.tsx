@@ -9,6 +9,7 @@ import { isAutoPrintEnabled, printReceipt } from "./receipt-print";
 import { confirmOrder, cancelOrder, advanceOrder } from "@/lib/actions/orders";
 import { NEXT_ORDER_STATUS, ORDER_STATUS_LABELS } from "@/lib/constants";
 import type { OrderStatus } from "@/lib/generated/prisma/client";
+import { askConfirm } from "@/components/admin/confirm-dialog";
 
 /**
  * Кнопки смены статуса. Подтвердить — зелёная, следующий статус — винная,
@@ -75,8 +76,8 @@ export function OrderActions({
         size={size}
         variant="danger"
         disabled={pending !== null}
-        onClick={() => {
-          if (window.confirm("Отменить заказ? Клиент получит уведомление, если указал email.")) {
+        onClick={async () => {
+          if (await askConfirm("Отменить заказ? Клиент получит уведомление, если указал email.")) {
             run("cancel", () => cancelOrder(id), "Заказ отменён");
           }
         }}

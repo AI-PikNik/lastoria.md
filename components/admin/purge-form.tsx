@@ -50,16 +50,19 @@ export function PurgeForm({ stats }: { stats: { orders: number; active: number; 
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const what = [orders && "все заказы и клиентов", !orders && customers && "данные клиентов", staff && "сотрудников (кроме администраторов)"]
-      .filter(Boolean)
-      .join(", ");
-    if (!window.confirm(`Удалить безвозвратно: ${what}?`)) return;
     setPending(true);
-    const result = await purgeData({ orders, customers: customers || orders, staff, phrase, password });
-    setPending(false);
+    let result: Awaited<ReturnType<typeof purgeData>>;
+    try {
+      result = await purgeData({ orders, customers: customers || orders, staff, phrase, password });
+    } catch (error) {
+      // Сбой связи или сервер обновлён, а страница открыта со старой версией
+      result = { ok: false, error: `Сервер не ответил (${error instanceof Error ? error.message : "ошибка"}). Обновите страницу (Ctrl+F5) и повторите.` };
+    } finally {
+      setPending(false);
+    }
     setErrors(result.fieldErrors ?? {});
     if (!result.ok) {
-      toast.error(result.error ?? "Не удалось очистить данные");
+      toast.error(result.error ?? "Не удалось очистить данные", { duration: 15_000 });
       return;
     }
     toast.success(result.summary ?? "Готово", { duration: 10_000 });

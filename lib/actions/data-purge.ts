@@ -41,34 +41,40 @@ export async function purgeData(raw: unknown): Promise<ActionResult & { summary?
   resetLimit(key);
 
   const done: string[] = [];
-  await prisma.$transaction(
-    async (tx) => {
-      if (d.orders) {
-        await tx.stockMovement.updateMany({ where: { orderId: { not: null } }, data: { orderId: null } });
-        const orders = await tx.order.deleteMany({});
-        const logs = await tx.notificationLog.deleteMany({});
-        done.push(`заказы: ${orders.count} (вместе с клиентами), журнал уведомлений: ${logs.count}`);
-      } else if (d.customers) {
-        // Своя заглушка телефона у каждого заказа — чтобы обезличенные не склеивались в одного «клиента»
-        const count = await tx.$executeRaw`
-          UPDATE "orders" SET
-            "customerName" = 'Клиент удалён',
-            "phone" = 'deleted-' || right("id", 8),
-            "email" = NULL, "comment" = NULL, "address" = NULL,
-            "addressStreet" = NULL, "addressHouse" = NULL, "addressApartment" = NULL,
-            "addressEntrance" = NULL, "addressFloor" = NULL, "addressIntercom" = NULL
-          WHERE "status" IN ('COMPLETED', 'CANCELLED') AND "phone" NOT LIKE 'deleted-%'`;
-        const active = await tx.order.count({ where: { status: { notIn: ["COMPLETED", "CANCELLED"] } } });
-        const logs = await tx.notificationLog.deleteMany({});
-        done.push(`обезличено заказов: ${count}${active ? ` (незавершённые не тронуты: ${active})` : ""}, журнал уведомлений: ${logs.count}`);
-      }
-      if (d.staff) {
-        const staff = await tx.user.deleteMany({ where: { role: { not: "ADMIN" } } });
-        done.push(`сотрудники (кроме администраторов): ${staff.count}`);
-      }
-    },
-    { timeout: 60_000 }
-  );
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        if (d.orders) {
+          await tx.stockMovement.updateMany({ where: { orderId: { not: null } }, data: { orderId: null } });
+          const orders = await tx.order.deleteMany({});
+          const logs = await tx.notificationLog.deleteMany({});
+          done.push(`заказы: ${orders.count} (вместе с клиентами), журнал уведомлений: ${logs.count}`);
+        } else if (d.customers) {
+          // Своя заглушка телефона у каждого заказа — чтобы обезличенные не склеивались в одного «клиента»
+          const count = await tx.$executeRaw`
+            UPDATE "orders" SET
+              "customerName" = 'Клиент удалён',
+              "phone" = 'deleted-' || right("id", 8),
+              "email" = NULL, "comment" = NULL, "address" = NULL,
+              "addressStreet" = NULL, "addressHouse" = NULL, "addressApartment" = NULL,
+              "addressEntrance" = NULL, "addressFloor" = NULL, "addressIntercom" = NULL
+            WHERE "status" IN ('COMPLETED', 'CANCELLED') AND "phone" NOT LIKE 'deleted-%'`;
+          const active = await tx.order.count({ where: { status: { notIn: ["COMPLETED", "CANCELLED"] } } });
+          const logs = await tx.notificationLog.deleteMany({});
+          done.push(`обезличено заказов: ${count}${active ? ` (незавершённые не тронуты: ${active})` : ""}, журнал уведомлений: ${logs.count}`);
+        }
+        if (d.staff) {
+          const staff = await tx.user.deleteMany({ where: { role: { not: "ADMIN" } } });
+          done.push(`сотрудники (кроме администраторов): ${staff.count}`);
+        }
+      },
+      { maxWait: 10_000, timeout: 120_000 }
+    );
+  } catch (error) {
+    console.error("[purge] failed:", error);
+    const message = error instanceof Error ? error.message.split("\n").filter(Boolean).pop() : String(error);
+    return { ok: false, error: `Очистка не выполнена, данные не изменены: ${message ?? "ошибка базы данных"}` };
+  }
 
   const summary = `Очистка данных — ${done.join("; ")}`;
   await audit(me, { section: "settings", action: "purge", summary });

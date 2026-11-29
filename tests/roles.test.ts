@@ -63,3 +63,30 @@ describe("очистка данных: форма", () => {
     expect(purgeSchema.safeParse({ ...ok, password: "" }).success).toBe(false);
   });
 });
+
+describe("склад: подсказки названий", async () => {
+  const { suggestStockNames, normalizeStockName } = await import("@/lib/stock-calc");
+  const items = [{ name: "Моцарелла" }, { name: "Мука пшеничная" }, { name: "Coca-Cola 0,5 л" }];
+  const catalog = ["Coca-Cola 0,5 л", "Coca-Cola Zero 0,5 л", "Маргарита"];
+
+  it("находит уже существующие и предлагает каталог без дублей", () => {
+    const s = suggestStockNames("coca", items, catalog);
+    expect(s.existing.map((i) => i.name)).toEqual(["Coca-Cola 0,5 л"]);
+    expect(s.catalog).toEqual(["Coca-Cola Zero 0,5 л"]);
+    expect(s.exact).toBeNull();
+  });
+
+  it("точное совпадение без учёта регистра, ё и пробелов", () => {
+    expect(suggestStockNames("  моцарелла ", items, []).exact?.name).toBe("Моцарелла");
+    expect(normalizeStockName("Тёртый  СЫР")).toBe("тертый сыр");
+  });
+
+  it("сначала совпадения с начала слова, короткий ввод — без подсказок", () => {
+    expect(suggestStockNames("м", items, catalog).existing).toEqual([]);
+    expect(suggestStockNames("му", items, catalog).existing.map((i) => i.name)).toEqual(["Мука пшеничная"]);
+  });
+
+  it("на сервере запрещены дубли названий", () => {
+    expect(readFileSync("lib/actions/stock.ts", "utf8")).toContain("normalizeStockName(o.name) === normalizeStockName(d.name)");
+  });
+});

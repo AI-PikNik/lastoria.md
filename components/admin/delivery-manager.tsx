@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { LocalizedFields, MissingBadge } from "./localized-fields";
 import { SortableList } from "./sortable-list";
+import { askConfirm } from "@/components/admin/confirm-dialog";
 
 export interface ZoneRow {
   id: string;
@@ -74,7 +75,7 @@ export function DeliveryManager({ cities }: { cities: CityRow[] }) {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => window.confirm("Удалить город?") && run(deleteCity(city.id), "Город удалён")}
+                onClick={async () => (await askConfirm("Удалить город?")) && run(deleteCity(city.id), "Город удалён")}
               >
                 <Trash2 className="text-destructive" />
               </Button>
@@ -123,7 +124,7 @@ export function DeliveryManager({ cities }: { cities: CityRow[] }) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => window.confirm(`Удалить район «${displayName(zone.names)}»?`) && run(deleteZone(zone.id), "Район удалён")}
+                    onClick={async () => (await askConfirm(`Удалить район «${displayName(zone.names)}»?`)) && run(deleteZone(zone.id), "Район удалён")}
                   >
                     <Trash2 className="text-destructive" />
                   </Button>

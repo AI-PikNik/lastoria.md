@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/action-result";
+import { askConfirm } from "@/components/admin/confirm-dialog";
 
 export function DeleteButton({
   action,
@@ -18,7 +19,7 @@ export function DeleteButton({
   const [pending, setPending] = React.useState(false);
 
   const handleClick = async () => {
-    if (!window.confirm(confirmText)) return;
+    if (!(await askConfirm(confirmText))) return;
     setPending(true);
     const result = await action();
     setPending(false);
