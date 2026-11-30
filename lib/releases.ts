@@ -13,6 +13,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.10.3",
+    date: "2026-11-30",
+    title: "Почта: SMTP_TLS_SERVERNAME для сертификата на другое имя",
+    changes: [
+      "Новая настройка SMTP_TLS_SERVERNAME: если сертификат почтового сервера выписан на другое имя, чем SMTP_HOST, указывается имя из сертификата — проверка сертификата остаётся включённой",
+    ],
+  },
+  {
     version: "0.10.2",
     date: "2026-11-30",
     title: "PORT из .env работает, перечень настроек .env",

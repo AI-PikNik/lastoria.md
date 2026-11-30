@@ -1,7 +1,7 @@
 import { describe, expect, it, afterEach } from "vitest";
 import { getEmailProvider } from "@/lib/email";
 import { ConsoleEmailProvider } from "@/lib/email/console";
-import { SmtpEmailProvider } from "@/lib/email/smtp";
+import { SmtpEmailProvider, smtpTlsServername } from "@/lib/email/smtp";
 import { ResendEmailProvider } from "@/lib/email/resend";
 
 const ENV_KEYS = [
@@ -12,6 +12,7 @@ const ENV_KEYS = [
   "SMTP_PASSWORD",
   "EMAIL_FROM",
   "RESEND_API_KEY",
+  "SMTP_TLS_SERVERNAME",
 ] as const;
 
 function clearEnv() {
@@ -54,5 +55,34 @@ describe("getEmailProvider", () => {
     clearEnv();
     process.env.EMAIL_PROVIDER = "resend";
     expect(getEmailProvider()).toBeInstanceOf(ConsoleEmailProvider);
+  });
+});
+
+describe("SMTP_TLS_SERVERNAME", () => {
+  afterEach(() => {
+    clearEnv();
+  });
+
+  const tlsOf = (provider: SmtpEmailProvider) =>
+    (provider as unknown as { transporter: { options: { tls?: { servername?: string; rejectUnauthorized?: boolean } } } }).transporter.options.tls;
+
+  it("пусто — сертификат проверяется по SMTP_HOST", () => {
+    process.env.SMTP_HOST = "mail.example.com";
+    process.env.EMAIL_FROM = "no-reply@example.com";
+    expect(tlsOf(new SmtpEmailProvider())).toBeUndefined();
+  });
+
+  it("задано — проверка по указанному имени, без отключения проверки", () => {
+    process.env.SMTP_HOST = "mail.example.com";
+    process.env.EMAIL_FROM = "no-reply@example.com";
+    process.env.SMTP_TLS_SERVERNAME = " Example.com ";
+    const tls = tlsOf(new SmtpEmailProvider());
+    expect(tls?.servername).toBe("example.com");
+    expect(tls?.rejectUnauthorized).not.toBe(false);
+  });
+
+  it("неверное значение — понятная ошибка", () => {
+    process.env.SMTP_TLS_SERVERNAME = "https://example.com:465";
+    expect(() => smtpTlsServername()).toThrow(/доменное имя/);
   });
 });
