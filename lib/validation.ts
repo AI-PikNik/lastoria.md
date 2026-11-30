@@ -205,6 +205,14 @@ export const deliveryZoneSchema = z
 
 /* ─────────────── Настройки ─────────────── */
 
+/** Номер темы в группе Telegram с темами; пусто — общая лента */
+const telegramThreadSchema = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || (/^\d{1,10}$/.test(v) && Number(v) > 0), "Номер темы — целое число (бот пишет его по команде /chatid)")
+  .optional()
+  .default("");
+
 export const settingsSchema = z.object({
   restaurantName: z.string().trim().min(1, "Укажите название").max(120),
   restaurantPhone: z.string().trim().min(5, "Укажите телефон").max(40),
@@ -215,8 +223,14 @@ export const settingsSchema = z.object({
   seoTitles: localizedTextSchema(200),
   seoDescriptions: localizedTextSchema(500),
   shortAnswers: localizedTextSchema(1500),
-  telegramChatId: z.string().trim().max(100).optional().or(z.literal("")),
-  emailSenderAddress: z.string().trim().email("Неверный email").optional().or(z.literal("")),
+  telegramChatId: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^-?\d{4,20}$/.test(v), "Chat ID — число (у групп начинается с «-100»)")
+    .optional()
+    .or(z.literal("")),
+  telegramThreadId: telegramThreadSchema,
+  telegramStockThreadId: telegramThreadSchema,
   logoUrl: z.string().max(500).nullable().optional(),
   faviconUrl: z.string().max(500).nullable().optional(),
   heroImageUrl: z.string().max(500).nullable().optional(),

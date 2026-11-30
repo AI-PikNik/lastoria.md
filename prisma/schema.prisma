@@ -401,6 +401,11 @@ model Settings {
   /// «Короткий ответ» главной страницы: { ro, ru, en, it }; пусто — из фактов
   shortAnswers        Json     @default("{}")
   telegramChatId      String?
+  /// Тема (topic) в группе с темами: заказы и прочие уведомления; пусто — общая лента
+  telegramThreadId      String?
+  /// Тема для «Пора закупить»; пусто — та же, что для заказов
+  telegramStockThreadId String?
+  /// Не используется (отправитель — EMAIL_FROM в .env); оставлено ради старых данных
   emailSenderAddress  String?
   logoUrl             String?
   faviconUrl          String?

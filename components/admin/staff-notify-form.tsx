@@ -9,6 +9,7 @@ import {
   createTelegramLink,
   disconnectTelegram,
   saveStaffNotify,
+  sendGroupTest,
   sendTestNotification,
 } from "@/lib/actions/staff-notify";
 import { Button } from "@/components/ui/button";
@@ -169,6 +170,32 @@ export function ConnectBotButton() {
       }}
     >
       {busy ? <Loader2 className="animate-spin" /> : <Link2 />} Подключить бота к сайту
+    </Button>
+  );
+}
+
+/** Настройки → Уведомления: пробное сообщение в общий чат и темы (значения из формы) */
+export function GroupTestButton({ chatId, threadId, stockThreadId }: { chatId: string; threadId: string; stockThreadId: string }) {
+  const [busy, setBusy] = React.useState(false);
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          const result = await sendGroupTest({ chatId, threadId, stockThreadId });
+          if (result.ok) toast.success(result.error ?? "Отправлено");
+          else toast.error(result.error ?? "Не удалось отправить", { duration: 15_000 });
+        } catch {
+          toast.error("Сервер не ответил — обновите страницу и повторите");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {busy ? <Loader2 className="animate-spin" /> : <Send />} Проверить общий чат
     </Button>
   );
 }

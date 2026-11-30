@@ -65,9 +65,20 @@ async function logNotification(
 /** Кому отправлять: общий чат из настроек/.env и сотрудники, подписанные на событие */
 export type StaffEvent = "new" | "cancelled" | "lowStock";
 
+/** Куда писать в Telegram: чат и (для группы с темами) номер темы */
+export interface TelegramTarget {
+  chatId: string;
+  threadId?: string | null;
+}
+
 async function recipients(event: StaffEvent | null) {
-  const settings = await prisma.settings.findUnique({ where: { id: "main" }, select: { telegramChatId: true } });
+  const settings = await prisma.settings.findUnique({
+    where: { id: "main" },
+    select: { telegramChatId: true, telegramThreadId: true, telegramStockThreadId: true },
+  });
   const generalChat = settings?.telegramChatId || process.env.TELEGRAM_ADMIN_CHAT_ID || null;
+  // «Пора закупить» — в свою тему, если задана; остальное — в тему заказов
+  const generalThread = (event === "lowStock" && settings?.telegramStockThreadId) || settings?.telegramThreadId || null;
   const staff = event
     ? await prisma.user.findMany({
         where: {
@@ -77,16 +88,26 @@ async function recipients(event: StaffEvent | null) {
         select: { telegramChatId: true, notifyEmail: true },
       })
     : [];
-  const chats = [...new Set([generalChat, ...staff.map((u) => u.telegramChatId)].filter((c): c is string => !!c))];
+  const all: TelegramTarget[] = [
+    ...(generalChat ? [{ chatId: generalChat, threadId: generalThread }] : []),
+    ...staff.filter((u) => u.telegramChatId).map((u) => ({ chatId: u.telegramChatId! })),
+  ];
+  const seen = new Set<string>();
+  const chats = all.filter((t) => {
+    const key = `${t.chatId}:${t.threadId ?? ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   const emails = [...new Set(staff.map((u) => u.notifyEmail?.toLowerCase()).filter((e): e is string => !!e))];
   return { chats, emails };
 }
 
-async function sendTelegramMessage(text: string, chats: string[]): Promise<void> {
+async function sendTelegramMessage(text: string, chats: TelegramTarget[]): Promise<void> {
   if (!telegramConfigured() || chats.length === 0) {
     throw new Error("not configured: TELEGRAM_BOT_TOKEN / chat id missing");
   }
-  const results = await Promise.allSettled(chats.map((chat) => sendTelegramTo(chat, text)));
+  const results = await Promise.allSettled(chats.map((t) => sendTelegramTo(t.chatId, text, t.threadId)));
   const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
   if (failed.length === results.length) throw failed[0].reason;
 }
@@ -129,7 +150,7 @@ async function trySendTelegram(
   order: OrderForNotification,
   type: "NEW_ORDER" | "STATUS_CHANGED",
   headline: string,
-  chats: string[]
+  chats: TelegramTarget[]
 ) {
   const text = buildOrderTelegramText(order, headline);
   try {

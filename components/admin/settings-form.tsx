@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { NativeSelect } from "@/components/ui/native-select";
 import { LocalizedFields, type LocalizedValue } from "./localized-fields";
-import { ConnectBotButton } from "./staff-notify-form";
+import { ConnectBotButton, GroupTestButton } from "./staff-notify-form";
 
 export interface SettingsFormValues {
   restaurantName: string;
@@ -25,7 +25,8 @@ export interface SettingsFormValues {
   seoDescriptions: LocalizedValue;
   shortAnswers: LocalizedValue;
   telegramChatId: string;
-  emailSenderAddress: string;
+  telegramThreadId: string;
+  telegramStockThreadId: string;
   logoUrl: string | null;
   faviconUrl: string | null;
   heroImageUrl: string | null;
@@ -149,9 +150,18 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
           <ConnectBotButton />
           <span className="text-muted-foreground">Один раз после установки токена: тогда сотрудники смогут подключать Telegram кнопкой.</span>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <Text label="Telegram chat ID (пусто — из .env)" value={v.telegramChatId} onChange={(x) => set("telegramChatId", x)} placeholder="-1001234567890" />
-          <Text label="Email отправителя писем" value={v.emailSenderAddress} onChange={(x) => set("emailSenderAddress", x)} error={errors.emailSenderAddress} />
+        <div className="grid gap-4 md:grid-cols-3">
+          <Text label="Общий чат: chat ID (пусто — из .env)" value={v.telegramChatId} onChange={(x) => set("telegramChatId", x)} placeholder="-1001234567890" error={errors.telegramChatId} />
+          <Text label="Тема для заказов (номер)" value={v.telegramThreadId} onChange={(x) => set("telegramThreadId", x)} placeholder="пусто — общая лента" error={errors.telegramThreadId} />
+          <Text label="Тема для «Пора закупить» (номер)" value={v.telegramStockThreadId} onChange={(x) => set("telegramStockThreadId", x)} placeholder="пусто — как для заказов" error={errors.telegramStockThreadId} />
+        </div>
+        <div className="space-y-2 rounded-lg bg-muted/50 p-3 text-sm">
+          <p>
+            <b>Группа с темами:</b> добавьте бота в группу, откройте нужную тему и отправьте команду <code>/chatid</code> — бот
+            ответит chat ID группы и номер темы. Впишите их сюда, сохраните и нажмите «Проверить общий чат».
+          </p>
+          <GroupTestButton chatId={v.telegramChatId} threadId={v.telegramThreadId} stockThreadId={v.telegramStockThreadId} />
+          <p className="text-xs text-muted-foreground">Отправитель писем — <code>EMAIL_FROM</code> в .env (README, раздел 2).</p>
         </div>
       </Section>
 

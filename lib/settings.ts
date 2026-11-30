@@ -18,6 +18,8 @@ const DEFAULT_SETTINGS: Omit<Settings, "updatedAt"> = {
   seoDescriptions: {},
   shortAnswers: {},
   telegramChatId: null,
+  telegramThreadId: null,
+  telegramStockThreadId: null,
   emailSenderAddress: null,
   logoUrl: null,
   faviconUrl: null,

@@ -19,8 +19,15 @@ export async function telegramApi<T = unknown>(method: string, body: Record<stri
   return data.result as T;
 }
 
-export function sendTelegramTo(chatId: string, text: string) {
-  return telegramApi("sendMessage", { chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true });
+/** threadId — номер темы в группе с темами (message_thread_id); пусто — общая лента */
+export function sendTelegramTo(chatId: string, text: string, threadId?: string | number | null) {
+  return telegramApi("sendMessage", {
+    chat_id: chatId,
+    text,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    ...(threadId ? { message_thread_id: Number(threadId) } : {}),
+  });
 }
 
 /**
@@ -44,4 +51,9 @@ export function isValidWebhookSecret(header: string | null): boolean {
 /** Чат ID: число (у групп — отрицательное) */
 export function isValidChatId(value: string): boolean {
   return /^-?\d{4,20}$/.test(value.trim());
+}
+
+/** Номер темы в группе: целое положительное число */
+export function isValidThreadId(value: string): boolean {
+  return /^\d{1,10}$/.test(value.trim()) && Number(value) > 0;
 }

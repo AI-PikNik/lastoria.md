@@ -6,6 +6,8 @@ import { isValidWebhookSecret, sendTelegramTo } from "@/lib/telegram";
  * Webhook Telegram-бота: привязка сотрудника к уведомлениям.
  * Сотрудник жмёт «Подключить Telegram» в админке → ссылка t.me/<бот>?start=<код>
  * → бот получает «/start <код>» и записывает chat ID в профиль сотрудника.
+ * /chatid — в любом чате (и в теме группы) бот отвечает chat ID и номер темы.
+ * В группах на остальные сообщения бот не отвечает.
  * Запросы без секретного заголовка (его знает только Telegram) отклоняются.
  */
 export async function POST(request: Request) {
@@ -13,15 +15,36 @@ export async function POST(request: Request) {
     return new Response("forbidden", { status: 403 });
   }
   const update = (await request.json().catch(() => null)) as {
-    message?: { chat?: { id?: number; type?: string }; text?: string; from?: { first_name?: string } };
+    message?: {
+      chat?: { id?: number; type?: string; title?: string; is_forum?: boolean };
+      text?: string;
+      from?: { first_name?: string };
+      message_thread_id?: number;
+      is_topic_message?: boolean;
+    };
   } | null;
-  const chatId = update?.message?.chat?.id;
-  const text = update?.message?.text?.trim() ?? "";
+  const message = update?.message;
+  const chatId = message?.chat?.id;
+  const text = message?.text?.trim() ?? "";
   if (!chatId) return Response.json({ ok: true });
+  const isPrivate = message?.chat?.type === "private";
+  // Ответ — в ту же тему, откуда пришла команда
+  const threadId = message?.is_topic_message ? message.message_thread_id : undefined;
 
   const token = /^\/start\s+([a-f0-9]{24,64})$/i.exec(text)?.[1];
+  const askChatId = /^\/chatid(@\w+)?$/i.test(text);
   try {
-    if (token) {
+    if (askChatId) {
+      const lines = [`Chat ID: <code>${chatId}</code>`];
+      if (!isPrivate) {
+        if (threadId) lines.push(`Номер темы: <code>${threadId}</code>`);
+        else if (message?.chat?.is_forum) lines.push("Это общая тема (General) — номер темы оставьте пустым.");
+        lines.push("", "Впишите в админке La Storia: Настройки → Уведомления.");
+      }
+      await sendTelegramTo(String(chatId), lines.join("\n"), threadId);
+    } else if (!isPrivate) {
+      // В группах отвечаем только на /chatid — остальные сообщения не наши
+    } else if (token) {
       const user = await prisma.user.findFirst({
         where: { telegramLinkToken: token, telegramLinkExpires: { gt: new Date() }, isActive: true },
       });
