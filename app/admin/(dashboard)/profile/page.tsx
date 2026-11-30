@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/auth-guard";
 import { telegramConfigured } from "@/lib/telegram";
+import { canManage } from "@/lib/roles";
 import { StaffNotifyForm } from "@/components/admin/staff-notify-form";
 
 export const metadata = { title: "Мои уведомления" };
@@ -21,6 +22,7 @@ export default async function ProfilePage() {
         key={user.updatedAt.toISOString()}
         userId={null}
         telegramReady={telegramConfigured()}
+        stockAlerts={canManage(me.role)}
         initial={{
           telegramChatId: user.telegramChatId ?? "",
           notifyEmail: user.notifyEmail ?? "",

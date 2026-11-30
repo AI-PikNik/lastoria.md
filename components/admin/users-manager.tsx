@@ -7,7 +7,7 @@ import { BellRing, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { StaffNotifyForm, type StaffNotifyValues } from "./staff-notify-form";
 import { createUser, deleteUser, updateUser } from "@/lib/actions/users";
 import { formatDateTime } from "@/lib/format";
-import { ROLE_HINTS, ROLE_LABELS, assignableRoles, canManageStaff, type StaffRole } from "@/lib/roles";
+import { ROLE_HINTS, ROLE_LABELS, assignableRoles, canManage, canManageStaff, type StaffRole } from "@/lib/roles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -76,7 +76,7 @@ export function UsersManager({
                 {user.notify.notifyEmail && <Badge variant="outline">e-mail</Badge>}
                 {user.notify.notifyNewOrders && <Badge variant="outline">новые заказы</Badge>}
                 {user.notify.notifyCancelled && <Badge variant="outline">отмены</Badge>}
-                {user.notify.notifyLowStock && <Badge variant="outline">закупка</Badge>}
+                {user.notify.notifyLowStock && canManage(user.role) && <Badge variant="outline">закупка</Badge>}
               </p>
             </div>
             {!canManageStaff(currentRole, user.role) && user.id !== currentUserId ? (
@@ -111,6 +111,7 @@ export function UsersManager({
                 userId={notifyFor.id}
                 initial={notifyFor.notify}
                 telegramReady={telegramReady}
+                stockAlerts={canManage(notifyFor.role)}
                 onSaved={() => setNotifyFor(null)}
               />
             </>

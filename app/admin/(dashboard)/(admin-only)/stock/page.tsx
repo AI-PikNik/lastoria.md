@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "@/lib/auth-guard";
+import { requireAdmin } from "@/lib/auth-guard";
 import { toNumber, formatDateTime } from "@/lib/format";
 import { adminName } from "@/lib/admin-data";
 import { parseVariants } from "@/lib/variants";
@@ -31,7 +31,8 @@ const MOVE_LABELS: Record<StockMovementType, string> = {
 };
 
 export default async function StockPage({ searchParams }: PageProps<"/admin/stock">) {
-  const me = await requireStaff();
+  // Склад — администратор и менеджер зала; у оператора расход списывается автоматически по рецептам
+  const me = await requireAdmin();
   const params = await searchParams;
   const tab: Tab = TABS.some((t) => t.key === params.tab) ? (params.tab as Tab) : "stock";
   const itemFilter = typeof params.item === "string" ? params.item : "";

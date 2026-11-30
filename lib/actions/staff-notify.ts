@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireStaff } from "@/lib/auth-guard";
 import { audit, auditName } from "@/lib/audit";
-import { canManageStaff } from "@/lib/roles";
+import { canManage, canManageStaff } from "@/lib/roles";
 import { flattenZodError, staffNotifySchema } from "@/lib/validation";
 import { getEmailProvider } from "@/lib/email";
 import { getSiteUrl } from "@/lib/site-url";
@@ -39,6 +39,8 @@ export async function saveStaffNotify(userId: string | null, raw: unknown): Prom
   const parsed = staffNotifySchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const d = parsed.data;
+  // Оператору склад недоступен — «Пора закупить» не включается
+  const role = (await prisma.user.findUnique({ where: { id }, select: { role: true } }))?.role ?? "MANAGER";
   await prisma.user.update({
     where: { id },
     data: {
@@ -46,7 +48,7 @@ export async function saveStaffNotify(userId: string | null, raw: unknown): Prom
       notifyEmail: d.notifyEmail || null,
       notifyNewOrders: d.notifyNewOrders,
       notifyCancelled: d.notifyCancelled,
-      notifyLowStock: d.notifyLowStock,
+      notifyLowStock: d.notifyLowStock && canManage(role),
     },
   });
   await audit(me, { section: "users", action: "notify", summary: `Изменены ${await whom(id, me)} уведомления`, entityId: id });

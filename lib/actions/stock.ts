@@ -3,7 +3,7 @@
 import { audit, auditName } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin, requireStaff } from "@/lib/auth-guard";
+import { requireAdmin } from "@/lib/auth-guard";
 import { adjustStock, checkLowStock } from "@/lib/stock";
 import { normalizeStockName, UNIT_LABELS } from "@/lib/stock-calc";
 import { toNumber } from "@/lib/format";
@@ -53,9 +53,9 @@ export async function deleteStockItem(id: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-/** Приход, списание, инвентаризация (администратор и оператор) */
+/** Приход, списание, инвентаризация (администратор и менеджер зала) */
 export async function adjustStockItem(id: string, raw: unknown): Promise<ActionResult> {
-  const staff = await requireStaff();
+  const staff = await requireAdmin();
   const parsed = stockAdjustSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const result = await adjustStock(id, parsed.data.type, parsed.data.amount, parsed.data.comment || null, staff.name);

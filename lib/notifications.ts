@@ -83,7 +83,12 @@ async function recipients(event: StaffEvent | null) {
     ? await prisma.user.findMany({
         where: {
           isActive: true,
-          ...(event === "new" ? { notifyNewOrders: true } : event === "cancelled" ? { notifyCancelled: true } : { notifyLowStock: true }),
+          ...(event === "new"
+            ? { notifyNewOrders: true }
+            : event === "cancelled"
+              ? { notifyCancelled: true }
+              : // «Пора закупить» — только тем, у кого есть доступ к складу (не оператору)
+                { notifyLowStock: true, role: { in: ["ADMIN", "HALL_MANAGER"] } }),
         },
         select: { telegramChatId: true, notifyEmail: true },
       })

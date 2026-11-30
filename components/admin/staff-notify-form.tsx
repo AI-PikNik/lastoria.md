@@ -29,12 +29,15 @@ export function StaffNotifyForm({
   userId,
   initial,
   telegramReady,
+  stockAlerts = true,
   onSaved,
 }: {
   /** null — свой профиль */
   userId: string | null;
   initial: StaffNotifyValues;
   telegramReady: boolean;
+  /** Показывать «Пора закупить» (у оператора склада нет) */
+  stockAlerts?: boolean;
   onSaved?: () => void;
 }) {
   const router = useRouter();
@@ -130,7 +133,9 @@ export function StaffNotifyForm({
             ["notifyCancelled", "Отмены заказов", "Когда заказ отменён"],
             ["notifyLowStock", "Пора закупить", "Остаток на складе ниже минимума"],
           ] as const
-        ).map(([key, title, hint]) => (
+        )
+          .filter(([key]) => stockAlerts || key !== "notifyLowStock")
+          .map(([key, title, hint]) => (
           <label key={key} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
             <span>
               <span className="font-medium">{title}</span>

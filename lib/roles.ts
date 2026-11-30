@@ -11,7 +11,7 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 export const ROLE_HINTS: Record<StaffRole, string> = {
   ADMIN: "полный доступ, очистка данных, управление администраторами",
   HALL_MANAGER: "всё, кроме очистки данных и учёток администраторов",
-  MANAGER: "дашборд, заказы, склад",
+  MANAGER: "дашборд и заказы",
 };
 
 /** Порядок в списках: от старшей роли к младшей */

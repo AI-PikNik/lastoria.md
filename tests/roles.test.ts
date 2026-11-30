@@ -23,6 +23,16 @@ describe("роли сотрудников", () => {
     expect(assignableRoles("MANAGER")).toEqual([]);
   });
 
+  it("склад — только администратору и менеджеру зала", () => {
+    expect(readFileSync("app/admin/(dashboard)/(admin-only)/stock/page.tsx", "utf8")).toContain("await requireAdmin()");
+    const actions = readFileSync("lib/actions/stock.ts", "utf8");
+    expect(actions).not.toContain("requireStaff");
+    const nav = readFileSync("components/admin/sidebar.tsx", "utf8").split("\n").find((l) => l.includes('"/admin/stock"'))!;
+    expect(nav).not.toContain("staff: true");
+    // «Пора закупить» не уходит операторам
+    expect(readFileSync("lib/notifications.ts", "utf8")).toContain('notifyLowStock: true, role: { in: ["ADMIN", "HALL_MANAGER"] }');
+  });
+
   it("роли в базе совпадают с подписями", () => {
     const schema = readFileSync("prisma/schema.prisma", "utf8");
     const values = schema.match(/enum UserRole \{([^}]+)\}/)![1].trim().split(/\s+/);
