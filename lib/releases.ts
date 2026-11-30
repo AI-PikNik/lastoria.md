@@ -13,6 +13,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.10.2",
+    date: "2026-11-30",
+    title: "PORT из .env работает, перечень настроек .env",
+    changes: [
+      "PORT из .env теперь действует (раньше сайт всегда запускался на 3000): запуск через scripts/start.mjs, в лог пишется, откуда взят порт",
+      "README и .env.example: у каждой настройки — что делает и как применить изменение (Restart, обновление или admin:sync)",
+      "Убрана неиспользуемая настройка NEXT_PUBLIC_CURRENCY",
+    ],
+  },
+  {
     version: "0.10.1",
     date: "2026-11-29",
     title: "Очистка данных работает в любом браузере, подсказки названий на складе",

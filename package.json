@@ -1,12 +1,12 @@
 {
   "name": "lastoria.md",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "private": true,
   "scripts": {
     "predev": "prisma generate",
     "dev": "next dev",
     "build": "prisma generate && next build",
-    "start": "next start -p ${PORT:-3000}",
+    "start": "node scripts/start.mjs",
     "lint": "eslint",
     "test": "vitest run",
     "db:generate": "prisma generate",
