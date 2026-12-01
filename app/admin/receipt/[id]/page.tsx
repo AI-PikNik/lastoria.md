@@ -17,8 +17,9 @@ export const metadata = { title: "Чек" };
  * ленту, а нож у чекового принтера стоит на 1–1,5 см дальше печатающей головки —
  * последние строки уезжали в начало следующего чека. Поэтому после чека — белый
  * отступ и в самом конце крошечная метка: хвост до неё не срезается, лента
- * протягивается, и нож режет по пустому месту. Метка уходит в самый верх
- * следующего чека (едва заметная чёрточка).
+ * протягивается, и нож режет по пустому месту. Метка светло-серая: хвост
+ * срезается только по чисто белому, а при переводе в чёрно-белое
+ * (Dithering: None — порог 128) она становится белой и на бумагу не попадает.
  */
 const CUT_FEED_MM = 25;
 
@@ -70,7 +71,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           .receipt { margin: 0; }
           ${fit ? `.receipt { width: 100%; padding: 1mm 1.5mm; }
           .cut-feed { display: block; height: ${CUT_FEED_MM}mm; position: relative; }
-          .cut-mark { position: absolute; left: 50%; bottom: 0; width: 2mm; height: 0; border-top: 0.5mm solid #000; }` : ""}
+          .cut-mark { position: absolute; left: 50%; bottom: 0; width: 2mm; height: 0; border-top: 0.5mm solid #d8d8d8; }` : ""}
         }
       `}</style>
       {!embed && <ReceiptToolbar orderId={order.id} width={width} fit={fit} />}
