@@ -1,4 +1,3 @@
-import Image from "@/components/ui/safe-image";
 import { useTranslations } from "next-intl";
 import { ChevronRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
@@ -6,7 +5,7 @@ import type { ProductCardView } from "@/lib/catalog";
 import type { AppLocale } from "@/lib/i18n/locales";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { imageFitClass } from "@/lib/image-fit";
+import { ProductPhoto } from "./product-photo";
 import { AddToCartButton } from "./add-to-cart-button";
 import { ProductBadges } from "./product-badges";
 import { Price } from "./price";
@@ -33,21 +32,18 @@ export function ProductCard({
     <article className="group relative flex h-full gap-3 overflow-hidden rounded-xl bg-card p-2.5 shadow-card gold-frame transition-shadow hover:shadow-lift sm:flex-col sm:gap-0 sm:p-0">
       <Link
         href={href}
-        className={cn(
-          "relative block aspect-square w-28 shrink-0 self-start overflow-hidden rounded-lg sm:aspect-[4/3] sm:self-auto sm:w-full sm:rounded-none sm:rounded-t-xl",
-          product.imageFit === "contain" ? "bg-white" : "bg-surface"
-        )}
+        className="relative block aspect-square w-28 shrink-0 self-start overflow-hidden rounded-lg bg-surface sm:aspect-[4/3] sm:self-auto sm:w-full sm:rounded-none sm:rounded-t-xl"
         tabIndex={-1}
         aria-hidden="true"
       >
         {product.imageUrl ? (
-          <Image
+          <ProductPhoto
             src={product.imageUrl}
             alt=""
-            fill
+            fit={product.imageFit}
             priority={priority}
             sizes="(max-width: 639px) 112px, (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 290px"
-            className={cn(imageFitClass(product.imageFit), "transition-transform duration-300 group-hover:scale-[1.04]")}
+            className="transition-transform duration-300 group-hover:scale-[1.04]"
           />
         ) : (
           <span className="flex h-full items-center justify-center font-display text-3xl italic text-gold">LS</span>

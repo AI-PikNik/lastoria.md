@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import Image from "@/components/ui/safe-image";
 import { cn } from "@/lib/utils";
-import { imageFitClass, type ImageFit } from "@/lib/image-fit";
+import type { ImageFit } from "@/lib/image-fit";
+import { ProductPhoto } from "./product-photo";
 
 export function ProductGallery({ images, alt, fit = "cover" }: { images: string[]; alt: string; fit?: ImageFit }) {
   const [active, setActive] = React.useState(0);
@@ -11,21 +11,9 @@ export function ProductGallery({ images, alt, fit = "cover" }: { images: string[
 
   return (
     <div>
-      <div
-        className={cn(
-          "relative aspect-square overflow-hidden rounded-xl gold-frame shadow-card sm:aspect-[4/3] lg:aspect-square",
-          fit === "contain" ? "bg-white" : "bg-surface"
-        )}
-      >
+      <div className="relative aspect-square overflow-hidden rounded-xl bg-surface gold-frame shadow-card sm:aspect-[4/3] lg:aspect-square">
         {current ? (
-          <Image
-            src={current}
-            alt={alt}
-            fill
-            priority
-            sizes="(max-width: 1023px) 100vw, 520px"
-            className={imageFitClass(fit)}
-          />
+          <ProductPhoto src={current} alt={alt} fit={fit} priority sizes="(max-width: 1023px) 100vw, 520px" />
         ) : (
           <span className="flex h-full items-center justify-center font-display text-5xl italic text-gold">La Storia</span>
         )}
@@ -44,7 +32,7 @@ export function ProductGallery({ images, alt, fit = "cover" }: { images: string[
                   index === active ? "border-primary" : "border-transparent opacity-80 hover:opacity-100"
                 )}
               >
-                <Image src={url} alt="" fill sizes="80px" className={fit === "contain" ? "bg-white object-contain p-1" : "object-cover"} />
+                <ProductPhoto src={url} alt="" fit={fit} sizes="80px" />
               </button>
             </li>
           ))}
