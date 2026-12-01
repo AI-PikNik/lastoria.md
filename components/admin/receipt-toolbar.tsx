@@ -3,7 +3,7 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Printer, X } from "lucide-react";
-import { isReceiptFitEnabled } from "./receipt-print";
+import { isReceiptFitEnabled, isSilentPrintEnabled, printReceipt } from "./receipt-print";
 import { recordReceiptPrint } from "@/lib/actions/receipt";
 import { Button } from "@/components/ui/button";
 
@@ -22,6 +22,11 @@ export function ReceiptToolbar({ orderId, width, fit }: { orderId: string; width
       <div className="flex gap-2">
         <Button
           onClick={() => {
+            // Android + Open ESC/POS без окна — тем же способом, что и кнопка «Печать чека»
+            if (isSilentPrintEnabled()) {
+              void printReceipt(orderId);
+              return;
+            }
             window.print();
             void recordReceiptPrint(orderId);
           }}

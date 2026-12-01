@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/auth-guard";
 import { audit } from "@/lib/audit";
 import { orderNumber } from "@/lib/notifications";
+import { getSettings } from "@/lib/settings";
+import { receiptDocument } from "@/lib/receipt-html";
 import type { ActionResult } from "@/lib/action-result";
 
 /** Отметка в истории заказа: чек отправлен на печать (кем и когда) */
@@ -24,4 +26,30 @@ export async function recordReceiptPrint(orderId: string, auto = false): Promise
   // Повторная печать — в журнал действий (первая и так видна в истории заказа)
   if (printed > 0) await audit(staff, { section: "orders", action: "reprint", summary: `Чек заказа №${orderNumber(order)} напечатан повторно`, entityId: orderId });
   return { ok: true };
+}
+
+/**
+ * HTML чека для печати без окна (Open ESC/POS, ссылка print-intent):
+ * размеры в точках принтера 203 dpi, протяжка ленты перед обрезкой.
+ */
+export async function getReceiptPrintHtml(orderId: string): Promise<{ ok: boolean; html?: string; error?: string }> {
+  const staff = await requireStaff();
+  const [order, settings] = await Promise.all([
+    prisma.order.findUnique({ where: { id: orderId }, include: { items: true } }),
+    getSettings(),
+  ]);
+  if (!order) return { ok: false, error: "Заказ не найден" };
+  const html = receiptDocument(
+    {
+      order,
+      restaurantName: settings.restaurantName,
+      restaurantPhone: settings.restaurantPhone,
+      receiptFooter: settings.receiptFooter,
+      staffName: staff.name,
+      number: orderNumber(order),
+      printedAt: new Date(),
+    },
+    settings.receiptWidth === 58 ? 58 : 80
+  );
+  return { ok: true, html };
 }

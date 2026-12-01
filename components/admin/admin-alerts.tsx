@@ -8,7 +8,15 @@ import { getOrdersStamp } from "@/lib/actions/orders";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
-import { isAutoPrintEnabled, isReceiptFitEnabled, setAutoPrintEnabled, setReceiptFitEnabled } from "./receipt-print";
+import {
+  isAndroidDevice,
+  isAutoPrintEnabled,
+  isReceiptFitEnabled,
+  isSilentPrintEnabled,
+  setAutoPrintEnabled,
+  setReceiptFitEnabled,
+  setSilentPrintEnabled,
+} from "./receipt-print";
 
 const POLL_MS = 15_000;
 const REPEAT_MS = 60_000;
@@ -73,6 +81,8 @@ export function AdminAlerts() {
   const [repeat, setRepeat] = React.useState(false);
   const [autoPrint, setAutoPrint] = React.useState(false);
   const [receiptFit, setReceiptFit] = React.useState(false);
+  const [silentPrint, setSilentPrint] = React.useState(false);
+  const [android, setAndroid] = React.useState(false);
   const [unlocked, setUnlocked] = React.useState(false);
   const [open, setOpen] = React.useState(false);
   const state = React.useRef<{ stamp: string | null; pending: number }>({ stamp: null, pending: 0 });
@@ -88,6 +98,8 @@ export function AdminAlerts() {
       setRepeat(r);
       setAutoPrint(isAutoPrintEnabled());
       setReceiptFit(isReceiptFitEnabled());
+      setSilentPrint(isSilentPrintEnabled());
+      setAndroid(isAndroidDevice());
     });
     // Браузеры разрешают звук только после касания страницы
     const unlock = () => {
@@ -203,6 +215,17 @@ export function AdminAlerts() {
                 setReceiptFit(on);
               }}
             />
+            {android && (
+              <Row
+                title="Печать без окна (Open ESC/POS)"
+                hint="Чек сразу уходит на принтер, выбранный в Open ESC/POS по умолчанию, — без окна печати Android. В приложении: Media type «Label» (обрезка), Bottom margin 0."
+                checked={silentPrint}
+                onChange={(on) => {
+                  setSilentPrintEnabled(on);
+                  setSilentPrint(on);
+                }}
+              />
+            )}
           </div>
         </DialogContent>
       </Dialog>

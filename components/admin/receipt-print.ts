@@ -1,9 +1,12 @@
 "use client";
 
-import { recordReceiptPrint } from "@/lib/actions/receipt";
+import { toast } from "sonner";
+import { getReceiptPrintHtml, recordReceiptPrint } from "@/lib/actions/receipt";
+import { buildPrintIntentUrl } from "@/lib/print-intent";
 
 const AUTOPRINT_KEY = "lastoria:autoprint";
 const FIT_KEY = "lastoria:receipt-fit";
+const SILENT_KEY = "lastoria:receipt-silent";
 
 /** Автопечать чека после подтверждения — включается на каждом устройстве отдельно */
 export function isAutoPrintEnabled(): boolean {
@@ -50,6 +53,39 @@ export function setReceiptFitEnabled(on: boolean) {
   }
 }
 
+/** Печать без окна через Open ESC/POS (только Android) — включается на устройстве */
+export function isSilentPrintEnabled(): boolean {
+  try {
+    return isAndroidDevice() && localStorage.getItem(SILENT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setSilentPrintEnabled(on: boolean) {
+  try {
+    localStorage.setItem(SILENT_KEY, on ? "1" : "0");
+  } catch {
+    // приватный режим — настройка не сохранится
+  }
+}
+
+async function printSilently(orderId: string, auto: boolean): Promise<void> {
+  const result = await getReceiptPrintHtml(orderId);
+  if (!result.ok || !result.html) {
+    toast.error(result.error ?? "Не удалось подготовить чек");
+    return;
+  }
+  window.location.href = await buildPrintIntentUrl([result.html]);
+  void recordReceiptPrint(orderId, auto);
+  // Если браузер не передал чек в приложение (например, прошло слишком много
+  // времени после нажатия) — повтор одним касанием
+  toast.success("Чек отправлен на принтер", {
+    duration: 8000,
+    action: { label: "Не напечатался? Повторить", onClick: () => void printSilently(orderId, false) },
+  });
+}
+
 /** Адрес чека с учётом настройки этого устройства */
 export function receiptUrl(orderId: string, embed = false): string {
   const params = new URLSearchParams();
@@ -65,6 +101,7 @@ export function receiptUrl(orderId: string, embed = false): string {
  * без окна печати (см. README).
  */
 export function printReceipt(orderId: string, options: { auto?: boolean } = {}): Promise<void> {
+  if (isSilentPrintEnabled()) return printSilently(orderId, options.auto ?? false);
   return new Promise((resolve) => {
     const frame = document.createElement("iframe");
     frame.setAttribute("aria-hidden", "true");
