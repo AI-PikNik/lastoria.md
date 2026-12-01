@@ -1,6 +1,6 @@
 {
   "name": "lastoria.md",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "private": true,
   "scripts": {
     "predev": "prisma generate",
@@ -87,7 +87,8 @@
   },
   "resolutions": {
     "nodemailer": "^10.6.1",
-    "effect": "3.22.5"
+    "effect": "3.22.5",
+    "cross-spawn": "^7.1.2"
   },
   "engines": {
     "node": "^24.22.3 || >=26.13.1"

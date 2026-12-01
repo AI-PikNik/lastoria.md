@@ -13,6 +13,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "0.12.2",
+    date: "2026-12-01",
+    title: "Безопасность: cross-spawn 7.1.2",
+    changes: [
+      "Библиотека cross-spawn обновлена до 7.1.2 (уязвимость GHSA-ghv9-86vm-4v8m, касается только запуска .bat/.cmd на Windows; сервер на Linux затронут не был). npm audit — 0",
+    ],
+  },
+  {
     version: "0.12.1",
     date: "2026-12-01",
     title: "Печать без окна: русские буквы больше не ломаются",
