@@ -11,6 +11,16 @@ import { ReceiptToolbar } from "@/components/admin/receipt-toolbar";
 
 export const metadata = { title: "Чек" };
 
+/**
+ * Android (Open ESC/POS): приложение срезает белый хвост страницы и сразу режет
+ * ленту, а нож у чекового принтера стоит на 1–1,5 см дальше печатающей головки —
+ * последние строки уезжали в начало следующего чека. Поэтому после чека — белый
+ * отступ и в самом конце крошечная метка: хвост до неё не срезается, лента
+ * протягивается, и нож режет по пустому месту. Метка уходит в самый верх
+ * следующего чека (едва заметная чёрточка).
+ */
+const CUT_FEED_MM = 25;
+
 /** Служебный чек для кухни и курьера (лента 58 или 80 мм) */
 export default async function ReceiptPage({ params, searchParams }: PageProps<"/admin/receipt/[id]">) {
   const staff = await requireStaff();
@@ -47,6 +57,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
         .receipt .row { display: flex; justify-content: space-between; gap: 2mm; }
         .receipt .warn { border: 1.5px solid #000; padding: 1mm; font-weight: 700; text-align: center; margin: 1.5mm 0; }
         .receipt b { font-weight: 700; }
+        .cut-feed { display: none; }
         @media print {
           /* Чисто белый фон: иначе термопринтер напечатает фон админки серыми точками,
              а приложение печати не сможет обрезать пустой хвост ленты */
@@ -54,7 +65,9 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           .receipt-page { background: none; padding: 0; min-height: 0; }
           .no-print { display: none !important; }
           .receipt { margin: 0; }
-          ${fit ? ".receipt { width: 100%; padding: 1mm 1.5mm; }" : ""}
+          ${fit ? `.receipt { width: 100%; padding: 1mm 1.5mm; }
+          .cut-feed { display: block; height: ${CUT_FEED_MM}mm; position: relative; }
+          .cut-feed::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 1.5mm; border-top: 0.4mm solid #000; }` : ""}
         }
       `}</style>
       {!embed && <ReceiptToolbar orderId={order.id} width={width} fit={fit} />}
@@ -120,6 +133,8 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           <br />
           {formatDateTime(new Date())} · {staff.name}
         </p>
+        {/* Android: протяжка ленты перед обрезкой (см. CUT_FEED_MM) */}
+        {fit && <div className="cut-feed" aria-hidden="true" />}
       </div>
     </div>
   );
