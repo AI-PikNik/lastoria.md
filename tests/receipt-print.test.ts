@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gunzipSync } from "node:zlib";
-import { buildPrintIntentUrl } from "@/lib/print-intent";
+import { asciiJson, buildPrintIntentUrl } from "@/lib/print-intent";
 import { CUT_FEED_MM, receiptBodyHtml, receiptCss, receiptDocument, type ReceiptData } from "@/lib/receipt-html";
 
 const data = {
@@ -59,5 +59,19 @@ describe("служебный чек", () => {
     const pages = JSON.parse(gunzipSync(Buffer.from(content, "base64")).toString("utf8"));
     expect(pages).toEqual([doc]);
     expect(pages[0]).toContain("№ABC123");
+  });
+
+  it("русские буквы не ломаются при распаковке кусками по 32 байта (как в Open ESC/POS)", async () => {
+    const doc = receiptDocument(data, 80);
+    const url = await buildPrintIntentUrl([doc]);
+    const content = decodeURIComponent(/S\.content=([^;]+)/.exec(url)![1]);
+    const raw = gunzipSync(Buffer.from(content, "base64"));
+    // decompress() приложения: new String(data, 0, bytesRead) на каждые 32 байта
+    let text = "";
+    for (let i = 0; i < raw.length; i += 32) text += raw.subarray(i, i + 32).toString("utf8");
+    expect(JSON.parse(text)).toEqual([doc]);
+    expect(raw.every((b) => b < 0x80)).toBe(true);
+    expect(asciiJson(["Гость · 18+ 🍕"])).toBe(JSON.stringify(["Гость · 18+ 🍕"]).replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`));
+    expect(JSON.parse(asciiJson(["Гость · 18+ 🍕"]))).toEqual(["Гость · 18+ 🍕"]);
   });
 });
