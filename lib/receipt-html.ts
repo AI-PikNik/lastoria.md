@@ -42,15 +42,32 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-/** Стили чека; width — ширина ленты из настроек (58 / 80) */
-export function receiptCss(width: 58 | 80, mode: ReceiptMode): string {
+/**
+ * На Android чек мельче, чтобы выглядел как с компьютера: драйвер Windows
+ * ужимает страницу 80 мм в печатные 72 мм — по фото текст там ≈ 0,87 от
+ * Android-чека. Заодно короче чек (меньше ленты).
+ */
+export const ANDROID_SCALE = 0.87;
+
+const round = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * Стили чека. width — ширина ленты из настроек (58 / 80); shiftMm — сдвиг
+ * печати вправо (у части принтеров головка смещена влево, и справа поле шире).
+ */
+export function receiptCss(width: 58 | 80, mode: ReceiptMode, shiftMm = 0): string {
   const intent = mode === "intent";
-  const mm = (v: number) => (intent ? `${(v * DOTS_PER_MM).toFixed(1)}px` : `${v}mm`);
-  const px = (v: number) => (intent ? `${(v * DOTS_PER_PX).toFixed(1)}px` : `${v}px`);
+  const k = mode === "page" ? 1 : ANDROID_SCALE;
+  // Физические размеры (поля, протяжка) — без масштаба; размеры текста и отступы между строками — с масштабом
+  const mmRaw = (v: number) => (intent ? `${round(v * DOTS_PER_MM)}px` : `${round(v)}mm`);
+  const mm = (v: number) => mmRaw(v * k);
+  const px = (v: number) => (intent ? `${round(v * k * DOTS_PER_PX)}px` : `${round(v * k)}px`);
+  const shift = Math.min(Math.max(shiftMm, 0), 8);
+  const sides = (side: number) => `${mmRaw(side + shift)}; padding-right: ${mmRaw(Math.max(side - shift, 0))}`;
   const narrow = width === 58;
   const font = `${px(narrow ? 11 : 12.5)}/1.35 Arial, "Helvetica Neue", Roboto, sans-serif`;
   const feed = `
-    .cut-feed { display: block; height: ${mm(CUT_FEED_MM)}; position: relative; }`;
+    .cut-feed { display: block; height: ${mmRaw(CUT_FEED_MM)}; position: relative; }`;
   // В окне печати Android приложение срезает белый хвост страницы — светло-серая
   // метка в конце его останавливает (на бумаге при Dithering: None она белая)
   const mark = `
@@ -76,13 +93,13 @@ export function receiptCss(width: 58 | 80, mode: ReceiptMode): string {
   if (intent) {
     return `${common}
     html, body { margin: 0; padding: 0; background: #fff; }
-    .receipt { width: 100%; padding: ${mm(1)} ${mm(1.5)} 0; }${feed}`;
+    .receipt { width: 100%; padding: ${mmRaw(1)} 0 0; padding-left: ${sides(1.5)}; }${feed}`;
   }
 
   return `${common}
     ${mode === "fit" ? "@page { margin: 0; }" : `@page { size: ${width}mm auto; margin: 0; }`}
     .receipt-page { background: #e9e6e1; min-height: 100vh; padding: 16px 0; }
-    .receipt { width: ${width}mm; margin: 0 auto; padding: 3mm ${narrow ? 2 : 4}mm; }
+    .receipt { width: ${width}mm; margin: 0 auto; padding: 3mm 0; padding-left: ${sides(narrow ? 2 : 4)}; }
     @media print {
       /* Чисто белый фон: иначе термопринтер напечатает фон админки серыми точками,
          а приложение печати не сможет обрезать пустой хвост ленты */
@@ -90,7 +107,7 @@ export function receiptCss(width: 58 | 80, mode: ReceiptMode): string {
       .receipt-page { background: none; padding: 0; min-height: 0; }
       .no-print { display: none !important; }
       .receipt { margin: 0; }
-      ${mode === "fit" ? `.receipt { width: 100%; padding: 1mm 1.5mm; }${feed}${mark}` : ""}
+      ${mode === "fit" ? `.receipt { width: 100%; padding: 1mm 0; padding-left: ${sides(1.5)}; }${feed}${mark}` : ""}
     }`;
 }
 
@@ -137,6 +154,6 @@ export function receiptBodyHtml(data: ReceiptData, mode: ReceiptMode): string {
 }
 
 /** Полный HTML-документ для печати без окна (Open ESC/POS, print-intent) */
-export function receiptDocument(data: ReceiptData, width: 58 | 80): string {
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>${receiptCss(width, "intent")}</style></head><body>${receiptBodyHtml(data, "intent")}</body></html>`;
+export function receiptDocument(data: ReceiptData, width: 58 | 80, shiftMm = 0): string {
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>${receiptCss(width, "intent", shiftMm)}</style></head><body>${receiptBodyHtml(data, "intent")}</body></html>`;
 }

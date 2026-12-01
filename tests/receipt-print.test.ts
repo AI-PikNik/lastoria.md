@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gunzipSync } from "node:zlib";
 import { asciiJson, buildPrintIntentUrl } from "@/lib/print-intent";
-import { CUT_FEED_MM, receiptBodyHtml, receiptCss, receiptDocument, type ReceiptData } from "@/lib/receipt-html";
+import { ANDROID_SCALE, CUT_FEED_MM, receiptBodyHtml, receiptCss, receiptDocument, type ReceiptData } from "@/lib/receipt-html";
 
 const data = {
   order: {
@@ -44,11 +44,21 @@ describe("служебный чек", () => {
     expect(CUT_FEED_MM).toBeLessThan(25);
   });
 
-  it("без окна размеры в точках 203 dpi: шрифт 12,5px → 26,4 точки, протяжка в точках", () => {
+  it("без окна размеры в точках 203 dpi (шрифт как с компьютера), протяжка в точках", () => {
     const css = receiptCss(80, "intent");
-    expect(css).toContain("font: 26.4px/1.35");
-    expect(css).toContain(`height: ${(CUT_FEED_MM * 203 / 25.4).toFixed(1)}px`);
+    const r = (v: number) => Math.round(v * 100) / 100;
+    expect(css).toContain(`font: ${r(12.5 * ANDROID_SCALE * 203 / 96)}px/1.35`);
+    expect(css).toContain(`height: ${r(CUT_FEED_MM * 203 / 25.4)}px`);
     expect(css).not.toMatch(/\d+(\.\d+)?mm/);
+  });
+
+  it("сдвиг печати вправо: левое поле больше, правое меньше (не меньше нуля)", () => {
+    expect(receiptCss(80, "page", 2.5)).toContain("padding-left: 6.5mm; padding-right: 1.5mm");
+    expect(receiptCss(80, "fit", 2.5)).toContain("padding-left: 4mm; padding-right: 0mm");
+    expect(receiptCss(80, "page")).toContain("padding-left: 4mm; padding-right: 4mm");
+    // на компьютере шрифт прежний, на Android — уменьшен
+    expect(receiptCss(80, "page")).toContain("font: 12.5px/1.35");
+    expect(receiptCss(80, "fit")).toContain(`font: ${Math.round(12.5 * ANDROID_SCALE * 100) / 100}px/1.35`);
   });
 
   it("ссылка print-intent разбирается как в Open ESC/POS", async () => {

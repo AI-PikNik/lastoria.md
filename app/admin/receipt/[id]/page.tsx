@@ -42,7 +42,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
 
   return (
     <div className="receipt-page">
-      <style>{receiptCss(width, mode)}</style>
+      <style>{receiptCss(width, mode, settings.receiptShiftMm ?? 0)}</style>
       {!embed && <ReceiptToolbar orderId={order.id} width={width} fit={fit} />}
       {/* Разметка — lib/receipt-html.ts (та же, что для печати без окна); все значения экранированы */}
       <div dangerouslySetInnerHTML={{ __html: body }} />

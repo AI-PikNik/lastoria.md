@@ -39,6 +39,7 @@ export interface SettingsFormValues {
   homeShowInfo: boolean;
   receiptWidth: number;
   receiptFooter: string;
+  receiptShiftMm: string;
   analyticsId: string;
   copyright: LocalizedValue;
 }
@@ -139,7 +140,19 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
             </NativeSelect>
           </label>
           <Text label="Строка внизу чека (необязательно)" value={v.receiptFooter} onChange={(x) => set("receiptFooter", x)} placeholder="Спасибо! Wi-Fi: LaStoria / пароль…" />
+          <Text
+            label="Сдвиг печати вправо, мм (0 — без сдвига)"
+            type="number"
+            value={v.receiptShiftMm}
+            onChange={(x) => set("receiptShiftMm", x)}
+            placeholder="0"
+            error={errors.receiptShiftMm}
+          />
         </div>
+        <p className="text-xs text-muted-foreground">
+          Если справа на чеке поле заметно шире, чем слева, — головка принтера смещена: впишите половину разницы
+          (например, слева 2 мм, справа 7 мм → 2.5). Действует на всех устройствах.
+        </p>
       </Section>
 
       <Section

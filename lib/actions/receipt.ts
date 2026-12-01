@@ -49,7 +49,8 @@ export async function getReceiptPrintHtml(orderId: string): Promise<{ ok: boolea
       number: orderNumber(order),
       printedAt: new Date(),
     },
-    settings.receiptWidth === 58 ? 58 : 80
+    settings.receiptWidth === 58 ? 58 : 80,
+    settings.receiptShiftMm ?? 0
   );
   return { ok: true, html };
 }

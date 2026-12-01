@@ -78,6 +78,7 @@ export default async function AdminSettingsPage() {
           homeShowInfo: settings.homeShowInfo,
           receiptWidth: settings.receiptWidth,
           receiptFooter: settings.receiptFooter ?? "",
+          receiptShiftMm: String(settings.receiptShiftMm ?? 0),
           analyticsId: settings.analyticsId ?? "",
           copyright: toLocalized(settings.copyright),
         }}

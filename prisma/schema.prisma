@@ -428,6 +428,8 @@ model Settings {
   /// Служебный чек: ширина ленты (58 или 80 мм) и строка внизу
   receiptWidth        Int      @default(80)
   receiptFooter       String?
+  /// Сдвиг печати чека вправо, мм: у части принтеров головка смещена влево и справа поле шире
+  receiptShiftMm      Float    @default(0)
   /// Уже выполненные разовые обновления данных (prisma/data-upgrades.ts)
   dataUpgrades        Json     @default("[]")
   updatedAt           DateTime @updatedAt

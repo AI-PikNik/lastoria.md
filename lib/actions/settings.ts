@@ -43,6 +43,7 @@ export async function updateSettings(raw: unknown): Promise<ActionResult> {
     homeShowInfo: d.homeShowInfo,
     receiptWidth: d.receiptWidth,
     receiptFooter: d.receiptFooter || null,
+    receiptShiftMm: d.receiptShiftMm,
     analyticsId: d.analyticsId || null,
     copyright: json(d.copyright),
   };

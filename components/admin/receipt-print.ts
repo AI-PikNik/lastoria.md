@@ -34,8 +34,9 @@ export function isAndroidDevice(): boolean {
   return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
 }
 
-/** Настройка устройства; не задана — на Android включено, на компьютере выключено */
+/** Настройка устройства (только Android); не задана — включено. На компьютере всегда выключено */
 export function isReceiptFitEnabled(): boolean {
+  if (!isAndroidDevice()) return false;
   try {
     const stored = localStorage.getItem(FIT_KEY);
     if (stored === "1" || stored === "0") return stored === "1";

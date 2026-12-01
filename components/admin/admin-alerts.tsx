@@ -206,15 +206,17 @@ export function AdminAlerts() {
               checked={autoPrint}
               onChange={toggleAutoPrint}
             />
-            <Row
-              title="Чек по ширине бумаги принтера (Android)"
-              hint="На Android включено само: ширину страницы задаёт приложение печати (Open ESC/POS, RawBT), а перед обрезкой лента протягивается. На компьютере с драйвером Windows — выключено."
-              checked={receiptFit}
-              onChange={(on) => {
-                setReceiptFitEnabled(on);
-                setReceiptFit(on);
-              }}
-            />
+            {android && (
+              <Row
+                title="Чек по ширине бумаги принтера (Android)"
+                hint="На Android включено само: ширину страницы задаёт приложение печати (Open ESC/POS, RawBT), а перед обрезкой лента протягивается. На компьютере с драйвером Windows — выключено."
+                checked={receiptFit}
+                onChange={(on) => {
+                  setReceiptFitEnabled(on);
+                  setReceiptFit(on);
+                }}
+              />
+            )}
             {android && (
               <Row
                 title="Печать без окна (Open ESC/POS)"

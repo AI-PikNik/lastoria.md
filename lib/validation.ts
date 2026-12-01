@@ -243,6 +243,7 @@ export const settingsSchema = z.object({
   homeShowInfo: z.boolean().default(true),
   receiptWidth: z.coerce.number().refine((v) => v === 58 || v === 80, "58 или 80 мм").default(80),
   receiptFooter: z.string().trim().max(200).optional().or(z.literal("")),
+  receiptShiftMm: z.coerce.number().min(0, "От 0 до 8 мм").max(8, "От 0 до 8 мм").default(0),
   copyright: localizedTextSchema(300),
   analyticsId: z
     .string()

@@ -37,6 +37,7 @@ const DEFAULT_SETTINGS: Omit<Settings, "updatedAt"> = {
   dataUpgrades: [],
   receiptWidth: 80,
   receiptFooter: null,
+  receiptShiftMm: 0,
 };
 
 /** Сырые настройки из БД (один запрос на рендер благодаря cache). */
