@@ -8,7 +8,7 @@ import { getOrdersStamp } from "@/lib/actions/orders";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
-import { isAutoPrintEnabled, setAutoPrintEnabled } from "./receipt-print";
+import { isAutoPrintEnabled, isReceiptFitEnabled, setAutoPrintEnabled, setReceiptFitEnabled } from "./receipt-print";
 
 const POLL_MS = 15_000;
 const REPEAT_MS = 60_000;
@@ -72,6 +72,7 @@ export function AdminAlerts() {
   const [sound, setSound] = React.useState(true);
   const [repeat, setRepeat] = React.useState(false);
   const [autoPrint, setAutoPrint] = React.useState(false);
+  const [receiptFit, setReceiptFit] = React.useState(false);
   const [unlocked, setUnlocked] = React.useState(false);
   const [open, setOpen] = React.useState(false);
   const state = React.useRef<{ stamp: string | null; pending: number }>({ stamp: null, pending: 0 });
@@ -86,6 +87,7 @@ export function AdminAlerts() {
       setSound(s);
       setRepeat(r);
       setAutoPrint(isAutoPrintEnabled());
+      setReceiptFit(isReceiptFitEnabled());
     });
     // Браузеры разрешают звук только после касания страницы
     const unlock = () => {
@@ -191,6 +193,15 @@ export function AdminAlerts() {
               hint="Служебный чек печатается сам после «Подтвердить заказ» и при оформлении нового заказа. Включайте на устройстве, к которому подключён принтер."
               checked={autoPrint}
               onChange={toggleAutoPrint}
+            />
+            <Row
+              title="Чек по ширине бумаги принтера (Android)"
+              hint="Включите на Android-планшете или телефоне, если чек печатается уменьшенным: ширину страницы задаёт приложение печати (Open ESC/POS, RawBT). На компьютере с драйвером Windows — выключено."
+              checked={receiptFit}
+              onChange={(on) => {
+                setReceiptFitEnabled(on);
+                setReceiptFit(on);
+              }}
             />
           </div>
         </DialogContent>

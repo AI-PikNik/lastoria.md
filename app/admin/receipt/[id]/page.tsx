@@ -15,7 +15,10 @@ export const metadata = { title: "Чек" };
 export default async function ReceiptPage({ params, searchParams }: PageProps<"/admin/receipt/[id]">) {
   const staff = await requireStaff();
   const { id } = await params;
-  const embed = (await searchParams).embed === "1";
+  const query = await searchParams;
+  const embed = query.embed === "1";
+  // Android (Open ESC/POS, RawBT): размер страницы задаёт приложение печати — чек тянется по её ширине
+  const fit = query.fit === "1";
   const [order, settings] = await Promise.all([
     prisma.order.findUnique({ where: { id }, include: { items: true } }),
     getSettings(),
@@ -30,9 +33,9 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   return (
     <div className="receipt-page">
       <style>{`
-        @page { size: ${width}mm auto; margin: 0; }
+        ${fit ? "@page { margin: 0; }" : `@page { size: ${width}mm auto; margin: 0; }`}
         .receipt-page { background: #e9e6e1; min-height: 100vh; padding: 16px 0; }
-        .receipt { width: ${width}mm; margin: 0 auto; padding: 3mm ${width === 58 ? 2 : 4}mm; background: #fff; color: #000;
+        .receipt { width: ${width}mm; margin: 0 auto; padding: 3mm ${width === 58 ? 2 : 4}mm; background: #fff; color: #000; box-sizing: border-box;
           font: ${width === 58 ? 11 : 12.5}px/1.35 Arial, "Helvetica Neue", sans-serif; }
         .receipt h1 { font-size: 1.35em; text-align: center; margin: 0; }
         .receipt .c { text-align: center; }
@@ -45,12 +48,16 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
         .receipt .warn { border: 1.5px solid #000; padding: 1mm; font-weight: 700; text-align: center; margin: 1.5mm 0; }
         .receipt b { font-weight: 700; }
         @media print {
+          /* Чисто белый фон: иначе термопринтер напечатает фон админки серыми точками,
+             а приложение печати не сможет обрезать пустой хвост ленты */
+          html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
           .receipt-page { background: none; padding: 0; min-height: 0; }
           .no-print { display: none !important; }
           .receipt { margin: 0; }
+          ${fit ? ".receipt { width: 100%; padding: 1mm 1.5mm; }" : ""}
         }
       `}</style>
-      {!embed && <ReceiptToolbar orderId={order.id} width={width} />}
+      {!embed && <ReceiptToolbar orderId={order.id} width={width} fit={fit} />}
       <div className="receipt">
         <h1>{settings.restaurantName}</h1>
         <p className="c">{settings.restaurantPhone}</p>
