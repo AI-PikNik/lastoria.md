@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/auth-guard";
 import { getSettings } from "@/lib/settings";
@@ -27,8 +28,10 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const { id } = await params;
   const query = await searchParams;
   const embed = query.embed === "1";
-  // Android (Open ESC/POS, RawBT): размер страницы задаёт приложение печати — чек тянется по её ширине
-  const fit = query.fit === "1";
+  // Android (Open ESC/POS, RawBT): размер страницы задаёт приложение печати — чек тянется по её ширине.
+  // ?fit=1 / ?fit=0 — явная настройка устройства (⚙); без неё на Android режим включается сам.
+  const isAndroid = /Android/i.test((await headers()).get("user-agent") ?? "");
+  const fit = query.fit === "1" || (query.fit !== "0" && isAndroid);
   const [order, settings] = await Promise.all([
     prisma.order.findUnique({ where: { id }, include: { items: true } }),
     getSettings(),
@@ -67,7 +70,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           .receipt { margin: 0; }
           ${fit ? `.receipt { width: 100%; padding: 1mm 1.5mm; }
           .cut-feed { display: block; height: ${CUT_FEED_MM}mm; position: relative; }
-          .cut-feed::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 1.5mm; border-top: 0.4mm solid #000; }` : ""}
+          .cut-mark { position: absolute; left: 50%; bottom: 0; width: 2mm; height: 0; border-top: 0.5mm solid #000; }` : ""}
         }
       `}</style>
       {!embed && <ReceiptToolbar orderId={order.id} width={width} fit={fit} />}
@@ -134,7 +137,11 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           {formatDateTime(new Date())} · {staff.name}
         </p>
         {/* Android: протяжка ленты перед обрезкой (см. CUT_FEED_MM) */}
-        {fit && <div className="cut-feed" aria-hidden="true" />}
+        {fit && (
+          <div className="cut-feed" aria-hidden="true">
+            <span className="cut-mark" />
+          </div>
+        )}
       </div>
     </div>
   );

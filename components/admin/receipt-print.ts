@@ -27,12 +27,19 @@ export function setAutoPrintEnabled(on: boolean) {
  * страница чека без фиксированных 80/58 мм — иначе Chrome сжимает чек под
  * ширину бумаги приложения и он печатается уменьшенным.
  */
+export function isAndroidDevice(): boolean {
+  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+}
+
+/** Настройка устройства; не задана — на Android включено, на компьютере выключено */
 export function isReceiptFitEnabled(): boolean {
   try {
-    return localStorage.getItem(FIT_KEY) === "1";
+    const stored = localStorage.getItem(FIT_KEY);
+    if (stored === "1" || stored === "0") return stored === "1";
   } catch {
-    return false;
+    // нет доступа к хранилищу — по типу устройства
   }
+  return isAndroidDevice();
 }
 
 export function setReceiptFitEnabled(on: boolean) {
@@ -47,7 +54,7 @@ export function setReceiptFitEnabled(on: boolean) {
 export function receiptUrl(orderId: string, embed = false): string {
   const params = new URLSearchParams();
   if (embed) params.set("embed", "1");
-  if (isReceiptFitEnabled()) params.set("fit", "1");
+  params.set("fit", isReceiptFitEnabled() ? "1" : "0");
   const query = params.toString();
   return `/admin/receipt/${orderId}${query ? `?${query}` : ""}`;
 }

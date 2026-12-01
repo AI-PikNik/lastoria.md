@@ -13,7 +13,7 @@ export function ReceiptToolbar({ orderId, width, fit }: { orderId: string; width
   const pathname = usePathname();
   // Устройство с режимом «по ширине бумаги» (Android) — открываем чек в этом режиме
   React.useEffect(() => {
-    if (!fit && isReceiptFitEnabled()) router.replace(`${pathname}?fit=1`);
+    if (fit !== isReceiptFitEnabled()) router.replace(`${pathname}?fit=${isReceiptFitEnabled() ? 1 : 0}`);
   }, [fit, pathname, router]);
 
   return (

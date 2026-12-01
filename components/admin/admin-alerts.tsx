@@ -196,7 +196,7 @@ export function AdminAlerts() {
             />
             <Row
               title="Чек по ширине бумаги принтера (Android)"
-              hint="Включите на Android-планшете или телефоне, если чек печатается уменьшенным: ширину страницы задаёт приложение печати (Open ESC/POS, RawBT). На компьютере с драйвером Windows — выключено."
+              hint="На Android включено само: ширину страницы задаёт приложение печати (Open ESC/POS, RawBT), а перед обрезкой лента протягивается. На компьютере с драйвером Windows — выключено."
               checked={receiptFit}
               onChange={(on) => {
                 setReceiptFitEnabled(on);
