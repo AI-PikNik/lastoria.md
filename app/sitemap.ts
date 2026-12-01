@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { getStockHiddenProductIds } from "@/lib/site-availability";
 import { prisma } from "@/lib/prisma";
 import { LOCALES, localizedPath } from "@/lib/i18n/locales";
 import { absoluteUrl, hreflangAlternates } from "@/lib/seo";
@@ -38,13 +39,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let categories: { slug: string; updatedAt: Date }[] = [];
   let products: { slug: string; updatedAt: Date }[] = [];
   try {
+    const hidden = await getStockHiddenProductIds();
     [categories, products] = await Promise.all([
       prisma.category.findMany({
-        where: { isActive: true, products: { some: { isActive: true, showOnSite: true } } },
+        where: { isActive: true, products: { some: { isActive: true, showOnSite: true, id: { notIn: hidden } } } },
         select: { slug: true, updatedAt: true },
       }),
       prisma.product.findMany({
-        where: { isActive: true, showOnSite: true, category: { isActive: true } },
+        where: { isActive: true, showOnSite: true, category: { isActive: true }, id: { notIn: hidden } },
         select: { slug: true, updatedAt: true },
       }),
     ]);

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, Loader2, Minus, Phone, Plus, Search, Store, Trash2, UserCheck, X } from "lucide-react";
 import Image from "@/components/ui/safe-image";
-import { createStaffOrder, findCustomerByPhone, previewStaffOrder, type StaffPricing } from "@/lib/actions/staff-orders";
+import { createStaffOrder, findCustomerByPhone, previewStaffOrder, type StaffPricing, type StaffPromoOption } from "@/lib/actions/staff-orders";
 import { formatMoney } from "@/lib/format";
 import { isValidMoldovanPhone } from "@/lib/phone";
 import { cn } from "@/lib/utils";
@@ -35,9 +35,19 @@ interface Line {
 const money = (v: number) => formatMoney(v, "admin");
 const lineKey = (productId: string, variantKey: string | null, isSlice: boolean) => `${productId}:${variantKey ?? ""}:${isSlice ? "s" : ""}`;
 
-export function NewOrderForm({ products, cities }: { products: ProductPickerOption[]; cities: DeliveryCityView[] }) {
+export function NewOrderForm({
+  products,
+  cities,
+  promos = [],
+}: {
+  products: ProductPickerOption[];
+  cities: DeliveryCityView[];
+  /** Скидки, которые этот сотрудник может выбрать вручную */
+  promos?: StaffPromoOption[];
+}) {
   const router = useRouter();
   const [lines, setLines] = React.useState<Line[]>([]);
+  const [promoIds, setPromoIds] = React.useState<string[]>([]);
   const [query, setQuery] = React.useState("");
   const [group, setGroup] = React.useState<string>("all");
   const [choosing, setChoosing] = React.useState<ProductPickerOption | null>(null);
@@ -81,7 +91,10 @@ export function NewOrderForm({ products, cities }: { products: ProductPickerOpti
       }
       setPricingBusy(true);
       try {
-        const result = await previewStaffOrder(lines.map((l) => ({ productId: l.productId, variantKey: l.variantKey, qty: l.qty, isSlice: l.isSlice })));
+        const result = await previewStaffOrder(
+          lines.map((l) => ({ productId: l.productId, variantKey: l.variantKey, qty: l.qty, isSlice: l.isSlice })),
+          promoIds
+        );
         if (!cancelled) setPricing(result);
       } finally {
         if (!cancelled) setPricingBusy(false);
@@ -91,7 +104,7 @@ export function NewOrderForm({ products, cities }: { products: ProductPickerOpti
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [lines]);
+  }, [lines, promoIds]);
 
   // Постоянный клиент: имя и последний адрес по номеру телефона
   React.useEffect(() => {
@@ -174,6 +187,7 @@ export function NewOrderForm({ products, cities }: { products: ProductPickerOpti
       ageChecked,
       confirm,
       items: lines.map((l) => ({ productId: l.productId, variantKey: l.variantKey, qty: l.qty, isSlice: l.isSlice })),
+      promoIds,
     });
     if (!result.ok) {
       setPending(false);
@@ -382,6 +396,38 @@ export function NewOrderForm({ products, cities }: { products: ProductPickerOpti
             <span className="block text-xs text-muted-foreground">Снимите, чтобы заказ попал в «Ожидают подтверждения»</span>
           </span>
         </label>
+
+        {promos.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-sm font-semibold">Скидка</p>
+            <div className="flex flex-wrap gap-2">
+              {promos.map((p) => {
+                const on = promoIds.includes(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setPromoIds((ids) => (on ? ids.filter((id) => id !== p.id) : [...ids, p.id]))}
+                    className={cn(
+                      "rounded-lg border-2 px-3 py-2 text-left text-sm",
+                      on ? "border-success bg-success/10" : "border-border-strong bg-card hover:border-primary"
+                    )}
+                  >
+                    <span className="block font-medium">{p.name}</span>
+                    <span className="block text-xs text-muted-foreground">{p.description}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {promoIds.length > 0 && pricing && pricing.discountTotal === 0 && (
+              <p className="text-xs text-muted-foreground">Скидка не подходит к составу заказа (товары, группы или минимальная сумма).</p>
+            )}
+            {promoIds.length > 1 && (
+              <p className="text-xs text-muted-foreground">Из нескольких скидок без «суммируется» применяется самая выгодная.</p>
+            )}
+          </div>
+        )}
 
         <dl className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm">
           {pricing && pricing.discountTotal > 0 && (

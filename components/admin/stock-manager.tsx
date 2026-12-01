@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ClipboardCheck, History, Loader2, Minus, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { adjustStockItem, deleteStockItem, saveStockItem } from "@/lib/actions/stock";
+import { adjustStockItem, deleteStockItem, renameStockSection, saveStockItem } from "@/lib/actions/stock";
 import { formatQty, STOCK_UNITS, suggestStockNames, UNIT_LABELS, type StockUnitCode } from "@/lib/stock-calc";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +53,7 @@ export function StockManager({
   const [editing, setEditing] = React.useState<StockRow | "new" | null>(null);
   const [query, setQuery] = React.useState("");
   const [showHidden, setShowHidden] = React.useState(false);
+  const [renaming, setRenaming] = React.useState<string | null>(null);
 
   const visible = items.filter(
     (i) => (showHidden || i.isActive) && (!query.trim() || i.name.toLowerCase().includes(query.trim().toLowerCase()))
@@ -82,7 +83,14 @@ export function StockManager({
 
       {[...grouped.entries()].map(([section, rows]) => (
         <section key={section} className="overflow-hidden rounded-xl border border-border bg-card">
-          <h2 className="border-b border-border bg-surface/60 px-4 py-2 text-sm font-semibold">{section}</h2>
+          <h2 className="flex items-center justify-between gap-2 border-b border-border bg-surface/60 px-4 py-1.5 text-sm font-semibold">
+            {section}
+            {isAdmin && section !== "Без раздела" && (
+              <Button size="sm" variant="ghost" onClick={() => setRenaming(section)} aria-label={`Изменить раздел «${section}»`}>
+                <Pencil /> Изменить
+              </Button>
+            )}
+          </h2>
           <ul className="divide-y divide-border">
             {rows.map((item) => {
               const low = item.minQuantity != null && item.quantity < item.minQuantity;
@@ -144,6 +152,22 @@ export function StockManager({
           </ul>
         </section>
       ))}
+
+      <Dialog open={renaming !== null} onOpenChange={(open) => !open && setRenaming(null)}>
+        <DialogContent className="max-w-md">
+          {renaming !== null && (
+            <SectionForm
+              key={renaming}
+              section={renaming}
+              sections={sections}
+              onDone={() => {
+                setRenaming(null);
+                router.refresh();
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={adjust !== null} onOpenChange={(open) => !open && setAdjust(null)}>
         <DialogContent className="max-w-md">
@@ -402,6 +426,49 @@ function ItemForm({
         Используется (выключите вместо удаления)
         <Switch checked={v.isActive} onCheckedChange={(on) => set("isActive", on)} />
       </label>
+      <Button type="submit" disabled={pending}>
+        {pending && <Loader2 className="animate-spin" />} Сохранить
+      </Button>
+    </form>
+  );
+}
+
+/** Переименовать раздел (или объединить с существующим) */
+function SectionForm({ section, sections, onDone }: { section: string; sections: string[]; onDone: () => void }) {
+  const [name, setName] = React.useState(section);
+  const [pending, setPending] = React.useState(false);
+  const merge = name.trim() !== section && sections.includes(name.trim());
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!name.trim() && !(await askConfirm(`Убрать раздел «${section}»? Позиции останутся — «Без раздела».`))) return;
+        setPending(true);
+        const result = await renameStockSection(section, name);
+        setPending(false);
+        if (!result.ok) {
+          toast.error(result.error ?? "Ошибка");
+          return;
+        }
+        toast.success(result.count ? `Раздел изменён: позиций ${result.count}` : "Без изменений");
+        onDone();
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>Раздел «{section}»</DialogTitle>
+        <DialogDescription>Новое название применится ко всем позициям раздела. Пусто — позиции окажутся «Без раздела».</DialogDescription>
+      </DialogHeader>
+      <label className="block space-y-1 text-sm font-medium">
+        Название раздела
+        <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} list="stock-sections-rename" maxLength={60} />
+        <datalist id="stock-sections-rename">
+          {sections.filter((s) => s !== section).map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+      </label>
+      {merge && <p className="text-sm text-muted-foreground">Раздел «{name.trim()}» уже есть — позиции будут объединены в нём.</p>}
       <Button type="submit" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />} Сохранить
       </Button>

@@ -40,7 +40,15 @@ interface PromoData {
   endsAt: string;
   isActive: boolean;
   stackable: boolean;
+  channel: string;
+  staffRoles: string[];
 }
+
+const STAFF_ROLE_OPTIONS = [
+  ["ADMIN", "Администратор"],
+  ["HALL_MANAGER", "Менеджер зала"],
+  ["MANAGER", "Оператор"],
+] as const;
 
 export function PromoForm({
   promo,
@@ -200,6 +208,40 @@ export function PromoForm({
           </Label>
           <Switch id="stackable" name="stackable" defaultChecked={promo?.stackable ?? false} />
         </div>
+
+        <fieldset className="space-y-3 rounded-lg border-2 border-border-strong p-3">
+          <legend className="px-1 text-sm font-semibold">Где действует</legend>
+          <select
+            name="channel"
+            defaultValue={promo?.channel ?? "ALL"}
+            className="h-11 w-full rounded-md border border-input bg-card px-3 text-base sm:text-sm"
+          >
+            <option value="ALL">Сайт и заказы из админки</option>
+            <option value="SITE">Только сайт</option>
+            <option value="STAFF">Только админка — сотрудник выбирает в «Новом заказе»</option>
+          </select>
+          <p className="text-xs text-muted-foreground">
+            «Сайт и админка» без промокода применяется сама везде. С промокодом — на сайте по коду, в админке
+            сотрудник выбирает её вручную. «Только админка» на сайте не действует и не применяется сама: сотрудник
+            отмечает её в «Новом заказе».
+          </p>
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Кто может выбрать в «Новом заказе»</p>
+            {STAFF_ROLE_OPTIONS.map(([value, label]) => (
+              <label key={value} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="staffRoles"
+                  value={value}
+                  defaultChecked={(promo?.staffRoles ?? ["ADMIN", "HALL_MANAGER", "MANAGER"]).includes(value)}
+                  className="size-4 accent-[var(--color-primary)]"
+                />
+                {label}
+              </label>
+            ))}
+            {errors.staffRoles && <p className="text-xs text-destructive">{errors.staffRoles}</p>}
+          </div>
+        </fieldset>
 
         {formError && <p className="text-sm text-destructive">{formError}</p>}
       </div>

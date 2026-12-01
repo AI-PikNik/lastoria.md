@@ -75,6 +75,8 @@ export const productSchema = z
     isFeatured: z.boolean().default(false),
     /** false — только через админку (в зале), на сайте не виден */
     showOnSite: z.boolean().default(true),
+    /** Показывать на сайте без учёта склада (нет рецепта или остатков) */
+    forceShowOnSite: z.boolean().default(false),
     /** Пицца кусками — только в зале */
     sellBySlice: z.boolean().default(false),
     sliceCount: z.coerce.number().int().min(2, "Кусков — от 2").max(16, "Кусков — не больше 16").nullable().optional(),
@@ -167,6 +169,8 @@ export const promoSchema = z
     endsAt: z.coerce.date(),
     isActive: z.boolean().default(true),
     stackable: z.boolean().default(false),
+    channel: z.enum(["ALL", "SITE", "STAFF"]).default("ALL"),
+    staffRoles: z.array(z.enum(["ADMIN", "HALL_MANAGER", "MANAGER"])).max(3).default(["ADMIN", "HALL_MANAGER", "MANAGER"]),
   })
   .refine((data) => data.endsAt > data.startsAt, {
     message: "Дата окончания должна быть позже даты начала",
@@ -478,6 +482,8 @@ export const staffOrderSchema = refineAddress(
     /** Сразу подтвердить заказ */
     confirm: z.boolean().optional().default(true),
     items: z.array(staffOrderItemSchema).min(1, "Добавьте хотя бы один товар").max(50),
+    /** Скидки, выбранные сотрудником (проверяются по роли на сервере) */
+    promoIds: z.array(z.string().max(100)).max(10).optional().default([]),
   }),
   { street: "Укажите улицу", house: "Укажите номер дома" }
 ).superRefine((d, ctx) => {

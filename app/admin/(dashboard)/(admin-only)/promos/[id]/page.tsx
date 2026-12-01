@@ -38,6 +38,8 @@ export default async function EditPromoPage({
           endsAt: promo.endsAt.toISOString(),
           isActive: promo.isActive,
           stackable: promo.stackable,
+          channel: promo.channel,
+          staffRoles: Array.isArray(promo.staffRoles) ? (promo.staffRoles as string[]) : [],
         }}
       />
     </div>

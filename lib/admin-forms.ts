@@ -38,6 +38,7 @@ export interface ProductFormValues {
   isSpicy: boolean;
   isActive: boolean;
   isFeatured: boolean;
+  forceShowOnSite: boolean;
   showOnSite: boolean;
   sellBySlice: boolean;
   sliceCount: string;
@@ -74,6 +75,7 @@ export function emptyProductForm(categoryId = ""): ProductFormValues {
     isActive: true,
     isFeatured: false,
     showOnSite: true,
+    forceShowOnSite: false,
     sellBySlice: false,
     sliceCount: "4",
     slicePrice: "",

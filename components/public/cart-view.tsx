@@ -58,11 +58,11 @@ export function CartView({ minOrderAmount }: { minOrderAmount: number }) {
               >
                 <Link
                   href={`/menu/${line.slug}`}
-                  className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-surface sm:size-24"
+                  className={`relative size-20 shrink-0 overflow-hidden rounded-lg sm:size-24 ${line.imageFit === "contain" ? "bg-white" : "bg-surface"}`}
                   tabIndex={-1}
                   aria-hidden="true"
                 >
-                  {line.imageUrl && <Image src={line.imageUrl} alt="" fill sizes="96px" className="object-cover" />}
+                  {line.imageUrl && <Image src={line.imageUrl} alt="" fill sizes="96px" className={line.imageFit === "contain" ? "object-contain p-1" : "object-cover"} />}
                 </Link>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <div className="flex items-start justify-between gap-2">

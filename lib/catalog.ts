@@ -1,4 +1,6 @@
 import "server-only";
+import { getStockHiddenProductIds, getUnavailableVariants } from "@/lib/site-availability";
+import { imageFitFor, type ImageFit } from "@/lib/image-fit";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/format";
@@ -34,7 +36,7 @@ export const getCategories = cache(async (locale: AppLocale): Promise<CategoryVi
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     include: {
       translations: true,
-      _count: { select: { products: { where: { isActive: true, showOnSite: true } } } },
+      _count: { select: { products: { where: { isActive: true, showOnSite: true, id: { notIn: await getStockHiddenProductIds() } } } } },
     },
   });
   return rows
@@ -67,6 +69,8 @@ export interface ProductCardView {
   shortDescription: string;
   imageUrl: string | null;
   imageAlt: string;
+  /** Напитки — фото целиком (contain), остальное — заполняет рамку */
+  imageFit: ImageFit;
   categoryId: string;
   categorySlug: string;
   categoryName: string;
@@ -127,7 +131,7 @@ export function isAgeRestricted(product: { isAlcohol: boolean; category: { requi
 }
 
 async function toViews(rows: ProductWithRelations[], locale: AppLocale) {
-  const promos = await fetchActivePromos();
+  const [promos, unavailableVariants] = await Promise.all([fetchActivePromos(), getUnavailableVariants()]);
   const pricing = computeCatalogPricing(
     rows.map((p) => ({
       id: p.id,
@@ -144,7 +148,9 @@ async function toViews(rows: ProductWithRelations[], locale: AppLocale) {
     const category = pickTranslation(p.category.translations, locale, ["name"] as const);
     const price = pricing.get(p.id)!;
     const name = values.name || p.slug;
-    const variants = localizeVariants(p.variants, locale);
+    // Варианты, которые сейчас не приготовить (нет остатков), на сайте не предлагаются
+    const hiddenKeys = unavailableVariants.get(p.id);
+    const variants = localizeVariants(p.variants, locale).filter((v) => !hiddenKeys?.has(v.key));
     const card: ProductCardView = {
       id: p.id,
       slug: p.slug,
@@ -152,6 +158,7 @@ async function toViews(rows: ProductWithRelations[], locale: AppLocale) {
       shortDescription: values.shortDescription,
       imageUrl: p.imageUrl,
       imageAlt: values.imageAlt || name,
+      imageFit: imageFitFor(p.category.kind),
       categoryId: p.categoryId,
       categorySlug: p.category.slug,
       categoryName: category.values.name || p.category.slug,
@@ -208,8 +215,14 @@ async function toViews(rows: ProductWithRelations[], locale: AppLocale) {
   });
 }
 
-/** На сайте: активные товары активных групп, кроме «только в зале» (showOnSite = false) */
-const VISIBLE: Prisma.ProductWhereInput = { isActive: true, showOnSite: true, category: { isActive: true } };
+/**
+ * На сайте: активные товары активных групп, кроме «только в зале»
+ * (showOnSite = false) и скрытых из-за склада (нет рецепта или остатков —
+ * если не включён принудительный показ).
+ */
+async function visibleWhere(): Promise<Prisma.ProductWhereInput> {
+  return { isActive: true, showOnSite: true, category: { isActive: true }, id: { notIn: await getStockHiddenProductIds() } };
+}
 
 /** Карточки товаров для каталога/главной. */
 export async function getProductCards(
@@ -218,7 +231,7 @@ export async function getProductCards(
   take?: number
 ): Promise<ProductCardView[]> {
   const rows = await prisma.product.findMany({
-    where: { AND: [VISIBLE, where] },
+    where: { AND: [await visibleWhere(), where] },
     include: productInclude,
     orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }, { createdAt: "asc" }],
     take,
@@ -232,6 +245,7 @@ export async function getProductCards(
     shortDescription: v.shortDescription,
     imageUrl: v.imageUrl,
     imageAlt: v.imageAlt,
+    imageFit: v.imageFit,
     categoryId: v.categoryId,
     categorySlug: v.categorySlug,
     categoryName: v.categoryName,
@@ -250,7 +264,7 @@ export async function getProductCards(
 export const getProductDetail = cache(
   async (locale: AppLocale, slug: string): Promise<ProductDetailView | null> => {
     const row = await prisma.product.findFirst({
-      where: { AND: [VISIBLE, { slug }] },
+      where: { AND: [await visibleWhere(), { slug }] },
       include: productInclude,
     });
     if (!row) return null;

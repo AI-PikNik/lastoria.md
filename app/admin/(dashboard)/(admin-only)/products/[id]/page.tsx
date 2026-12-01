@@ -36,6 +36,7 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
     isActive: product.isActive,
     isFeatured: product.isFeatured,
     showOnSite: product.showOnSite,
+    forceShowOnSite: product.forceShowOnSite,
     sellBySlice: product.sellBySlice,
     sliceCount: product.sliceCount != null ? String(product.sliceCount) : "4",
     slicePrice: product.slicePrice != null ? String(toNumber(product.slicePrice)) : "",

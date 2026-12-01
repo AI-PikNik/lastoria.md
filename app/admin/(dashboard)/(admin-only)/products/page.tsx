@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ProductRowActions } from "@/components/admin/product-row-actions";
 import { MissingBadge } from "@/components/admin/localized-fields";
 import { cn } from "@/lib/utils";
+import { getSiteAvailability } from "@/lib/site-availability";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
 export const metadata = { title: "Товары" };
@@ -31,13 +32,15 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
     ];
   }
 
-  const [rows, categories] = await Promise.all([
+  const [rows, categories, availability, stockNames] = await Promise.all([
     prisma.product.findMany({
       where,
       orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }],
       include: { category: { include: { translations: true } }, translations: true },
     }),
     getCategoryOptions(),
+    getSiteAvailability(),
+    prisma.stockItem.findMany({ select: { id: true, name: true } }).then((items) => new Map(items.map((i) => [i.id, i.name]))),
   ]);
   const products = rows
     .map((p) => ({ ...p, missing: missingLocales(p.translations, "name") }))
@@ -135,6 +138,25 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
                               Скидка
                             </Badge>
                           )}
+                          {product.isActive && product.showOnSite && product.forceShowOnSite && (
+                            <Badge variant="outline" className="cursor-default select-none" title="Показывается на сайте без учёта склада (принудительно)">
+                              Без учёта склада
+                            </Badge>
+                          )}
+                          {(() => {
+                            const a = product.isActive && product.showOnSite ? availability.get(product.id) : undefined;
+                            if (!a || a.visible) return null;
+                            const missing = a.missingStockItemIds.map((id) => stockNames.get(id)).filter(Boolean).join(", ");
+                            return (
+                              <Badge
+                                variant="destructive"
+                                className="cursor-default select-none"
+                                title={a.reason === "no-recipe" ? "Нет рецепта — откройте товар → «Рецепт» или включите «Показывать на сайте без учёта склада»" : `Не хватает на складе: ${missing}`}
+                              >
+                                {a.reason === "no-recipe" ? "Скрыт: нет рецепта" : `Скрыт: нет на складе${missing ? ` (${missing})` : ""}`}
+                              </Badge>
+                            );
+                          })()}
                           {!product.showOnSite && (
                             <Badge variant="outline" className="cursor-default select-none" title="Не показывается на сайте — продаётся через «Новый заказ»">
                               Только в зале

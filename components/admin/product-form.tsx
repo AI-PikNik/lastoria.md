@@ -100,6 +100,7 @@ export function ProductForm({
       isActive: v.isActive,
       isFeatured: v.isFeatured,
       showOnSite: v.showOnSite,
+      forceShowOnSite: v.forceShowOnSite,
       sellBySlice: v.sellBySlice,
       sliceCount: v.sellBySlice && v.sliceCount ? v.sliceCount : null,
       slicePrice: v.sellBySlice && v.slicePrice ? v.slicePrice : null,
@@ -225,6 +226,13 @@ export function ProductForm({
                 hint="Выключите для позиций «только в зале» (кофе и т. п.) — их продают через «Новый заказ» в админке"
                 checked={v.showOnSite}
                 onChange={(x) => set("showOnSite", x)}
+              />
+              <Toggle
+                label="Показывать на сайте без учёта склада"
+                hint="Обычно товар виден на сайте, только если у него есть рецепт и хватает остатков. Включите, чтобы показывать его, даже если рецепта нет или ингредиенты закончились"
+                checked={v.forceShowOnSite}
+                disabled={!v.showOnSite}
+                onChange={(x) => set("forceShowOnSite", x)}
               />
               <Toggle label="Хит (показывать на главной)" checked={v.isFeatured} onChange={(x) => set("isFeatured", x)} />
               <Toggle label="Вегетарианское" checked={v.isVegetarian} onChange={(x) => set("isVegetarian", x)} />

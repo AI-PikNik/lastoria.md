@@ -103,7 +103,7 @@ export default async function ProductPage({ params }: Props) {
       />
 
       <div className="mt-5 grid gap-8 lg:grid-cols-2 lg:gap-12">
-        <ProductGallery images={product.gallery} alt={product.imageAlt} />
+        <ProductGallery images={product.gallery} alt={product.imageAlt} fit={product.imageFit} />
 
         <div>
           <ProductBadges flags={product} />

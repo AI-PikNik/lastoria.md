@@ -133,3 +133,71 @@ export function suggestStockNames<T extends { name: string }>(
     .slice(0, Math.max(0, limit - existing.length));
   return { existing, catalog, exact: items.find((i) => normalizeStockName(i.name) === q) ?? null };
 }
+
+/* ─────────────── Показ товара на сайте по складу ─────────────── */
+
+export interface AvailabilityProductInput {
+  id: string;
+  /** «Показывать на сайте без учёта склада» */
+  forceShow: boolean;
+  /** Ключи вариантов (пусто — товар без вариантов) */
+  variantKeys: string[];
+}
+
+export interface ProductAvailability {
+  visible: boolean;
+  /** Почему скрыт: нет рецепта (ни у одного варианта) или не хватает остатков */
+  reason: "no-recipe" | "no-stock" | null;
+  /** Варианты, которые сейчас не приготовить (на странице товара скрываются) */
+  unavailableVariants: string[];
+  /** Позиции склада, которых не хватает хотя бы на одну штуку */
+  missingStockItemIds: string[];
+}
+
+/**
+ * Товар виден на сайте, если включён принудительный показ или хотя бы один его
+ * вариант (или сам товар без вариантов) имеет рецепт и из остатков можно
+ * приготовить минимум одну штуку.
+ */
+export function productAvailability(
+  products: AvailabilityProductInput[],
+  lines: RecipeLineLite[],
+  stock: Map<string, number>
+): Map<string, ProductAvailability> {
+  const result = new Map<string, ProductAvailability>();
+  for (const product of products) {
+    const options: (string | null)[] = product.variantKeys.length ? product.variantKeys : [null];
+    const unavailableVariants: string[] = [];
+    const missing = new Set<string>();
+    let anyRecipe = false;
+    let anyAvailable = false;
+    for (const key of options) {
+      const recipe = recipeFor(lines, product.id, key);
+      const portions = portionsAvailable(recipe, stock);
+      if (portions === null) {
+        if (key) unavailableVariants.push(key);
+        continue;
+      }
+      anyRecipe = true;
+      if (portions >= 1) {
+        anyAvailable = true;
+      } else {
+        if (key) unavailableVariants.push(key);
+        for (const line of recipe) {
+          if (line.quantity > 0 && (stock.get(line.stockItemId) ?? 0) + 1e-9 < line.quantity) missing.add(line.stockItemId);
+        }
+      }
+    }
+    if (product.forceShow) {
+      result.set(product.id, { visible: true, reason: null, unavailableVariants: [], missingStockItemIds: [] });
+      continue;
+    }
+    result.set(product.id, {
+      visible: anyAvailable,
+      reason: anyAvailable ? null : anyRecipe ? "no-stock" : "no-recipe",
+      unavailableVariants: anyAvailable ? unavailableVariants : [],
+      missingStockItemIds: anyAvailable ? [] : [...missing],
+    });
+  }
+  return result;
+}

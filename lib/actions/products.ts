@@ -3,6 +3,7 @@
 import { audit, auditName, nameFromTranslations } from "@/lib/audit";
 import { toNumber } from "@/lib/format";
 import { revalidatePath } from "next/cache";
+import { refreshStockVisibility } from "@/lib/stock-visibility";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/auth-guard";
 import { flattenZodError, productSchema, type ProductInput } from "@/lib/validation";
@@ -45,6 +46,7 @@ function productData(input: ProductInput) {
     isActive: input.isActive,
     isFeatured: input.isFeatured,
     showOnSite: input.showOnSite,
+    forceShowOnSite: input.forceShowOnSite,
     sellBySlice: input.sellBySlice,
     sliceCount: input.sellBySlice ? (input.sliceCount ?? null) : null,
     slicePrice: input.sellBySlice ? (input.slicePrice ?? null) : null,
@@ -63,6 +65,8 @@ function done(slug?: string): void {
   revalidatePath("/admin/products");
   if (slug) revalidatePath(`/admin/products`, "layout");
   revalidatePublicSite();
+  // Обновить «снимок» скрытых по складу товаров (сайт уже сброшен выше)
+  void refreshStockVisibility();
 }
 
 /** Удаляет из хранилища фото, которые больше не используются ни одним товаром/группой/настройками */

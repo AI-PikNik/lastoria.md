@@ -3,12 +3,14 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/format";
 import { calculateCartPricing, type CartPricingItemInput } from "@/lib/pricing";
-import { fetchActivePromos, promosForCode } from "@/lib/pricing-data";
+import { fetchActivePromos, promosForCode, promosForStaff } from "@/lib/pricing-data";
 import { isAgeRestricted } from "@/lib/catalog";
 import { pickLocalized, pickTranslation } from "@/lib/i18n/translate";
 import { DEFAULT_LOCALE, isLocale, type AppLocale } from "@/lib/i18n/locales";
 import { parseVariants } from "@/lib/variants";
 import type { LocalCartItem } from "@/lib/cart-types";
+import { imageFitFor, type ImageFit } from "@/lib/image-fit";
+import { getSiteAvailability } from "@/lib/site-availability";
 
 export interface PricedCartLine {
   productId: string;
@@ -18,6 +20,7 @@ export interface PricedCartLine {
   name: string;
   slug: string;
   imageUrl: string | null;
+  imageFit: ImageFit;
   ageRestricted: boolean;
   unitPrice: number;
   originalLineTotal: number;
@@ -41,7 +44,8 @@ export interface PricedCart {
 export async function resolveCartPricing(
   items: LocalCartItem[],
   promoCode?: string | null,
-  options: { staff?: boolean } = {}
+  /** staff — заказ из админки: роль сотрудника и выбранные им скидки */
+  options: { staff?: { role: string; promoIds: string[] } } = {}
 ) {
   const safeItems = items.slice(0, 50);
   const products = safeItems.length
@@ -57,6 +61,8 @@ export async function resolveCartPricing(
       })
     : [];
   const productMap = new Map(products.map((p) => [p.id, p]));
+  // Сайт: товары и варианты, которых нет на складе, не продаются (в админке — продаются)
+  const availability = options.staff ? null : await getSiteAvailability();
 
   const removedProductIds: string[] = [];
   const validItems: LocalCartItem[] = [];
@@ -73,8 +79,17 @@ export async function resolveCartPricing(
       removedProductIds.push(item.productId);
       continue;
     }
-    // Товар с вариантами без выбранного варианта — берём первый вариант
-    const variantKey = item.variantKey ?? variants[0]?.key ?? null;
+    const stock = availability?.get(product.id);
+    if (availability && (!stock || !stock.visible)) {
+      removedProductIds.push(item.productId);
+      continue;
+    }
+    // Товар с вариантами без выбранного варианта — берём первый доступный вариант
+    const variantKey = item.variantKey ?? variants.find((v) => !stock?.unavailableVariants.includes(v.key))?.key ?? null;
+    if (variantKey && stock?.unavailableVariants.includes(variantKey)) {
+      removedProductIds.push(item.productId);
+      continue;
+    }
     validItems.push({ productId: item.productId, variantKey, qty });
   }
 
@@ -92,7 +107,9 @@ export async function resolveCartPricing(
   });
 
   const allPromos = await fetchActivePromos();
-  const promos = promosForCode(allPromos, promoCode);
+  const promos = options.staff
+    ? promosForStaff(allPromos, options.staff.role, options.staff.promoIds)
+    : promosForCode(allPromos, promoCode);
   const result = calculateCartPricing(pricingItems, promos, new Date());
   const normalizedCode = promoCode?.trim().toUpperCase() || null;
   const promoCodeValid = normalizedCode
@@ -137,6 +154,7 @@ export async function buildPricedCart(
       name: values.name || product.slug,
       slug: product.slug,
       imageUrl: product.imageUrl,
+      imageFit: imageFitFor(product.category.kind),
       ageRestricted: isAgeRestricted(product),
       unitPrice: item.unitPrice,
       originalLineTotal: item.originalLineTotal,

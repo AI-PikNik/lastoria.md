@@ -3,14 +3,20 @@
 import * as React from "react";
 import Image from "@/components/ui/safe-image";
 import { cn } from "@/lib/utils";
+import { imageFitClass, type ImageFit } from "@/lib/image-fit";
 
-export function ProductGallery({ images, alt }: { images: string[]; alt: string }) {
+export function ProductGallery({ images, alt, fit = "cover" }: { images: string[]; alt: string; fit?: ImageFit }) {
   const [active, setActive] = React.useState(0);
   const current = images[active];
 
   return (
     <div>
-      <div className="relative aspect-square overflow-hidden rounded-xl bg-surface gold-frame shadow-card sm:aspect-[4/3] lg:aspect-square">
+      <div
+        className={cn(
+          "relative aspect-square overflow-hidden rounded-xl gold-frame shadow-card sm:aspect-[4/3] lg:aspect-square",
+          fit === "contain" ? "bg-white" : "bg-surface"
+        )}
+      >
         {current ? (
           <Image
             src={current}
@@ -18,7 +24,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
             fill
             priority
             sizes="(max-width: 1023px) 100vw, 520px"
-            className="object-cover"
+            className={imageFitClass(fit)}
           />
         ) : (
           <span className="flex h-full items-center justify-center font-display text-5xl italic text-gold">La Storia</span>
@@ -38,7 +44,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
                   index === active ? "border-primary" : "border-transparent opacity-80 hover:opacity-100"
                 )}
               >
-                <Image src={url} alt="" fill sizes="80px" className="object-cover" />
+                <Image src={url} alt="" fill sizes="80px" className={fit === "contain" ? "bg-white object-contain p-1" : "object-cover"} />
               </button>
             </li>
           ))}

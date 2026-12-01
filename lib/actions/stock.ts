@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-guard";
 import { adjustStock, checkLowStock } from "@/lib/stock";
+import { refreshStockVisibility } from "@/lib/stock-visibility";
 import { normalizeStockName, UNIT_LABELS } from "@/lib/stock-calc";
 import { toNumber } from "@/lib/format";
 import { flattenZodError, recipeSchema, stockAdjustSchema, stockItemSchema } from "@/lib/validation";
@@ -12,6 +13,12 @@ import type { ActionResult } from "@/lib/action-result";
 
 function done() {
   revalidatePath("/admin/stock");
+}
+
+/** Рецепт или позиция склада изменились — пересчитать, какие товары видны на сайте */
+async function doneWithSite() {
+  done();
+  await refreshStockVisibility();
 }
 
 /** Создать или изменить позицию склада (администратор) */
@@ -34,7 +41,7 @@ export async function saveStockItem(id: string | null, raw: unknown): Promise<Ac
     if (d.initialQuantity) await adjustStock(item.id, "INVENTORY", d.initialQuantity, "Начальный остаток", me.name);
   }
   await audit(me, { section: "stock", action: id ? "update" : "create", summary: `${id ? "Изменена" : "Добавлена"} позиция склада «${d.name}»${!id && d.initialQuantity ? `, остаток ${d.initialQuantity}` : ""}${d.minQuantity != null ? `, минимум ${d.minQuantity}` : ""}`, entityId: id });
-  done();
+  await doneWithSite();
   return { ok: true };
 }
 
@@ -49,7 +56,7 @@ export async function deleteStockItem(id: string): Promise<ActionResult> {
   if (recipes > 0) return { ok: false, error: "Позиция есть в рецептах товаров — сначала уберите её из рецептов." };
   await audit(me, { section: "stock", action: "delete", summary: `Удалена позиция склада ${await auditName.stockItem(id)}`, entityId: id });
   await prisma.stockItem.delete({ where: { id } });
-  done();
+  await doneWithSite();
   return { ok: true };
 }
 
@@ -92,6 +99,27 @@ export async function saveRecipe(productId: string, raw: unknown): Promise<Actio
   ]);
   await audit(me, { section: "stock", action: "recipe", summary: `Изменён рецепт ${await auditName.product(productId)}${variantKey ? ` (вариант ${variantKey})` : ""}: ${lines.length} ингредиентов`, entityId: productId });
   revalidatePath(`/admin/products/${productId}`);
-  done();
+  await doneWithSite();
   return { ok: true };
+}
+
+/**
+ * Переименовать раздел склада («Сыры» → «Сыры и молочное») у всех позиций.
+ * Новое имя уже есть — разделы объединяются; пустое — позиции «Без раздела».
+ */
+export async function renameStockSection(from: string, to: string): Promise<ActionResult & { count?: number }> {
+  const me = await requireAdmin();
+  const source = from.trim();
+  const target = to.trim().replace(/\s+/g, " ").slice(0, 60);
+  if (!source) return { ok: false, error: "Раздел не выбран" };
+  if (source === target) return { ok: true, count: 0 };
+  const { count } = await prisma.stockItem.updateMany({ where: { section: source }, data: { section: target || null } });
+  if (count === 0) return { ok: false, error: "Раздел не найден — обновите страницу" };
+  await audit(me, {
+    section: "stock",
+    action: "update",
+    summary: target ? `Раздел склада «${source}» переименован в «${target}» (позиций: ${count})` : `Раздел склада «${source}» удалён, позиции без раздела (${count})`,
+  });
+  done();
+  return { ok: true, count };
 }

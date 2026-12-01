@@ -57,6 +57,8 @@ function parsePromoForm(formData: FormData) {
     endsAt: formData.get("endsAt"),
     isActive: formData.get("isActive") === "on",
     stackable: formData.get("stackable") === "on",
+    channel: formData.get("channel") || "ALL",
+    staffRoles: formData.getAll("staffRoles").map(String),
   });
 }
 
@@ -79,6 +81,7 @@ export async function createPromo(formData: FormData): Promise<ActionResult> {
       minOrderAmount: parsed.data.minOrderAmount ?? null,
       targetIds: parsed.data.targetIds as unknown as Prisma.InputJsonValue,
       publicNames: parsed.data.publicNames as unknown as Prisma.InputJsonValue,
+      staffRoles: parsed.data.staffRoles as unknown as Prisma.InputJsonValue,
     },
   });
 
@@ -110,6 +113,7 @@ export async function updatePromo(id: string, formData: FormData): Promise<Actio
       minOrderAmount: parsed.data.minOrderAmount ?? null,
       targetIds: parsed.data.targetIds as unknown as Prisma.InputJsonValue,
       publicNames: parsed.data.publicNames as unknown as Prisma.InputJsonValue,
+      staffRoles: parsed.data.staffRoles as unknown as Prisma.InputJsonValue,
     },
   });
 

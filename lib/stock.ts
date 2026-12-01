@@ -1,4 +1,5 @@
 import "server-only";
+import { refreshStockVisibility } from "@/lib/stock-visibility";
 import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/format";
 import { CONFIRMED_STATUSES } from "@/lib/constants";
@@ -68,6 +69,8 @@ export async function syncOrderStock(orderId: string, userName?: string | null):
       touched.push(stockItemId);
     }
     await checkLowStock(touched);
+    // Остатки изменились — товар мог пропасть с сайта или вернуться
+    await refreshStockVisibility();
   } catch (error) {
     // Склад не должен мешать работе с заказом — ошибку только пишем в журнал сервера
     console.error("[stock] sync failed for order", orderId, error);
@@ -96,7 +99,10 @@ export async function adjustStock(
     });
     return { ok: true as const };
   });
-  if (result.ok) await checkLowStock([stockItemId]);
+  if (result.ok) {
+    await checkLowStock([stockItemId]);
+    await refreshStockVisibility();
+  }
   return result;
 }
 

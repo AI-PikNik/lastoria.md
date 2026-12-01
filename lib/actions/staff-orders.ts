@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/auth-guard";
 import { resolveCartPricing } from "@/lib/cart-server";
+import { fetchActivePromos, staffSelectablePromos } from "@/lib/pricing-data";
 import { isAgeRestricted } from "@/lib/catalog";
 import { computeDeliveryFee } from "@/lib/delivery";
 import { toNumber } from "@/lib/format";
@@ -43,14 +44,14 @@ export interface StaffPricing {
  * Расчёт заказа из админки: целые товары — с теми же акциями, что на сайте
  * (включая позиции «только в зале»), куски пиццы — по цене куска, без акций.
  */
-async function priceStaffItems(items: StaffItem[]) {
+async function priceStaffItems(items: StaffItem[], staff: { role: string; promoIds: string[] }) {
   const whole = items.filter((i) => !i.isSlice);
   const slices = items.filter((i) => i.isSlice);
 
   const { productMap, validItems, result, removedProductIds } = await resolveCartPricing(
     whole.map((i) => ({ productId: i.productId, variantKey: i.variantKey ?? null, qty: i.qty })),
     null,
-    { staff: true }
+    { staff }
   );
 
   const sliceProducts = slices.length
@@ -112,9 +113,12 @@ async function priceStaffItems(items: StaffItem[]) {
 }
 
 /** Предварительный расчёт для экрана «Новый заказ» */
-export async function previewStaffOrder(items: StaffItem[]): Promise<StaffPricing> {
-  await requireStaff();
-  const priced = await priceStaffItems(Array.isArray(items) ? items.slice(0, 50) : []);
+export async function previewStaffOrder(items: StaffItem[], promoIds: string[] = []): Promise<StaffPricing> {
+  const me = await requireStaff();
+  const priced = await priceStaffItems(Array.isArray(items) ? items.slice(0, 50) : [], {
+    role: me.role,
+    promoIds: Array.isArray(promoIds) ? promoIds.slice(0, 10).map(String) : [],
+  });
   return {
     lines: priced.lines.map((l) => ({
       name: l.variant ? `${l.name} (${l.variant.name})` : l.name,
@@ -181,7 +185,7 @@ export async function createStaffOrder(raw: StaffOrderInput): Promise<StaffOrder
     return { ok: false, error: "Куски пиццы продаются только в зале (источник «На месте»)" };
   }
 
-  const priced = await priceStaffItems(input.items);
+  const priced = await priceStaffItems(input.items, { role: staff.role, promoIds: input.promoIds });
   if (priced.lines.length === 0) return { ok: false, error: "Товары недоступны — обновите страницу" };
   if (priced.unavailable > 0) return { ok: false, error: "Часть товаров недоступна — обновите страницу" };
   if (priced.requiresAgeCheck && !input.ageChecked) {
@@ -262,11 +266,41 @@ export async function createStaffOrder(raw: StaffOrderInput): Promise<StaffOrder
   await audit(staff, {
     section: "orders",
     action: "create",
-    summary: `Оформлен заказ №${orderNumber(order)} ${sourceNote} на ${toNumber(order.total)} MDL${confirmed ? ", сразу подтверждён" : ""}`,
+    summary: `Оформлен заказ №${orderNumber(order)} ${sourceNote} на ${toNumber(order.total)} MDL${
+      priced.discountTotal > 0 ? ` (скидка ${priced.discountTotal} MDL: ${priced.appliedPromos.map((p) => p.name).join(", ")})` : ""
+    }${confirmed ? ", сразу подтверждён" : ""}`,
     entityId: order.id,
   });
   await notifyNewOrder(order);
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
   return { ok: true, id: order.id, confirmed };
+}
+
+export interface StaffPromoOption {
+  id: string;
+  name: string;
+  /** «−10 %», «−50 MDL», «цена 99 MDL» + на что и условия */
+  description: string;
+  stackable: boolean;
+}
+
+/** Скидки, которые этот сотрудник может выбрать в «Новом заказе» */
+export async function getStaffPromoOptions(): Promise<StaffPromoOption[]> {
+  const me = await requireStaff();
+  const promos = staffSelectablePromos(await fetchActivePromos(), me.role);
+  const scopeLabel: Record<string, string> = { CART: "на весь заказ", PRODUCT: "на товары", CATEGORY: "на группы", PRODUCT_TYPE: "на тип товаров" };
+  return promos.map((p) => ({
+    id: p.id,
+    name: p.name,
+    description: [
+      p.type === "PERCENT" ? `−${p.value} %` : p.type === "FIXED" ? `−${p.value} MDL` : `цена ${p.value} MDL`,
+      scopeLabel[p.scope] ?? "",
+      p.minOrderAmount ? `от ${p.minOrderAmount} MDL` : "",
+      p.code ? `код ${p.code}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    stackable: p.stackable,
+  }));
 }

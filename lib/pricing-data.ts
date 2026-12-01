@@ -26,6 +26,8 @@ function toPromoInput(promo: Awaited<ReturnType<typeof prisma.promo.findMany>>[n
     endsAt: promo.endsAt,
     isActive: promo.isActive,
     stackable: promo.stackable,
+    channel: promo.channel,
+    staffRoles: Array.isArray(promo.staffRoles) ? (promo.staffRoles as string[]) : [],
   };
 }
 
@@ -38,13 +40,38 @@ export const fetchActivePromos = cache(async (): Promise<CartPricingPromoInput[]
   return promos.map(toPromoInput);
 });
 
+/** Промо, которые действуют на сайте (всё, кроме «только админка») */
+export function sitePromos(promos: CartPricingPromoInput[]) {
+  return promos.filter((p) => p.channel !== "STAFF");
+}
+
 /**
- * Промо, которые применяются к корзине: автоматические (без кода) + промо
- * с кодом, если покупатель ввёл именно этот код (без учёта регистра).
+ * Промо, которые применяются к корзине на сайте: автоматические (без кода) +
+ * промо с кодом, если покупатель ввёл именно этот код (без учёта регистра).
  */
 export function promosForCode(promos: CartPricingPromoInput[], code?: string | null) {
   const normalized = code?.trim().toUpperCase() || null;
-  return promos.filter((p) => !p.code || (normalized !== null && p.code.toUpperCase() === normalized));
+  return sitePromos(promos).filter((p) => !p.code || (normalized !== null && p.code.toUpperCase() === normalized));
+}
+
+/**
+ * Промо, которые сотрудник с этой ролью может выбрать вручную в «Новом
+ * заказе»: «только админка» и промо с кодом из «сайт и админка».
+ */
+export function staffSelectablePromos(promos: CartPricingPromoInput[], role: string) {
+  return promos.filter(
+    (p) => (p.channel === "STAFF" || (p.channel !== "SITE" && !!p.code)) && (p.staffRoles ?? []).includes(role)
+  );
+}
+
+/**
+ * Промо для заказа из админки: автоматические «сайт и админка» (без кода) +
+ * выбранные сотрудником (только из доступных его роли).
+ */
+export function promosForStaff(promos: CartPricingPromoInput[], role: string, selectedIds: string[]) {
+  const selectable = new Set(staffSelectablePromos(promos, role).map((p) => p.id));
+  const selected = new Set(selectedIds.filter((id) => selectable.has(id)));
+  return promos.filter((p) => (p.channel !== "SITE" && p.channel !== "STAFF" && !p.code) || selected.has(p.id));
 }
 
 export interface ProductPricing {
@@ -72,7 +99,7 @@ export function computeCatalogPricing(
   products: CatalogPricingInput[],
   promos: CartPricingPromoInput[]
 ): Map<string, ProductPricing> {
-  const itemPromos = promos.filter((p) => p.scope !== "CART" && !p.code && p.minOrderAmount == null);
+  const itemPromos = sitePromos(promos).filter((p) => p.scope !== "CART" && !p.code && p.minOrderAmount == null);
   const map = new Map<string, ProductPricing>();
   const now = new Date();
 

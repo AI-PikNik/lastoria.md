@@ -38,6 +38,7 @@ const DEFAULT_SETTINGS: Omit<Settings, "updatedAt"> = {
   receiptWidth: 80,
   receiptFooter: null,
   receiptShiftMm: 0,
+  stockHiddenProducts: [],
 };
 
 /** Сырые настройки из БД (один запрос на рендер благодаря cache). */

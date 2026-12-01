@@ -66,6 +66,9 @@ export default async function AdminPromosPage() {
                     {promo.code && (
                       <div className="text-xs text-muted-foreground">Код: {promo.code}</div>
                     )}
+                    {promo.channel !== "ALL" && (
+                      <Badge variant="outline" className="mt-1">{promo.channel === "SITE" ? "только сайт" : "только админка"}</Badge>
+                    )}
                   </TableCell>
                   <TableCell className="text-muted-foreground">
                     {TYPE_LABELS[promo.type]} / {SCOPE_LABELS[promo.scope]}

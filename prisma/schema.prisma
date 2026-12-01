@@ -41,6 +41,13 @@ enum PromoType {
   PRODUCT_OVERRIDE
 }
 
+/// Где действует промо: везде, только на сайте, только в заказах из админки (выбирает сотрудник)
+enum PromoChannel {
+  ALL
+  SITE
+  STAFF
+}
+
 enum PromoScope {
   PRODUCT
   CATEGORY
@@ -176,6 +183,9 @@ model Product {
   isFeatured   Boolean              @default(false)
   /// false — товар продаётся только через админку (кофе в зале и т. п.), на сайте не виден
   showOnSite   Boolean              @default(true)
+  /// Показывать на сайте без учёта склада (нет рецепта или нет ингредиентов). Иначе товар
+  /// виден, только если есть рецепт и из остатков можно приготовить хотя бы одну штуку
+  forceShowOnSite Boolean           @default(false)
   /// Продажа кусками в зале: сколько кусков в пицце и цена одного куска
   sellBySlice  Boolean              @default(false)
   sliceCount   Int?
@@ -240,6 +250,9 @@ model Promo {
   endsAt         DateTime
   isActive       Boolean    @default(true)
   stackable      Boolean    @default(false)
+  channel        PromoChannel @default(ALL)
+  /// Кто может выбрать промо вручную в «Новом заказе»: ["ADMIN","HALL_MANAGER","MANAGER"]
+  staffRoles     Json       @default("[\"ADMIN\",\"HALL_MANAGER\",\"MANAGER\"]")
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
@@ -430,6 +443,8 @@ model Settings {
   receiptFooter       String?
   /// Сдвиг печати чека вправо, мм: у части принтеров головка смещена влево и справа поле шире
   receiptShiftMm      Float    @default(0)
+  /// Товары, скрытые с сайта из-за склада (для сброса кеша сайта при изменении списка)
+  stockHiddenProducts Json     @default("[]")
   /// Уже выполненные разовые обновления данных (prisma/data-upgrades.ts)
   dataUpgrades        Json     @default("[]")
   updatedAt           DateTime @updatedAt

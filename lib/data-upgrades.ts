@@ -100,6 +100,30 @@ const UPGRADES: Upgrade[] = [
       return moved ? `перенесено товаров: ${moved}` : "товаров с остатком не было — пропущено";
     },
   },
+  {
+    id: "product-force-show-without-recipe-v1",
+    title: "Товары без рецепта остаются на сайте (принудительный показ)",
+    async run(db) {
+      // С версии 0.14 товар виден на сайте, только если у него есть рецепт и хватает
+      // остатков. Чтобы меню не опустело сразу после обновления, товарам БЕЗ рецепта
+      // включается «Показывать на сайте без учёта склада» — снимите его, когда
+      // заполните рецепт. Товары с рецептом уже следуют складу.
+      const forced = await db.product.updateMany({
+        where: { recipeLines: { none: {} }, forceShowOnSite: false },
+        data: { forceShowOnSite: true },
+      });
+      const withRecipe = await db.product.findMany({
+        where: { isActive: true, showOnSite: true, recipeLines: { some: {} } },
+        include: { translations: true, recipeLines: { include: { stockItem: true } } },
+      });
+      // Товары с рецептом, у которых на сейчас нет остатков ни на одну штуку, — для лога обновления
+      const empty = withRecipe.filter((p) =>
+        p.recipeLines.some((l) => Number(l.quantity) > 0 && Number(l.stockItem.quantity) < Number(l.quantity))
+      );
+      const names = empty.map((p) => p.translations.find((t) => t.locale === "ru")?.name || p.slug);
+      return `без рецепта, оставлены на сайте: ${forced.count}` + (names.length ? `; с рецептом, но с нехваткой остатков (проверьте склад): ${names.join(", ")}` : "");
+    },
+  },
 ];
 
 /** Выполнить недостающие обновления; возвращает журнал для вывода в консоль */

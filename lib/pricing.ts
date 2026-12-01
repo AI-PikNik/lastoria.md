@@ -2,6 +2,7 @@
 export type CategoryKindValue = "PIZZA" | "DRINK" | "ALCOHOL" | "OTHER" | "CUSTOM";
 export type PromoTypeValue = "PERCENT" | "FIXED" | "PRODUCT_OVERRIDE";
 export type PromoScopeValue = "PRODUCT" | "CATEGORY" | "PRODUCT_TYPE" | "CART";
+export type PromoChannelValue = "ALL" | "SITE" | "STAFF";
 
 export interface CartPricingItemInput {
   /** Стабильный идентификатор строки корзины (обычно productId, может включать вариант) */
@@ -27,6 +28,10 @@ export interface CartPricingPromoInput {
   endsAt: Date | string;
   isActive: boolean;
   stackable: boolean;
+  /** Где действует; нет — везде */
+  channel?: PromoChannelValue;
+  /** Кто может выбрать вручную в админке */
+  staffRoles?: string[];
 }
 
 export interface CartPricingItemResult extends CartPricingItemInput {
