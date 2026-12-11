@@ -6,6 +6,7 @@ export const AUDIT_SECTIONS = {
   categories: "Группы товаров",
   promos: "Промо и скидки",
   links: "Ссылки и QR",
+  export: "Выгрузка в 1С",
   stock: "Склад",
   delivery: "Доставка",
   content: "Тексты, FAQ, заведения",

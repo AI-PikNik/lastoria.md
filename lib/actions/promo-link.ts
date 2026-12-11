@@ -8,9 +8,10 @@ import { pickLocalized } from "@/lib/i18n/translate";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/locales";
 import { countPromoUses } from "@/lib/promo-limits";
 import { remainingUses } from "@/lib/promo-limits-calc";
+import { getActiveVisit } from "@/lib/link-visits";
 
 export interface PromoCodeInfo {
-  status: "active" | "ended" | "invalid";
+  status: "active" | "ended" | "invalid" | "used";
   name: string;
   /** Сколько мест осталось (null — без лимита) */
   remaining: number | null;
@@ -35,5 +36,7 @@ export async function describePromoCode(rawCode: string, localeInput: string): P
   const remaining =
     promo.maxUses != null ? remainingUses(promo.maxUses, (await countPromoUses([promo.id])).get(promo.id) ?? 0) : null;
   const active = promo.isActive && promo.startsAt <= now && promo.endsAt >= now && remaining !== 0;
+  // «Только по ссылке»: действует лишь при активном (не погашенном) переходе по ссылке с этой акцией
+  if (active && promo.linkOnly && (await getActiveVisit())?.promoId !== promo.id) return { status: "used", name, remaining: null };
   return { status: active ? "active" : "ended", name, remaining };
 }

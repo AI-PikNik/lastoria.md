@@ -3,7 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/format";
 import { calculateCartPricing, type CartPricingItemInput } from "@/lib/pricing";
-import { fetchActivePromos, promosForCode, promosForStaff } from "@/lib/pricing-data";
+import { fetchActivePromos, isCodeUsable, promosForCode, promosForStaff } from "@/lib/pricing-data";
 import { isAgeRestricted } from "@/lib/catalog";
 import { pickLocalized, pickTranslation } from "@/lib/i18n/translate";
 import { DEFAULT_LOCALE, isLocale, type AppLocale } from "@/lib/i18n/locales";
@@ -48,7 +48,12 @@ export async function resolveCartPricing(
   items: LocalCartItem[],
   promoCode?: string | null,
   /** staff — заказ из админки: роль сотрудника и выбранные им скидки; phone — для акций «один раз на номер» */
-  options: { staff?: { role: string; promoIds: string[] }; phone?: string | null } = {}
+  options: {
+    staff?: { role: string; promoIds: string[] };
+    phone?: string | null;
+    /** Акция активного перехода по рекламной ссылке (для акций «только по ссылке») */
+    linkPromoId?: string | null;
+  } = {}
 ) {
   const safeItems = items.slice(0, 50);
   const products = safeItems.length
@@ -112,7 +117,7 @@ export async function resolveCartPricing(
   const allPromos = await fetchActivePromos();
   const promos = options.staff
     ? promosForStaff(allPromos, options.staff.role, options.staff.promoIds)
-    : promosForCode(allPromos, promoCode);
+    : promosForCode(allPromos, promoCode, options.linkPromoId);
   const now = new Date();
   let result = calculateCartPricing(pricingItems, promos, now);
 
@@ -131,9 +136,7 @@ export async function resolveCartPricing(
   const limitedPromos = promos.filter((p) => finalIds.has(p.id) && isLimited(p));
 
   const normalizedCode = promoCode?.trim().toUpperCase() || null;
-  const promoCodeValid = normalizedCode
-    ? allPromos.some((p) => p.code?.toUpperCase() === normalizedCode)
-    : null;
+  const promoCodeValid = normalizedCode ? isCodeUsable(allPromos, normalizedCode, options.linkPromoId) : null;
 
   return { productMap, validItems, result, removedProductIds, promoCodeValid, blocked, limitedPromos };
 }
@@ -142,7 +145,8 @@ export async function buildPricedCart(
   items: LocalCartItem[],
   localeInput: string,
   promoCode?: string | null,
-  phone?: string | null
+  phone?: string | null,
+  linkPromoId?: string | null
 ): Promise<PricedCart> {
   const locale: AppLocale = isLocale(localeInput) ? localeInput : DEFAULT_LOCALE;
   if (!Array.isArray(items) || items.length === 0) {
@@ -160,7 +164,7 @@ export async function buildPricedCart(
   }
 
   const { productMap, validItems, result, removedProductIds, promoCodeValid, blocked } =
-    await resolveCartPricing(items, promoCode, { phone });
+    await resolveCartPricing(items, promoCode, { phone, linkPromoId });
 
   const lines: PricedCartLine[] = result.items.map((item, index) => {
     const original = validItems[index];

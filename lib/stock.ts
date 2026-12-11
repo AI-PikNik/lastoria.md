@@ -85,7 +85,8 @@ export async function adjustStock(
   type: ManualStockType,
   amount: number,
   comment: string | null,
-  userName: string
+  userName: string,
+  supplier: string | null = null
 ): Promise<{ ok: boolean; error?: string }> {
   const value = round3(amount);
   const result = await prisma.$transaction(async (tx) => {
@@ -95,7 +96,15 @@ export async function adjustStock(
     if (delta === 0 && type !== "INVENTORY") return { ok: false as const, error: "Количество должно быть больше нуля" };
     const item = await tx.stockItem.update({ where: { id: stockItemId }, data: { quantity: { increment: delta } } });
     await tx.stockMovement.create({
-      data: { stockItemId, type, delta, balanceAfter: item.quantity, userName, comment: comment || null },
+      data: {
+        stockItemId,
+        type,
+        delta,
+        balanceAfter: item.quantity,
+        userName,
+        comment: comment || null,
+        supplier: type === "RECEIPT" ? supplier || null : null,
+      },
     });
     return { ok: true as const };
   });

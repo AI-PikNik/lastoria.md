@@ -42,6 +42,7 @@ export default async function EditPromoPage({
           staffRoles: Array.isArray(promo.staffRoles) ? (promo.staffRoles as string[]) : [],
           maxUses: promo.maxUses,
           onePerPhone: promo.onePerPhone,
+          linkOnly: promo.linkOnly,
         }}
       />
     </div>

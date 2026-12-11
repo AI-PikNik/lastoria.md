@@ -90,6 +90,7 @@ export default async function AdminPromosPage() {
                     {uses.get(promo.id) ?? 0}
                     {promo.maxUses != null && <span className="text-muted-foreground"> / {promo.maxUses}</span>}
                     {promo.onePerPhone && <div className="text-xs text-muted-foreground">1 на номер</div>}
+                    {promo.linkOnly && <div className="text-xs text-muted-foreground">только по ссылке</div>}
                     {promo._count.links > 0 && (
                       <div className="text-xs text-muted-foreground">ссылок: {promo._count.links}</div>
                     )}

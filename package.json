@@ -1,6 +1,6 @@
 {
   "name": "lastoria.md",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "private": true,
   "scripts": {
     "predev": "prisma generate",
@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1137.0",
+    "@ip-location-db/dbip-country-mmdb": "2.3.2026060120",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@prisma/client-runtime-utils": "^7.10.1",
@@ -36,6 +37,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.47.0",
+    "mmdb-lib": "3.0.5",
     "next": "^16.4.6",
     "next-auth": "5.0.0-beta.32",
     "next-intl": "^4.14.6",

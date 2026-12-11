@@ -15,6 +15,7 @@ import { computeDeliveryFee } from "@/lib/delivery";
 import { pickLocalized, pickTranslation } from "@/lib/i18n/translate";
 import { parseVariants } from "@/lib/variants";
 import { lockAndCheckPromoLimits, PromoLimitError } from "@/lib/promo-limits";
+import { clearVisitCookie, convertVisit, getActiveVisit, lockActiveVisit } from "@/lib/link-visits";
 
 export interface CheckoutActionState {
   ok: boolean;
@@ -49,11 +50,14 @@ export async function createOrder(rawInput: unknown): Promise<CheckoutActionStat
   const input = parsed.data;
   const locale = input.locale;
 
+  // Переход по рекламной ссылке: заказ его «погасит», акция «только по ссылке» действует лишь при нём
+  const visit = await getActiveVisit();
   const { productMap, validItems, result, removedProductIds, limitedPromos } = await resolveCartPricing(
     input.items.map((i) => ({ productId: i.productId, variantKey: i.variantKey ?? null, qty: i.qty })),
     input.promoCode,
-    { phone: input.phone }
+    { phone: input.phone, linkPromoId: visit?.promoId }
   );
+  const linkOnlyApplied = !!visit?.promoId && result.appliedPromos.some((p) => p.id === visit.promoId);
 
   if (validItems.length === 0) return { ok: false, error: "validation.unavailable" };
 
@@ -152,16 +156,22 @@ export async function createOrder(rawInput: unknown): Promise<CheckoutActionStat
   let order;
   try {
     order =
-      limitedPromos.length > 0
-        ? // Акция с лимитом: проверка и создание заказа под блокировкой строки промо
-          await prisma.$transaction(
+      limitedPromos.length > 0 || visit
+        ? await prisma.$transaction(
             async (tx) => {
+              // Акция с лимитом: проверка под блокировкой строки промо
               await lockAndCheckPromoLimits(tx, limitedPromos, input.phone);
-              return tx.order.create({ data: orderData, include: { items: true } });
+              // Переход по ссылке: блокируем и гасим; уже погашен (вторая вкладка) — акция «только по ссылке» не положена
+              const visitActive = visit ? await lockActiveVisit(tx, visit.id) : false;
+              if (linkOnlyApplied && !visitActive) throw new PromoLimitError("used");
+              const created = await tx.order.create({ data: orderData, include: { items: true } });
+              if (visit && visitActive) await convertVisit(tx, visit.id, created.id);
+              return created;
             },
             { maxWait: 10_000, timeout: 20_000 }
           )
         : await prisma.order.create({ data: orderData, include: { items: true } });
+    if (visit) await clearVisitCookie();
   } catch (error) {
     if (error instanceof PromoLimitError) {
       return { ok: false, error: error.reason === "used" ? "validation.promoUsed" : "validation.promoLimit", priceChanged: true };

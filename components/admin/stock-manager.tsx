@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { askConfirm } from "@/components/admin/confirm-dialog";
+import { SuggestInput } from "@/components/admin/suggest-input";
 
 export interface StockRow {
   id: string;
@@ -25,6 +26,8 @@ export interface StockRow {
   minQuantity: number | null;
   isActive: boolean;
   note: string;
+  /** Код в 1С */
+  externalCode: string;
   /** В скольких рецептах используется */
   recipes: number;
 }
@@ -42,11 +45,22 @@ export function StockManager({
   isAdmin,
   sections,
   catalogNames,
+  suppliers = [],
+  lastSupplier = {},
+  approvalTypes = [],
+  responsibleNames = [],
 }: {
   items: StockRow[];
   isAdmin: boolean;
   sections: string[];
   catalogNames: string[];
+  /** Ранее введённые поставщики (свежие первыми) — подсказки при приходе */
+  suppliers?: string[];
+  /** Последний поставщик позиции — подставляется в приход */
+  lastSupplier?: Record<string, string>;
+  /** Операции, которые у этого сотрудника идут на подтверждение ответственному */
+  approvalTypes?: ("RECEIPT" | "WRITE_OFF" | "INVENTORY")[];
+  responsibleNames?: string[];
 }) {
   const router = useRouter();
   const [adjust, setAdjust] = React.useState<Adjust | null>(null);
@@ -175,6 +189,10 @@ export function StockManager({
             <AdjustForm
               key={`${adjust.item.id}-${adjust.type}`}
               adjust={adjust}
+              suppliers={suppliers}
+              defaultSupplier={lastSupplier[adjust.item.id] ?? ""}
+              needsApproval={approvalTypes.includes(adjust.type)}
+              responsibleNames={responsibleNames}
               onDone={() => {
                 setAdjust(null);
                 router.refresh();
@@ -208,10 +226,25 @@ export function StockManager({
   );
 }
 
-function AdjustForm({ adjust, onDone }: { adjust: Adjust; onDone: () => void }) {
+function AdjustForm({
+  adjust,
+  onDone,
+  suppliers,
+  defaultSupplier,
+  needsApproval,
+  responsibleNames,
+}: {
+  adjust: Adjust;
+  onDone: () => void;
+  suppliers: string[];
+  defaultSupplier: string;
+  needsApproval: boolean;
+  responsibleNames: string[];
+}) {
   const { item, type } = adjust;
   const [amount, setAmount] = React.useState(type === "INVENTORY" ? String(item.quantity) : "");
   const [comment, setComment] = React.useState("");
+  const [supplier, setSupplier] = React.useState(defaultSupplier);
   const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
   const value = Number(amount.replace(",", "."));
@@ -225,13 +258,14 @@ function AdjustForm({ adjust, onDone }: { adjust: Adjust; onDone: () => void }) 
       onSubmit={async (e) => {
         e.preventDefault();
         setPending(true);
-        const result = await adjustStockItem(item.id, { type, amount, comment });
+        const result = await adjustStockItem(item.id, { type, amount, comment, supplier: type === "RECEIPT" ? supplier : "" });
         setPending(false);
         if (!result.ok) {
           setError(result.fieldErrors?.amount ?? result.error ?? "Ошибка");
           return;
         }
-        toast.success(`${item.name}: ${formatQty(after, item.unit)}`);
+        if (result.pending) toast.success(`Заявка отправлена ответственному: ${item.name}`);
+        else toast.success(`${item.name}: ${formatQty(after, item.unit)}`);
         onDone();
       }}
     >
@@ -246,15 +280,26 @@ function AdjustForm({ adjust, onDone }: { adjust: Adjust; onDone: () => void }) 
         <Input autoFocus inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="h-12 text-lg" aria-invalid={!!error} />
         {error && <span className="block text-xs text-destructive">{error}</span>}
       </label>
+      {type === "RECEIPT" && (
+        <div className="space-y-1 text-sm font-medium">
+          <label htmlFor="stock-supplier">Поставщик</label>
+          <SuggestInput id="stock-supplier" value={supplier} onChange={setSupplier} values={suppliers} placeholder="Начните вводить — подскажем из прошлых поставок" />
+        </div>
+      )}
       <label className="block space-y-1 text-sm font-medium">
         Комментарий {type === "WRITE_OFF" ? "(причина)" : "(необязательно)"}
-        <Input value={comment} onChange={(e) => setComment(e.target.value)} placeholder={type === "RECEIPT" ? "Поставщик, накладная №…" : type === "WRITE_OFF" ? "Испортилось, на персонал…" : ""} />
+        <Input value={comment} onChange={(e) => setComment(e.target.value)} placeholder={type === "RECEIPT" ? "Накладная №…" : type === "WRITE_OFF" ? "Испортилось, на персонал…" : ""} />
       </label>
       <p className="text-sm">
         Станет: <b className="tabular-nums">{formatQty(after, item.unit)}</b>
       </p>
+      {needsApproval && (
+        <p role="status" className="rounded-lg bg-accent/10 p-2.5 text-sm text-brick">
+          Остаток изменится после подтверждения ответственным за склад{responsibleNames.length ? ` (${responsibleNames.join(", ")})` : ""}.
+        </p>
+      )}
       <Button type="submit" size="lg" className="w-full" disabled={pending || amount.trim() === ""}>
-        {pending && <Loader2 className="animate-spin" />} Записать
+        {pending && <Loader2 className="animate-spin" />} {needsApproval ? "Отправить на подтверждение" : "Записать"}
       </Button>
     </form>
   );
@@ -283,6 +328,7 @@ function ItemForm({
     initialQuantity: "",
     isActive: item?.isActive ?? true,
     note: item?.note ?? "",
+    externalCode: item?.externalCode ?? "",
   });
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [pending, setPending] = React.useState(false);
@@ -418,10 +464,16 @@ function ItemForm({
           </label>
         )}
       </div>
-      <label className="block space-y-1 text-sm font-medium">
-        Заметка (поставщик, фасовка)
-        <Input value={v.note} onChange={(e) => set("note", e.target.value)} />
-      </label>
+      <div className="grid grid-cols-[1fr_auto] gap-3 sm:grid-cols-[1fr_10rem]">
+        <label className="block space-y-1 text-sm font-medium">
+          Заметка (фасовка и т. п.)
+          <Input value={v.note} onChange={(e) => set("note", e.target.value)} />
+        </label>
+        <label className="block space-y-1 text-sm font-medium">
+          Код в 1С
+          <Input value={v.externalCode} onChange={(e) => set("externalCode", e.target.value)} maxLength={60} placeholder="00-000123" />
+        </label>
+      </div>
       <label className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
         Используется (выключите вместо удаления)
         <Switch checked={v.isActive} onCheckedChange={(on) => set("isActive", on)} />

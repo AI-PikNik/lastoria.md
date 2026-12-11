@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-guard";
-import { ROLE_LABELS, canManageStaff } from "@/lib/roles";
+import { ROLE_LABELS, canManage, canManageStaff, isSuperAdmin } from "@/lib/roles";
 import { flattenZodError, userCreateSchema, userUpdateSchema } from "@/lib/validation";
 import type { ActionResult } from "@/lib/action-result";
 
@@ -89,5 +89,23 @@ export async function deleteUser(id: string): Promise<ActionResult> {
   await audit(me, { section: "users", action: "delete", summary: `Удалён сотрудник ${target.name} (${target.email})`, entityId: id });
   await prisma.user.delete({ where: { id } });
   revalidatePath("/admin/users");
+  return { ok: true };
+}
+
+/**
+ * Ответственный за складской учёт: проводит списания и инвентаризацию сам и
+ * подтверждает заявки остальных. Назначает только администратор; роль должна
+ * иметь доступ к складу (администратор или менеджер зала).
+ */
+export async function setStockResponsible(id: string, on: boolean): Promise<ActionResult> {
+  const me = await requireAdmin();
+  if (!isSuperAdmin(me.role)) return { ok: false, error: "Ответственного за склад назначает только администратор." };
+  const target = await prisma.user.findUnique({ where: { id }, select: { name: true, role: true } });
+  if (!target) return { ok: false, error: "Пользователь не найден" };
+  if (on && !canManage(target.role)) return { ok: false, error: "Оператору склад недоступен — назначьте администратора или менеджера зала." };
+  await prisma.user.update({ where: { id }, data: { stockResponsible: on } });
+  await audit(me, { section: "users", action: "update", summary: `${target.name}: ${on ? "назначен ответственным за склад" : "больше не ответственный за склад"}`, entityId: id });
+  revalidatePath("/admin/users");
+  revalidatePath("/admin/stock");
   return { ok: true };
 }

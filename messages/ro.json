@@ -414,6 +414,7 @@
     "hint": "Reducerea se aplică automat în coș.",
     "remaining": "Locuri rămase: {count}",
     "ended": "Oferta „{name}” s-a încheiat",
-    "close": "Închide"
+    "close": "Închide",
+    "used": "Acest link a fost deja folosit pentru o comandă — oferta nu mai este valabilă"
   }
 }

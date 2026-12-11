@@ -61,6 +61,7 @@ function parsePromoForm(formData: FormData) {
     staffRoles: formData.getAll("staffRoles").map(String),
     maxUses: formData.get("maxUses") || null,
     onePerPhone: formData.get("onePerPhone") === "on",
+    linkOnly: formData.get("linkOnly") === "on",
   });
 }
 

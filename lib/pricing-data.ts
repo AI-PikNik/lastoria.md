@@ -30,6 +30,7 @@ function toPromoInput(promo: Awaited<ReturnType<typeof prisma.promo.findMany>>[n
     staffRoles: Array.isArray(promo.staffRoles) ? (promo.staffRoles as string[]) : [],
     maxUses: promo.maxUses,
     onePerPhone: promo.onePerPhone,
+    linkOnly: promo.linkOnly,
   };
 }
 
@@ -50,10 +51,20 @@ export function sitePromos(promos: CartPricingPromoInput[]) {
 /**
  * Промо, которые применяются к корзине на сайте: автоматические (без кода) +
  * промо с кодом, если покупатель ввёл именно этот код (без учёта регистра).
+ * Акция «только по ссылке» действует лишь при активном переходе по ссылке с
+ * этой акцией (linkPromoId) — введённый вручную код её не включает.
  */
-export function promosForCode(promos: CartPricingPromoInput[], code?: string | null) {
+export function promosForCode(promos: CartPricingPromoInput[], code?: string | null, linkPromoId?: string | null) {
   const normalized = code?.trim().toUpperCase() || null;
-  return sitePromos(promos).filter((p) => !p.code || (normalized !== null && p.code.toUpperCase() === normalized));
+  return sitePromos(promos).filter((p) =>
+    p.linkOnly ? p.id === linkPromoId : !p.code || (normalized !== null && p.code.toUpperCase() === normalized)
+  );
+}
+
+/** Введённый код существует и может действовать для этого посетителя */
+export function isCodeUsable(promos: CartPricingPromoInput[], code: string, linkPromoId?: string | null): boolean {
+  const normalized = code.trim().toUpperCase();
+  return sitePromos(promos).some((p) => p.code?.toUpperCase() === normalized && (!p.linkOnly || p.id === linkPromoId));
 }
 
 /**

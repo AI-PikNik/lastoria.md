@@ -44,6 +44,7 @@ interface PromoData {
   staffRoles: string[];
   maxUses: number | null;
   onePerPhone: boolean;
+  linkOnly: boolean;
 }
 
 const STAFF_ROLE_OPTIONS = [
@@ -210,6 +211,15 @@ export function PromoForm({
           <div className="flex items-center justify-between gap-3">
             <Label htmlFor="onePerPhone" className="font-normal">Один заказ на номер телефона</Label>
             <Switch id="onePerPhone" name="onePerPhone" defaultChecked={promo?.onePerPhone ?? false} />
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="linkOnly" className="font-normal">
+              Только по рекламной ссылке
+              <span className="block text-xs text-muted-foreground">
+                Код вручную не действует; один переход по ссылке — одна покупка. Пересланная после заказа ссылка скидку не даёт.
+              </span>
+            </Label>
+            <Switch id="linkOnly" name="linkOnly" defaultChecked={promo?.linkOnly ?? false} />
           </div>
           <p className="text-xs text-muted-foreground">
             Лимит 100 + «один на номер» = скидку получат первые 100 человек. Отменённые заказы место освобождают.

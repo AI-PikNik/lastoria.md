@@ -20,7 +20,12 @@ export default async function AdminLinksPage() {
     orderBy: { createdAt: "desc" },
     include: { promo: { select: { name: true, code: true } } },
   });
-  const periods = await linkPeriodClicks(links.map((l) => l.id));
+  const [periods, visitStats] = await Promise.all([
+    linkPeriodClicks(links.map((l) => l.id)),
+    prisma.promoLinkVisit.groupBy({ by: ["linkId", "status"], _count: { _all: true } }),
+  ]);
+  const visitsOf = (id: string, status?: "CONVERTED") =>
+    visitStats.filter((r) => r.linkId === id && (!status || r.status === status)).reduce((s, r) => s + r._count._all, 0);
   const site = getSiteUrl();
 
   return (
@@ -48,6 +53,7 @@ export default async function AdminLinksPage() {
               <TableHead>Название</TableHead>
               <TableHead>Куда / акция</TableHead>
               <TableHead className="text-right">Переходы</TableHead>
+              <TableHead className="text-right">Заказы</TableHead>
               <TableHead>Статус</TableHead>
               <TableHead className="text-right">Действия</TableHead>
             </TableRow>
@@ -76,12 +82,20 @@ export default async function AdminLinksPage() {
                     )}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-right text-sm">
-                    <b>{link.clicks}</b>
+                    <b>{visitsOf(link.id)}</b> <span className="text-xs text-muted-foreground">уник.</span>
                     <div className="text-xs text-muted-foreground">
-                      7 дн: {period.d7} · 30 дн: {period.d30}
+                      открытий: {link.clicks} · 7 дн: {period.d7} · 30 дн: {period.d30}
                     </div>
                     {link.lastClickAt && (
                       <div className="text-xs text-muted-foreground">посл.: {formatDateTime(link.lastClickAt)}</div>
+                    )}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right text-sm">
+                    <b>{visitsOf(link.id, "CONVERTED")}</b>
+                    {visitsOf(link.id) > 0 && (
+                      <div className="text-xs text-muted-foreground">
+                        {Math.round((visitsOf(link.id, "CONVERTED") / visitsOf(link.id)) * 1000) / 10} %
+                      </div>
                     )}
                   </TableCell>
                   <TableCell>
@@ -107,7 +121,7 @@ export default async function AdminLinksPage() {
             })}
             {links.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
                   Ссылок ещё нет. Создайте первую — например, для наклейки на столе.
                 </TableCell>
               </TableRow>

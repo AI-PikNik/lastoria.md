@@ -21,9 +21,17 @@ export function PromoLinkBanner() {
   React.useEffect(() => {
     const url = new URL(window.location.href);
     const code = url.searchParams.get("promo")?.trim().toUpperCase().slice(0, 50);
-    if (!code) return;
+    const used = url.searchParams.get("link") === "used";
+    if (!code && !used) return;
     url.searchParams.delete("promo");
+    url.searchParams.delete("link");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    // Ссылку с этим ID клика уже использовали для заказа (её переслали или открыли повторно)
+    if (used) {
+      queueMicrotask(() => setInfo({ status: "used", name: "", remaining: null }));
+      return;
+    }
+    if (!code) return;
     if (!/^[A-Z0-9_-]+$/.test(code)) return;
     let cancelled = false;
     describePromoCode(code, locale)
@@ -42,6 +50,7 @@ export function PromoLinkBanner() {
 
   if (!info) return null;
   const active = info.status === "active";
+  const title = info.status === "used" ? t("used") : t(active ? "active" : "ended", { name: info.name });
 
   return (
     <div
@@ -51,7 +60,7 @@ export function PromoLinkBanner() {
       <div className="mx-auto flex max-w-6xl items-start gap-3 px-4 py-2.5 text-sm sm:items-center">
         <Tag className="mt-0.5 size-4 shrink-0 sm:mt-0" aria-hidden="true" />
         <p className="flex-1">
-          <b>{t(active ? "active" : "ended", { name: info.name })}</b>
+          <b>{title}</b>
           {active && (
             <>
               {" · "}

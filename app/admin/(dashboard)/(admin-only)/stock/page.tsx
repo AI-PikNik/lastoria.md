@@ -6,7 +6,10 @@ import { adminName } from "@/lib/admin-data";
 import { parseVariants } from "@/lib/variants";
 import { formatQty, portionsAvailable, recipeFor, round3, type RecipeLineLite, type StockUnitCode } from "@/lib/stock-calc";
 import { cn } from "@/lib/utils";
-import { canManage } from "@/lib/roles";
+import { canManage, isSuperAdmin } from "@/lib/roles";
+import { getStockPolicy } from "@/lib/stock-approval";
+import { MANUAL_STOCK_OPS, needsStockApproval, type ManualStockOp } from "@/lib/stock-calc";
+import { ApprovalSettings, StockRequests, type StockRequestRow } from "@/components/admin/stock-requests";
 import { StockManager, type StockRow } from "@/components/admin/stock-manager";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -19,6 +22,7 @@ const TABS = [
   { key: "buy", label: "Закупить" },
   { key: "portions", label: "Хватит на" },
   { key: "journal", label: "Журнал" },
+  { key: "requests", label: "Заявки" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -50,6 +54,7 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
     minQuantity: r.minQuantity != null ? toNumber(r.minQuantity) : null,
     isActive: r.isActive,
     note: r.note ?? "",
+    externalCode: r.externalCode ?? "",
     recipes: r._count.recipeLines,
   }));
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -60,6 +65,58 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
       : [];
   const sections = [...new Set(items.map((i) => i.section).filter(Boolean))].sort();
   const lowCount = items.filter((i) => i.isActive && i.minQuantity != null && i.quantity < i.minQuantity).length;
+
+  // Ответственный за учёт и заявки на подтверждение
+  const policy = await getStockPolicy();
+  const isResponsible = policy.responsibleIds.includes(me.id);
+  const myApprovalTypes = MANUAL_STOCK_OPS.filter((op) => needsStockApproval(policy, me.id, op));
+  const responsibleNames = policy.responsibleIds.length
+    ? (await prisma.user.findMany({ where: { id: { in: policy.responsibleIds } }, select: { name: true } })).map((u) => u.name)
+    : [];
+  const requestRows = await prisma.stockRequest.findMany({
+    where: tab === "requests" ? {} : { status: "PENDING" },
+    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+    take: 200,
+    include: { stockItem: { select: { name: true, unit: true, quantity: true } } },
+  });
+  const requests: StockRequestRow[] = requestRows.map((r) => ({
+    id: r.id,
+    itemName: r.stockItem.name,
+    unit: r.stockItem.unit,
+    type: r.type as ManualStockOp,
+    amount: toNumber(r.amount),
+    quantityAtRequest: toNumber(r.quantityAtRequest),
+    quantityNow: toNumber(r.stockItem.quantity),
+    comment: r.comment,
+    supplier: r.supplier,
+    requestedById: r.requestedById,
+    requestedByName: r.requestedByName,
+    createdAt: r.createdAt.toISOString(),
+    status: r.status,
+    decidedByName: r.decidedByName,
+    decidedAt: r.decidedAt?.toISOString() ?? null,
+    decisionNote: r.decisionNote,
+  }));
+  const pendingCount = tab === "requests" ? requests.filter((r) => r.status === "PENDING").length : requests.length;
+
+  // Поставщики — подсказки при приходе: сначала недавние; у позиции — её последний поставщик
+  const [supplierRows, lastSuppliers] =
+    tab === "stock"
+      ? await Promise.all([
+          prisma.stockMovement.groupBy({ by: ["supplier"], where: { supplier: { not: null } }, _max: { createdAt: true } }),
+          prisma.stockMovement.findMany({
+            where: { type: "RECEIPT", supplier: { not: null } },
+            orderBy: { createdAt: "desc" },
+            distinct: ["stockItemId"],
+            select: { stockItemId: true, supplier: true },
+          }),
+        ])
+      : [[], []];
+  const suppliers = supplierRows
+    .sort((a, b) => (b._max.createdAt?.getTime() ?? 0) - (a._max.createdAt?.getTime() ?? 0))
+    .map((r) => r.supplier!)
+    .filter(Boolean);
+  const lastSupplier = Object.fromEntries(lastSuppliers.map((r) => [r.stockItemId, r.supplier ?? ""]));
 
   return (
     <div className="space-y-5">
@@ -83,11 +140,30 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
           >
             {t.label}
             {t.key === "buy" && lowCount > 0 && <span className="ml-1.5 rounded-full bg-destructive px-1.5 text-xs text-white">{lowCount}</span>}
+            {t.key === "requests" && pendingCount > 0 && <span className="ml-1.5 rounded-full bg-destructive px-1.5 text-xs text-white">{pendingCount}</span>}
           </Link>
         ))}
       </nav>
 
-      {tab === "stock" && <StockManager items={items} isAdmin={canManage(me.role)} sections={sections} catalogNames={catalogNames} />}
+      {tab === "stock" && <StockRequests requests={requests} currentUserId={me.id} isResponsible={isResponsible} compact />}
+      {tab === "stock" && (
+        <StockManager
+          items={items}
+          isAdmin={canManage(me.role)}
+          sections={sections}
+          catalogNames={catalogNames}
+          suppliers={suppliers}
+          lastSupplier={lastSupplier}
+          approvalTypes={myApprovalTypes}
+          responsibleNames={responsibleNames}
+        />
+      )}
+      {tab === "requests" && (
+        <div className="grid gap-4 lg:grid-cols-[1fr_320px] lg:items-start">
+          <StockRequests requests={requests} currentUserId={me.id} isResponsible={isResponsible} />
+          <ApprovalSettings types={policy.approvalTypes} responsibleNames={responsibleNames} canEdit={isSuperAdmin(me.role)} />
+        </div>
+      )}
       {tab === "buy" && <BuyList items={items} />}
       {tab === "portions" && <Portions stock={new Map(items.map((i) => [i.id, i.quantity]))} />}
       {tab === "journal" && <Journal itemFilter={itemFilter} byId={byId} />}
@@ -266,6 +342,7 @@ async function Journal({ itemFilter, byId }: { itemFilter: string; byId: Map<str
                   <TableCell className="text-right tabular-nums">{formatQty(toNumber(m.balanceAfter), unit)}</TableCell>
                   <TableCell className="text-sm">
                     {m.userName && <span className="font-medium">{m.userName}</span>}
+                    {m.supplier && <span className="text-muted-foreground"> · поставщик: {m.supplier}</span>}
                     {m.userName && m.comment && " · "}
                     {m.orderId ? (
                       <Link href={`/admin/orders/${m.orderId}`} className="text-primary hover:underline">

@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { BellRing, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { StaffNotifyForm, type StaffNotifyValues } from "./staff-notify-form";
-import { createUser, deleteUser, updateUser } from "@/lib/actions/users";
+import { createUser, deleteUser, setStockResponsible, updateUser } from "@/lib/actions/users";
 import { formatDateTime } from "@/lib/format";
-import { ROLE_HINTS, ROLE_LABELS, assignableRoles, canManage, canManageStaff, type StaffRole } from "@/lib/roles";
+import { ROLE_HINTS, ROLE_LABELS, assignableRoles, canManage, canManageStaff, isSuperAdmin, type StaffRole } from "@/lib/roles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,6 +27,7 @@ export interface StaffRow {
   lastLoginAt: string | null;
   createdAt: string;
   notify: StaffNotifyValues;
+  stockResponsible: boolean;
 }
 
 export function UsersManager({
@@ -67,6 +68,7 @@ export function UsersManager({
                 {user.id === currentUserId && <Badge variant="secondary">это вы</Badge>}
                 <Badge variant={user.role === "ADMIN" ? "default" : user.role === "HALL_MANAGER" ? "secondary" : "outline"}>{ROLE_LABELS[user.role]}</Badge>
                 {!user.isActive && <Badge variant="warning">отключён</Badge>}
+                {user.stockResponsible && <Badge variant="success">отвечает за склад</Badge>}
               </p>
               <p className="text-xs text-muted-foreground">
                 {user.email} · последний вход: {user.lastLoginAt ? formatDateTime(user.lastLoginAt) : "ещё не входил"}
@@ -90,6 +92,21 @@ export function UsersManager({
                   <Pencil /> Изменить
                 </Button>
               </>
+            )}
+            {isSuperAdmin(currentRole) && canManage(user.role) && (
+              <label className="flex items-center gap-2 text-xs" title="Проводит списания и инвентаризацию сам и подтверждает заявки остальных">
+                <Switch
+                  checked={user.stockResponsible}
+                  onCheckedChange={async (on) => {
+                    const result = await setStockResponsible(user.id, on);
+                    if (!result.ok) toast.error(result.error);
+                    else toast.success(on ? `${user.name} отвечает за склад` : `${user.name} больше не отвечает за склад`);
+                    router.refresh();
+                  }}
+                  aria-label={`${user.name}: ответственный за склад`}
+                />
+                Склад
+              </label>
             )}
             {user.id !== currentUserId && canManageStaff(currentRole, user.role) && (
               <Button variant="ghost" size="sm" onClick={() => remove(user)} title="Удалить">

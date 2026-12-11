@@ -10,6 +10,7 @@ export type AuditSection =
   | "categories"
   | "promos"
   | "links"
+  | "export"
   | "stock"
   | "delivery"
   | "content"

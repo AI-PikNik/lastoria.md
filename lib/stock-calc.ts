@@ -134,6 +134,50 @@ export function suggestStockNames<T extends { name: string }>(
   return { existing, catalog, exact: items.find((i) => normalizeStockName(i.name) === q) ?? null };
 }
 
+/**
+ * Подсказки из ранее введённых значений (поставщики и т. п.). values — по
+ * свежести использования; пустой ввод — последние; иначе совпадения по
+ * части слова, сначала те, что начинаются с введённого. Точное совпадение
+ * не подсказываем — оно уже введено.
+ */
+export function suggestValues(query: string, values: string[], limit = 8): string[] {
+  const q = normalizeStockName(query);
+  // Дубли с разным регистром — оставляем самое свежее написание
+  const seen = new Map<string, string>();
+  for (const v of values) if (v.trim() && !seen.has(normalizeStockName(v))) seen.set(normalizeStockName(v), v.trim());
+  const unique = [...seen.values()];
+  if (!q) return unique.slice(0, limit);
+  const starts = unique.filter((v) => normalizeStockName(v).startsWith(q) && normalizeStockName(v) !== q);
+  const contains = unique.filter((v) => !normalizeStockName(v).startsWith(q) && normalizeStockName(v).includes(q));
+  return [...starts, ...contains].slice(0, limit);
+}
+
+/* ─────────────── Подтверждение складских операций ─────────────── */
+
+export type ManualStockOp = "RECEIPT" | "WRITE_OFF" | "INVENTORY";
+export const MANUAL_STOCK_OPS: ManualStockOp[] = ["RECEIPT", "WRITE_OFF", "INVENTORY"];
+
+export interface StockPolicy {
+  /** Ответственные за складской учёт (активные, с доступом к складу) */
+  responsibleIds: string[];
+  /** Какие операции остальных идут на подтверждение */
+  approvalTypes: ManualStockOp[];
+}
+
+/** Из настроек: только известные операции, без повторов */
+export function parseApprovalTypes(value: unknown): ManualStockOp[] {
+  if (!Array.isArray(value)) return [];
+  return MANUAL_STOCK_OPS.filter((op) => value.includes(op));
+}
+
+/**
+ * Нужна ли заявка: ответственный назначен, операция в списке, а сотрудник —
+ * не ответственный. Если ответственных нет, всё проводится сразу, как раньше.
+ */
+export function needsStockApproval(policy: StockPolicy, userId: string, type: ManualStockOp): boolean {
+  return policy.responsibleIds.length > 0 && policy.approvalTypes.includes(type) && !policy.responsibleIds.includes(userId);
+}
+
 /* ─────────────── Показ товара на сайте по складу ─────────────── */
 
 export interface AvailabilityProductInput {

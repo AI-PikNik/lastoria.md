@@ -208,7 +208,7 @@ export function ProductForm({
             <Field label="Старая цена, MDL (зачёркнутая, необязательно)" error={errors.oldPrice}>
               <Input type="number" min="0" step="0.01" inputMode="decimal" value={v.oldPrice} onChange={(e) => set("oldPrice", e.target.value)} />
             </Field>
-            <Field label="Артикул (SKU)">
+            <Field label="Артикул / код в 1С" hint="Попадает в выгрузку для учётной системы">
               <Input value={v.sku} onChange={(e) => set("sku", e.target.value)} />
             </Field>
             <Field label="Порядок в группе" hint="Остатки и расход ведутся на «Складе», расход — в блоке «Рецепт» ниже">

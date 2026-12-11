@@ -187,7 +187,7 @@ describe("QR-код", () => {
 describe("тексты акции по ссылке есть на всех языках", () => {
   it("ключи совпадают", () => {
     for (const messages of [ro, ru, en, it_] as unknown as Record<string, Record<string, string>>[]) {
-      expect(Object.keys(messages.promoLink).sort()).toEqual(["active", "close", "ended", "hint", "remaining"]);
+      expect(Object.keys(messages.promoLink).sort()).toEqual(["active", "close", "ended", "hint", "remaining", "used"]);
       for (const key of ["promoExhausted", "promoUsed"]) expect(messages.cart[key]).toContain("{name}");
       for (const key of ["priceChanged", "promoLimit", "promoUsed"]) expect(messages.validation[key]).toBeTruthy();
     }

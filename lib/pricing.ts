@@ -36,6 +36,8 @@ export interface CartPricingPromoInput {
   maxUses?: number | null;
   /** Один заказ на номер телефона */
   onePerPhone?: boolean;
+  /** Только по рекламной ссылке (активный переход), код вручную не действует */
+  linkOnly?: boolean;
 }
 
 export interface CartPricingItemResult extends CartPricingItemInput {

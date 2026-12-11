@@ -23,6 +23,7 @@ export default async function AdminUsersPage() {
       notifyNewOrders: true,
       notifyCancelled: true,
       notifyLowStock: true,
+      stockResponsible: true,
     },
   });
 
@@ -37,7 +38,8 @@ export default async function AdminUsersPage() {
           <strong>Администратор</strong> — полный доступ, очистка данных и учётки других администраторов.{" "}
           <strong>Менеджер зала</strong> — всё остальное: каталог, цены, склад, промо, настройки, сотрудники
           (кроме администраторов). <strong>Оператор</strong> — дашборд и заказы; склад ему недоступен, расход
-          списывается автоматически по рецептам.
+          списывается автоматически по рецептам. Переключатель <strong>«Склад»</strong> (назначает администратор) —
+          ответственный за складской учёт: списания и инвентаризацию остальных он подтверждает.
         </p>
       </div>
       <UsersManager

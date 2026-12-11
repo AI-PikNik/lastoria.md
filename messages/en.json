@@ -414,6 +414,7 @@
     "hint": "The discount is applied in the cart automatically.",
     "remaining": "Places left: {count}",
     "ended": "The “{name}” offer has ended",
-    "close": "Close"
+    "close": "Close",
+    "used": "This link has already been used for an order — the offer is no longer valid"
   }
 }

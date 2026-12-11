@@ -335,3 +335,39 @@ export async function notifyLowStock(
     }
   }
 }
+
+/**
+ * Личное сообщение конкретным сотрудникам (Telegram и e-mail из «Мои
+ * уведомления»): заявки склада ответственному, решение — автору заявки.
+ * text — HTML для Telegram (<b>, <i>), в письме теги убираются.
+ */
+export async function notifyUsers(userIds: string[], subject: string, text: string): Promise<void> {
+  if (userIds.length === 0) return;
+  const users = await prisma.user.findMany({
+    where: { id: { in: userIds }, isActive: true },
+    select: { telegramChatId: true, notifyEmail: true },
+  });
+  const chats = users.map((u) => u.telegramChatId).filter((c): c is string => !!c);
+  if (chats.length && telegramConfigured()) {
+    for (const chatId of chats) {
+      try {
+        await sendTelegramTo(chatId, text);
+      } catch (error) {
+        console.error("[notifications] telegram to staff failed:", error instanceof Error ? error.message : error);
+      }
+    }
+  }
+  const plain = text.replace(/<[^>]+>/g, "");
+  for (const email of users.map((u) => u.notifyEmail).filter((m): m is string => !!m)) {
+    try {
+      await getEmailProvider().send({
+        to: email,
+        subject: subject.slice(0, 150),
+        text: plain,
+        html: `<pre style="font-family: Arial, sans-serif; white-space: pre-wrap;">${text}</pre>`,
+      });
+    } catch (error) {
+      console.error("[notifications] email to staff failed:", error instanceof Error ? error.message : error);
+    }
+  }
+}

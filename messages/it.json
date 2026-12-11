@@ -414,6 +414,7 @@
     "hint": "Lo sconto si applica automaticamente nel carrello.",
     "remaining": "Posti rimasti: {count}",
     "ended": "L’offerta «{name}» è terminata",
-    "close": "Chiudi"
+    "close": "Chiudi",
+    "used": "Questo link è già stato usato per un ordine — l’offerta non è più valida"
   }
 }

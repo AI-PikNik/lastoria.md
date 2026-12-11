@@ -8,24 +8,29 @@ import { getCategoryOptions, getProductOptions } from "@/lib/admin-data";
 import { daysAgo, getLinkPromoOptions, linkPeriodClicks, promoOrderStats } from "@/lib/promo-links-data";
 import { PromoLinkForm } from "@/components/admin/promo-link-form";
 import { CopyLinkButton, LinkQr } from "@/components/admin/link-qr";
+import { LinkAnalyticsView } from "@/components/admin/link-analytics";
+import { linkAnalytics } from "@/lib/link-visits";
 
 export const metadata = { title: "Ссылка и QR-код" };
 
-export default async function PromoLinkPage({ params }: PageProps<"/admin/links/[id]">) {
+export default async function PromoLinkPage({ params, searchParams }: PageProps<"/admin/links/[id]">) {
   const { id } = await params;
+  const query = await searchParams;
+  const range = ["7", "30", "90", "all"].includes(String(query.period)) ? String(query.period) : "30";
   const link = await prisma.promoLink.findUnique({
     where: { id },
     include: { promo: { select: { id: true, name: true, code: true, maxUses: true, onePerPhone: true } } },
   });
   if (!link) notFound();
 
-  const [categories, products, promos, periods, days, promoStats] = await Promise.all([
+  const [categories, products, promos, periods, days, promoStats, analytics] = await Promise.all([
     getCategoryOptions(),
     getProductOptions(),
     getLinkPromoOptions(),
     linkPeriodClicks([link.id]),
     prisma.promoLinkDay.findMany({ where: { linkId: link.id, day: { gte: daysAgo(30) } }, orderBy: { day: "desc" } }),
     link.promo ? promoOrderStats(link.promo.id) : Promise.resolve(null),
+    linkAnalytics({ linkId: link.id, from: range === "all" ? undefined : daysAgo(Number(range)) }),
   ]);
   const period = periods.get(link.id) ?? { d7: 0, d30: 0 };
   const site = getSiteUrl();
@@ -76,7 +81,7 @@ export default async function PromoLinkPage({ params }: PageProps<"/admin/links/
           </section>
 
           <section className="space-y-3 rounded-xl border border-border bg-card p-4">
-            <h2 className="font-semibold">Переходы</h2>
+            <h2 className="font-semibold">Открытия ссылки</h2>
             <dl className="grid grid-cols-3 gap-2 text-center">
               {[
                 ["Всего", link.clicks],
@@ -104,8 +109,8 @@ export default async function PromoLinkPage({ params }: PageProps<"/admin/links/
               </ul>
             )}
             <p className="text-xs text-muted-foreground">
-              Считаются переходы людей: превью ссылок в соцсетях и мессенджерах (боты) не учитываются. Повторные
-              сканы одного человека считаются каждый раз.
+              Все открытия людьми, включая повторные; превью ссылок в соцсетях и мессенджерах (боты) не
+              учитываются. Уникальные переходы и заказы — в «Аналитике переходов» ниже.
             </p>
           </section>
 
@@ -129,6 +134,8 @@ export default async function PromoLinkPage({ params }: PageProps<"/admin/links/
           )}
         </aside>
       </div>
+
+      <LinkAnalyticsView data={analytics} period={range} basePath={`/admin/links/${link.id}`} />
     </div>
   );
 }

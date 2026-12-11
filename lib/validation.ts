@@ -174,6 +174,7 @@ export const promoSchema = z
     staffRoles: z.array(z.enum(["ADMIN", "HALL_MANAGER", "MANAGER"])).max(3).default(["ADMIN", "HALL_MANAGER", "MANAGER"]),
     maxUses: z.coerce.number().int("Лимит — целое число").min(1, "Лимит — от 1").max(1_000_000).nullable().optional(),
     onePerPhone: z.boolean().default(false),
+    linkOnly: z.boolean().default(false),
   })
   .refine((data) => data.endsAt > data.startsAt, {
     message: "Дата окончания должна быть позже даты начала",
@@ -186,6 +187,14 @@ export const promoSchema = z
   .refine((data) => data.type !== "PERCENT" || data.value <= 100, {
     message: "Процент скидки не может быть больше 100",
     path: ["value"],
+  })
+  .refine((data) => !data.linkOnly || !!data.code, {
+    message: "Для акции «только по ссылке» укажите промокод — он подставится из ссылки",
+    path: ["code"],
+  })
+  .refine((data) => !data.linkOnly || data.channel !== "STAFF", {
+    message: "Акция «только по ссылке» должна действовать на сайте",
+    path: ["linkOnly"],
   });
 
 export type PromoInput = z.infer<typeof promoSchema>;
@@ -572,12 +581,16 @@ export const stockItemSchema = z.object({
   initialQuantity: z.union([z.literal(""), z.null(), stockNumber]).optional().transform((v) => (v === "" || v == null ? null : v)),
   isActive: z.boolean().default(true),
   note: z.string().trim().max(300).optional().or(z.literal("")),
+  /** Код в учётной системе (1С) — для выгрузки */
+  externalCode: z.string().trim().max(60).optional().or(z.literal("")),
 });
 
 export const stockAdjustSchema = z.object({
   type: z.enum(["RECEIPT", "WRITE_OFF", "INVENTORY"]),
   amount: stockNumber,
   comment: z.string().trim().max(300).optional().or(z.literal("")),
+  /** Поставщик — для прихода */
+  supplier: z.string().trim().max(120).transform((v) => v.replace(/\s+/g, " ")).optional(),
 });
 
 export const recipeSchema = z.object({

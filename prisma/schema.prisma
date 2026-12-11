@@ -121,6 +121,8 @@ model User {
   notifyCancelled     Boolean   @default(false)
   /// «Пора закупить»: остаток на складе ниже минимума
   notifyLowStock      Boolean   @default(false)
+  /// Ответственный за складской учёт: проводит списания и инвентаризацию сам и подтверждает заявки остальных
+  stockResponsible    Boolean   @default(false)
   /// Одноразовая ссылка привязки Telegram через бота (/start <token>)
   telegramLinkToken   String?   @unique
   telegramLinkExpires DateTime?
@@ -190,6 +192,7 @@ model Product {
   sellBySlice  Boolean              @default(false)
   sliceCount   Int?
   slicePrice   Decimal?             @db.Decimal(10, 2)
+  /// Артикул — он же код товара в учётной системе (1С и т. п.) для выгрузки
   sku          String?
   sortOrder    Int                  @default(0)
   /// Устаревшее (до 0.8): остаток теперь на складе — StockItem + рецепт; поле не используется
@@ -257,6 +260,8 @@ model Promo {
   maxUses        Int?
   /// Один заказ с этой акцией на номер телефона
   onePerPhone    Boolean    @default(false)
+  /// Только по рекламной ссылке: код вручную не действует, один переход — одна покупка
+  linkOnly       Boolean    @default(false)
   links          PromoLink[]
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
@@ -294,6 +299,7 @@ model PromoLink {
   clicks      Int            @default(0)
   lastClickAt DateTime?
   days        PromoLinkDay[]
+  visits      PromoLinkVisit[]
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
@@ -310,6 +316,45 @@ model PromoLinkDay {
 
   @@id([linkId, day])
   @@map("promo_link_days")
+}
+
+enum LinkVisitStatus {
+  /// Перешёл, покупки ещё не было
+  ACTIVE
+  /// Оформил заказ — переход «погашен»
+  CONVERTED
+}
+
+/// Уникальный переход по рекламной ссылке: от первого клика до покупки
+model PromoLinkVisit {
+  id          String          @id @default(cuid())
+  linkId      String
+  link        PromoLink       @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  /// SHA-256 от ID клика площадки (fbclid, gclid, ttclid…) — сам ID не храним
+  clickKey    String?
+  /// Площадка: instagram, facebook, telegram, tiktok, google, qr, direct…
+  platform    String
+  /// Страна (ISO, по IP; сам IP не храним)
+  country     String?
+  /// mobile / tablet / desktop
+  device      String
+  /// android / ios / windows / macos / linux / other
+  os          String
+  locale      String
+  /// Повторные открытия этой же ссылки этим же посетителем до покупки
+  clicks      Int             @default(1)
+  status      LinkVisitStatus @default(ACTIVE)
+  orderId     String?         @unique
+  order       Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  convertedAt DateTime?
+  /// Открыли уже «погашенную» ссылку (переслали другому и т. п.)
+  reusedClicks Int            @default(0)
+  createdAt   DateTime        @default(now())
+  lastAt      DateTime        @default(now())
+
+  @@unique([linkId, clickKey])
+  @@index([linkId, createdAt])
+  @@map("promo_link_visits")
 }
 
 /// Город доставки (Кишинёв и любые другие из админки)
@@ -376,6 +421,8 @@ model Order {
   deliveryFee      Decimal         @default(0) @db.Decimal(10, 2)
   total            Decimal         @db.Decimal(10, 2)
   appliedPromos    Json            @default("[]")
+  /// Переход по рекламной ссылке, после которого оформлен заказ
+  linkVisit        PromoLinkVisit?
   source           OrderSource     @default(SITE)
   /// Кто оформил заказ в админке (для PHONE / IN_STORE)
   createdByName    String?
@@ -498,6 +545,8 @@ model Settings {
   receiptShiftMm      Float    @default(0)
   /// Товары, скрытые с сайта из-за склада (для сброса кеша сайта при изменении списка)
   stockHiddenProducts Json     @default("[]")
+  /// Какие операции склада от неответственных сотрудников идут на подтверждение: RECEIPT, WRITE_OFF, INVENTORY
+  stockApprovalTypes  Json     @default("[\"WRITE_OFF\",\"INVENTORY\"]")
   /// Уже выполненные разовые обновления данных (prisma/data-upgrades.ts)
   dataUpgrades        Json     @default("[]")
   updatedAt           DateTime @updatedAt
@@ -594,8 +643,11 @@ model StockItem {
   lowNotifiedAt DateTime?
   isActive     Boolean         @default(true)
   note         String?
+  /// Код в учётной системе (1С и т. п.) — для выгрузки
+  externalCode String?
   recipeLines  RecipeLine[]
   movements    StockMovement[]
+  requests     StockRequest[]
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 
@@ -631,12 +683,44 @@ model StockMovement {
   orderId      String?
   userName     String?
   comment      String?
+  /// Поставщик (для прихода)
+  supplier     String?
   createdAt    DateTime          @default(now())
 
   @@index([stockItemId, createdAt])
   @@index([orderId])
   @@index([createdAt])
   @@map("stock_movements")
+}
+
+enum StockRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Заявка на складскую операцию от сотрудника, который не отвечает за учёт: ждёт подтверждения ответственного
+model StockRequest {
+  id              String             @id @default(cuid())
+  stockItemId     String
+  stockItem       StockItem          @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+  type            StockMovementType
+  /// Приход/списание — количество; инвентаризация — фактический остаток
+  amount          Decimal            @db.Decimal(12, 3)
+  /// Остаток в момент заявки (для сравнения при подтверждении)
+  quantityAtRequest Decimal          @db.Decimal(12, 3)
+  comment         String?
+  supplier        String?
+  status          StockRequestStatus @default(PENDING)
+  requestedById   String?
+  requestedByName String
+  decidedByName   String?
+  decidedAt       DateTime?
+  decisionNote    String?
+  createdAt       DateTime           @default(now())
+
+  @@index([status, createdAt])
+  @@map("stock_requests")
 }
 
 /// Журнал действий сотрудников в админке: кто, когда, что сделал

@@ -39,6 +39,7 @@ const DEFAULT_SETTINGS: Omit<Settings, "updatedAt"> = {
   receiptFooter: null,
   receiptShiftMm: 0,
   stockHiddenProducts: [],
+  stockApprovalTypes: ["WRITE_OFF", "INVENTORY"],
 };
 
 /** Сырые настройки из БД (один запрос на рендер благодаря cache). */
