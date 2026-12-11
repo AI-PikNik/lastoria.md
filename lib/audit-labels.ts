@@ -5,6 +5,7 @@ export const AUDIT_SECTIONS = {
   products: "Товары",
   categories: "Группы товаров",
   promos: "Промо и скидки",
+  links: "Ссылки и QR",
   stock: "Склад",
   delivery: "Доставка",
   content: "Тексты, FAQ, заведения",
@@ -36,6 +37,8 @@ export function auditLink(section: string, action: string, entityId: string | nu
       return "/admin/categories";
     case "promos":
       return `/admin/promos/${entityId}`;
+    case "links":
+      return `/admin/links/${entityId}`;
     case "users":
     case "auth":
       return "/admin/users";

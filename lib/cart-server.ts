@@ -11,6 +11,7 @@ import { parseVariants } from "@/lib/variants";
 import type { LocalCartItem } from "@/lib/cart-types";
 import { imageFitFor, type ImageFit } from "@/lib/image-fit";
 import { getSiteAvailability } from "@/lib/site-availability";
+import { blockedPromos, isLimited, type PromoBlockReason } from "@/lib/promo-limits";
 
 export interface PricedCartLine {
   productId: string;
@@ -37,6 +38,8 @@ export interface PricedCart {
   removedProductIds: string[];
   /** Введённый промокод найден и действует */
   promoCodeValid: boolean | null;
+  /** Акции, которые подошли бы, но не применены: лимит исчерпан / номер уже участвовал */
+  blockedPromos: { id: string; name: string; reason: PromoBlockReason }[];
   requiresAgeConfirm: boolean;
 }
 
@@ -44,8 +47,8 @@ export interface PricedCart {
 export async function resolveCartPricing(
   items: LocalCartItem[],
   promoCode?: string | null,
-  /** staff — заказ из админки: роль сотрудника и выбранные им скидки */
-  options: { staff?: { role: string; promoIds: string[] } } = {}
+  /** staff — заказ из админки: роль сотрудника и выбранные им скидки; phone — для акций «один раз на номер» */
+  options: { staff?: { role: string; promoIds: string[] }; phone?: string | null } = {}
 ) {
   const safeItems = items.slice(0, 50);
   const products = safeItems.length
@@ -110,19 +113,36 @@ export async function resolveCartPricing(
   const promos = options.staff
     ? promosForStaff(allPromos, options.staff.role, options.staff.promoIds)
     : promosForCode(allPromos, promoCode);
-  const result = calculateCartPricing(pricingItems, promos, new Date());
+  const now = new Date();
+  let result = calculateCartPricing(pricingItems, promos, now);
+
+  // Лимиты акций проверяем только для тех, что реально дали скидку
+  const appliedIds = new Set(result.appliedPromos.map((p) => p.id));
+  const limitedApplied = promos.filter((p) => appliedIds.has(p.id) && isLimited(p));
+  const blocks = await blockedPromos(limitedApplied, options.phone);
+  const blocked = limitedApplied
+    .filter((p) => blocks.has(p.id))
+    .map((p) => ({ promo: p, reason: blocks.get(p.id)! }));
+  if (blocked.length > 0) {
+    result = calculateCartPricing(pricingItems, promos.filter((p) => !blocks.has(p.id)), now);
+  }
+  // Ограниченные акции в итоговом расчёте — при оформлении их лимит проверяется ещё раз под блокировкой
+  const finalIds = new Set(result.appliedPromos.map((p) => p.id));
+  const limitedPromos = promos.filter((p) => finalIds.has(p.id) && isLimited(p));
+
   const normalizedCode = promoCode?.trim().toUpperCase() || null;
   const promoCodeValid = normalizedCode
     ? allPromos.some((p) => p.code?.toUpperCase() === normalizedCode)
     : null;
 
-  return { productMap, validItems, result, removedProductIds, promoCodeValid };
+  return { productMap, validItems, result, removedProductIds, promoCodeValid, blocked, limitedPromos };
 }
 
 export async function buildPricedCart(
   items: LocalCartItem[],
   localeInput: string,
-  promoCode?: string | null
+  promoCode?: string | null,
+  phone?: string | null
 ): Promise<PricedCart> {
   const locale: AppLocale = isLocale(localeInput) ? localeInput : DEFAULT_LOCALE;
   if (!Array.isArray(items) || items.length === 0) {
@@ -134,12 +154,13 @@ export async function buildPricedCart(
       appliedPromos: [],
       removedProductIds: [],
       promoCodeValid: null,
+      blockedPromos: [],
       requiresAgeConfirm: false,
     };
   }
 
-  const { productMap, validItems, result, removedProductIds, promoCodeValid } =
-    await resolveCartPricing(items, promoCode);
+  const { productMap, validItems, result, removedProductIds, promoCodeValid, blocked } =
+    await resolveCartPricing(items, promoCode, { phone });
 
   const lines: PricedCartLine[] = result.items.map((item, index) => {
     const original = validItems[index];
@@ -175,6 +196,11 @@ export async function buildPricedCart(
     })),
     removedProductIds,
     promoCodeValid,
+    blockedPromos: blocked.map(({ promo, reason }) => ({
+      id: promo.id,
+      name: pickLocalized(promo.publicNames ?? {}, locale, promo.name),
+      reason,
+    })),
     requiresAgeConfirm: lines.some((l) => l.ageRestricted),
   };
 }

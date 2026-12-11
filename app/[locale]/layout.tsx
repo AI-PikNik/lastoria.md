@@ -13,6 +13,7 @@ import { CartProvider } from "@/components/cart/cart-context";
 import { AgeGateProvider } from "@/components/age-gate/age-gate-context";
 import { ConsentProvider } from "@/components/public/consent/consent-context";
 import { CookieBanner } from "@/components/public/consent/cookie-banner";
+import { PromoLinkBanner } from "@/components/public/promo-link-banner";
 import { ConsentedAnalytics } from "@/components/public/consent/consented-analytics";
 import { Header } from "@/components/public/header";
 import { Footer } from "@/components/public/footer";
@@ -59,6 +60,7 @@ const CLIENT_NAMESPACES = [
   "product",
   "cart",
   "checkout",
+  "promoLink",
   "validation",
   "order",
   "ageGate",
@@ -92,6 +94,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
             <CartProvider>
               <AgeGateProvider>
                 <Header locale={locale} settings={settings} />
+                <PromoLinkBanner />
                 <main id="main" className="flex-1 pb-24 lg:pb-0">
                   {children}
                 </main>

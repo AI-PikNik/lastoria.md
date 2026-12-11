@@ -15,6 +15,7 @@ import {
 import { PromoToggle } from "@/components/admin/promo-toggle";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { deletePromo } from "@/lib/actions/promos";
+import { countPromoUses } from "@/lib/promo-limits";
 
 const TYPE_LABELS: Record<string, string> = {
   PERCENT: "Процент",
@@ -30,7 +31,11 @@ const SCOPE_LABELS: Record<string, string> = {
 };
 
 export default async function AdminPromosPage() {
-  const promos = await prisma.promo.findMany({ orderBy: { createdAt: "desc" } });
+  const promos = await prisma.promo.findMany({
+    orderBy: { createdAt: "desc" },
+    include: { _count: { select: { links: true } } },
+  });
+  const uses = await countPromoUses(promos.map((p) => p.id));
   const now = new Date();
 
   return (
@@ -52,6 +57,7 @@ export default async function AdminPromosPage() {
               <TableHead>Тип / область</TableHead>
               <TableHead>Значение</TableHead>
               <TableHead>Период</TableHead>
+              <TableHead>Заказов</TableHead>
               <TableHead>Статус</TableHead>
               <TableHead className="text-right">Действия</TableHead>
             </TableRow>
@@ -59,6 +65,7 @@ export default async function AdminPromosPage() {
           <TableBody>
             {promos.map((promo) => {
               const expired = promo.endsAt < now;
+              const exhausted = promo.maxUses != null && (uses.get(promo.id) ?? 0) >= promo.maxUses;
               return (
                 <TableRow key={promo.id}>
                   <TableCell className="font-medium">
@@ -79,9 +86,17 @@ export default async function AdminPromosPage() {
                   <TableCell className="text-xs text-muted-foreground">
                     {formatDate(promo.startsAt)} — {formatDate(promo.endsAt)}
                   </TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">
+                    {uses.get(promo.id) ?? 0}
+                    {promo.maxUses != null && <span className="text-muted-foreground"> / {promo.maxUses}</span>}
+                    {promo.onePerPhone && <div className="text-xs text-muted-foreground">1 на номер</div>}
+                    {promo._count.links > 0 && (
+                      <div className="text-xs text-muted-foreground">ссылок: {promo._count.links}</div>
+                    )}
+                  </TableCell>
                   <TableCell>
-                    <Badge variant={promo.isActive && !expired ? "success" : "outline"}>
-                      {expired ? "Истекло" : promo.isActive ? "Активно" : "Выключено"}
+                    <Badge variant={promo.isActive && !expired && !exhausted ? "success" : "outline"}>
+                      {expired ? "Истекло" : exhausted ? "Лимит исчерпан" : promo.isActive ? "Активно" : "Выключено"}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
@@ -101,7 +116,7 @@ export default async function AdminPromosPage() {
             })}
             {promos.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
                   Промо ещё не созданы
                 </TableCell>
               </TableRow>

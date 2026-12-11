@@ -14,6 +14,7 @@ import { toNumber } from "@/lib/format";
 import { computeDeliveryFee } from "@/lib/delivery";
 import { pickLocalized, pickTranslation } from "@/lib/i18n/translate";
 import { parseVariants } from "@/lib/variants";
+import { lockAndCheckPromoLimits, PromoLimitError } from "@/lib/promo-limits";
 
 export interface CheckoutActionState {
   ok: boolean;
@@ -24,6 +25,8 @@ export interface CheckoutActionState {
   fieldErrors?: Record<string, string>;
   orderToken?: string;
   removedProducts?: boolean;
+  /** Сумма заказа изменилась — пересчитать корзину и показать новую сумму */
+  priceChanged?: boolean;
 }
 
 export async function createOrder(rawInput: unknown): Promise<CheckoutActionState> {
@@ -46,12 +49,19 @@ export async function createOrder(rawInput: unknown): Promise<CheckoutActionStat
   const input = parsed.data;
   const locale = input.locale;
 
-  const { productMap, validItems, result, removedProductIds } = await resolveCartPricing(
+  const { productMap, validItems, result, removedProductIds, limitedPromos } = await resolveCartPricing(
     input.items.map((i) => ({ productId: i.productId, variantKey: i.variantKey ?? null, qty: i.qty })),
-    input.promoCode
+    input.promoCode,
+    { phone: input.phone }
   );
 
   if (validItems.length === 0) return { ok: false, error: "validation.unavailable" };
+
+  // Сумма изменилась с момента показа (акция закончилась, номер уже участвовал,
+  // поменялись цены) — покупатель должен увидеть новую сумму до оформления
+  if (input.expectedTotal != null && Math.abs(input.expectedTotal - result.total) > 0.009) {
+    return { ok: false, error: "validation.priceChanged", priceChanged: true };
+  }
 
   // 18+: проверяем на сервере, клиентскую галочку нельзя обойти
   const hasRestricted = validItems.some((i) => isAgeRestricted(productMap.get(i.productId)!));
@@ -97,50 +107,67 @@ export async function createOrder(rawInput: unknown): Promise<CheckoutActionStat
 
   const total = Math.max(result.total + deliveryFee, 0);
 
-  const order = await prisma.order.create({
-    data: {
-      status: "PENDING_CONFIRMATION",
-      fulfillment: input.fulfillment,
-      paymentMethod: input.paymentMethod,
-      locale,
-      customerName: input.customerName,
-      phone: input.phone,
-      email: input.email || null,
-      ...addressColumns(input.fulfillment === "DELIVERY" ? input : null),
-      deliveryZoneId: zoneSnapshot?.id ?? null,
-      deliveryCityName: zoneSnapshot?.cityName ?? null,
-      deliveryZoneName: zoneSnapshot?.zoneName ?? null,
-      comment: input.comment || null,
-      ageConfirmed: hasRestricted && input.ageConfirmed,
-      subtotal: result.subtotal,
-      discountTotal: result.discountTotal,
-      deliveryFee,
-      total,
-      appliedPromos: result.appliedPromos as unknown as Prisma.InputJsonValue,
-      items: {
-        create: result.items.map((item, index) => {
-          const product = productMap.get(item.productId)!;
-          const original = validItems[index];
-          const variant = parseVariants(product.variants).find((v) => v.key === original.variantKey);
-          const { values } = pickTranslation(product.translations, locale, ["name"] as const);
-          return {
-            productId: item.productId,
-            nameSnapshot: values.name || product.slug,
-            variantSnapshot: variant
-              ? { key: variant.key, name: pickLocalized(variant.names, locale, variant.key) }
-              : undefined,
-            qty: item.qty,
-            unitPrice: item.unitPrice,
-            lineTotal: item.lineTotal,
-          };
-        }),
-      },
-      events: {
-        create: { fromStatus: null, toStatus: "PENDING_CONFIRMATION", actor: "CUSTOMER" },
-      },
+  const orderData = {
+    status: "PENDING_CONFIRMATION",
+    fulfillment: input.fulfillment,
+    paymentMethod: input.paymentMethod,
+    locale,
+    customerName: input.customerName,
+    phone: input.phone,
+    email: input.email || null,
+    ...addressColumns(input.fulfillment === "DELIVERY" ? input : null),
+    deliveryZoneId: zoneSnapshot?.id ?? null,
+    deliveryCityName: zoneSnapshot?.cityName ?? null,
+    deliveryZoneName: zoneSnapshot?.zoneName ?? null,
+    comment: input.comment || null,
+    ageConfirmed: hasRestricted && input.ageConfirmed,
+    subtotal: result.subtotal,
+    discountTotal: result.discountTotal,
+    deliveryFee,
+    total,
+    appliedPromos: result.appliedPromos as unknown as Prisma.InputJsonValue,
+    items: {
+      create: result.items.map((item, index) => {
+        const product = productMap.get(item.productId)!;
+        const original = validItems[index];
+        const variant = parseVariants(product.variants).find((v) => v.key === original.variantKey);
+        const { values } = pickTranslation(product.translations, locale, ["name"] as const);
+        return {
+          productId: item.productId,
+          nameSnapshot: values.name || product.slug,
+          variantSnapshot: variant
+            ? { key: variant.key, name: pickLocalized(variant.names, locale, variant.key) }
+            : undefined,
+          qty: item.qty,
+          unitPrice: item.unitPrice,
+          lineTotal: item.lineTotal,
+        };
+      }),
     },
-    include: { items: true },
-  });
+    events: {
+      create: { fromStatus: null, toStatus: "PENDING_CONFIRMATION" as const, actor: "CUSTOMER" as const },
+    },
+  } satisfies Prisma.OrderCreateInput;
+
+  let order;
+  try {
+    order =
+      limitedPromos.length > 0
+        ? // Акция с лимитом: проверка и создание заказа под блокировкой строки промо
+          await prisma.$transaction(
+            async (tx) => {
+              await lockAndCheckPromoLimits(tx, limitedPromos, input.phone);
+              return tx.order.create({ data: orderData, include: { items: true } });
+            },
+            { maxWait: 10_000, timeout: 20_000 }
+          )
+        : await prisma.order.create({ data: orderData, include: { items: true } });
+  } catch (error) {
+    if (error instanceof PromoLimitError) {
+      return { ok: false, error: error.reason === "used" ? "validation.promoUsed" : "validation.promoLimit", priceChanged: true };
+    }
+    throw error;
+  }
 
   await notifyNewOrder(order);
 

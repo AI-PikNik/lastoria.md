@@ -1,6 +1,6 @@
 {
   "name": "lastoria.md",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "private": true,
   "scripts": {
     "predev": "prisma generate",
@@ -42,6 +42,7 @@
     "next-sitemap": "^4.2.3",
     "nodemailer": "^10.6.1",
     "pg": "^8.23.0",
+    "qrcode-generator": "2.0.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-markdown": "^10.1.0",

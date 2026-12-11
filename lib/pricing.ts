@@ -32,6 +32,10 @@ export interface CartPricingPromoInput {
   channel?: PromoChannelValue;
   /** Кто может выбрать вручную в админке */
   staffRoles?: string[];
+  /** Лимит заказов с акцией (null — без лимита) */
+  maxUses?: number | null;
+  /** Один заказ на номер телефона */
+  onePerPhone?: boolean;
 }
 
 export interface CartPricingItemResult extends CartPricingItemInput {

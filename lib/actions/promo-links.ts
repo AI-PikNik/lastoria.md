@@ -1,0 +1,95 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/auth-guard";
+import { audit } from "@/lib/audit";
+import { flattenZodError, promoLinkSchema } from "@/lib/validation";
+import type { ActionResult } from "@/lib/action-result";
+
+function parseLinkForm(formData: FormData) {
+  return promoLinkSchema.safeParse({
+    name: formData.get("name"),
+    slug: formData.get("slug"),
+    target: formData.get("target") || "MENU",
+    targetId: formData.get("targetId") || "",
+    locale: formData.get("locale") || "",
+    promoId: formData.get("promoId") || "",
+    utmSource: formData.get("utmSource") || "",
+    utmMedium: formData.get("utmMedium") || "",
+    utmCampaign: formData.get("utmCampaign") || "",
+    isActive: formData.get("isActive") === "on",
+  });
+}
+
+/** Привязать можно только акцию с промокодом, которая действует на сайте */
+async function checkPromo(promoId: string | null): Promise<string | null> {
+  if (!promoId) return null;
+  const promo = await prisma.promo.findUnique({ where: { id: promoId }, select: { code: true, channel: true } });
+  if (!promo) return "Акция не найдена";
+  if (!promo.code) return "У акции нет промокода — она и так применяется всем автоматически";
+  if (promo.channel === "STAFF") return "Акция «только админка» на сайте не действует";
+  return null;
+}
+
+function done(id?: string) {
+  revalidatePath("/admin/links");
+  if (id) revalidatePath(`/admin/links/${id}`);
+}
+
+export async function createPromoLink(formData: FormData): Promise<ActionResult> {
+  const me = await requireAdmin();
+  const parsed = parseLinkForm(formData);
+  if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
+  const data = parsed.data;
+
+  if (await prisma.promoLink.findUnique({ where: { slug: data.slug } })) {
+    return { ok: false, fieldErrors: { slug: "Такое имя ссылки уже занято" } };
+  }
+  const promoError = await checkPromo(data.promoId);
+  if (promoError) return { ok: false, error: promoError, fieldErrors: { promoId: promoError } };
+
+  const link = await prisma.promoLink.create({ data });
+  await audit(me, { section: "links", action: "create", summary: `Создана ссылка «${data.name}» (/go/${data.slug})`, entityId: link.id });
+  done();
+  return { ok: true, id: link.id };
+}
+
+export async function updatePromoLink(id: string, formData: FormData): Promise<ActionResult> {
+  const me = await requireAdmin();
+  const parsed = parseLinkForm(formData);
+  if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
+  const data = parsed.data;
+
+  const current = await prisma.promoLink.findUnique({ where: { id } });
+  if (!current) return { ok: false, error: "Ссылка не найдена" };
+  if (data.slug !== current.slug && (await prisma.promoLink.findUnique({ where: { slug: data.slug } }))) {
+    return { ok: false, fieldErrors: { slug: "Такое имя ссылки уже занято" } };
+  }
+  const promoError = await checkPromo(data.promoId);
+  if (promoError) return { ok: false, error: promoError, fieldErrors: { promoId: promoError } };
+
+  await prisma.promoLink.update({ where: { id }, data });
+  const renamed = data.slug !== current.slug ? ` (адрес изменён: /go/${current.slug} → /go/${data.slug})` : "";
+  await audit(me, { section: "links", action: "update", summary: `Изменена ссылка «${data.name}»${renamed}`, entityId: id });
+  done(id);
+  return { ok: true, id };
+}
+
+export async function togglePromoLink(id: string, isActive: boolean): Promise<ActionResult> {
+  const me = await requireAdmin();
+  const link = await prisma.promoLink.update({ where: { id }, data: { isActive } });
+  await audit(me, { section: "links", action: "update", summary: `Ссылка «${link.name}» ${isActive ? "включена" : "выключена"}`, entityId: id });
+  done(id);
+  return { ok: true };
+}
+
+export async function deletePromoLink(id: string): Promise<ActionResult> {
+  const me = await requireAdmin();
+  const link = await prisma.promoLink.findUnique({ where: { id } });
+  if (!link) return { ok: true };
+  await prisma.promoLink.delete({ where: { id } });
+  await audit(me, { section: "links", action: "delete", summary: `Удалена ссылка «${link.name}» (/go/${link.slug}, переходов: ${link.clicks})`, entityId: id });
+  done();
+  return { ok: true };
+}

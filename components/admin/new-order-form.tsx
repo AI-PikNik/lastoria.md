@@ -93,7 +93,9 @@ export function NewOrderForm({
       try {
         const result = await previewStaffOrder(
           lines.map((l) => ({ productId: l.productId, variantKey: l.variantKey, qty: l.qty, isSlice: l.isSlice })),
-          promoIds
+          promoIds,
+          // Номер нужен для акций «один раз на номер»; неполный номер не отправляем
+          isValidMoldovanPhone(phone) ? phone : null
         );
         if (!cancelled) setPricing(result);
       } finally {
@@ -104,7 +106,7 @@ export function NewOrderForm({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [lines, promoIds]);
+  }, [lines, promoIds, phone]);
 
   // Постоянный клиент: имя и последний адрес по номеру телефона
   React.useEffect(() => {
@@ -420,7 +422,7 @@ export function NewOrderForm({
                 );
               })}
             </div>
-            {promoIds.length > 0 && pricing && pricing.discountTotal === 0 && (
+            {promoIds.length > 0 && pricing && pricing.discountTotal === 0 && pricing.blockedNotes.length === 0 && (
               <p className="text-xs text-muted-foreground">Скидка не подходит к составу заказа (товары, группы или минимальная сумма).</p>
             )}
             {promoIds.length > 1 && (
@@ -429,6 +431,11 @@ export function NewOrderForm({
           </div>
         )}
 
+        {pricing && pricing.blockedNotes.length > 0 && (
+          <p role="status" className="rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-sm">
+            Не применено: {pricing.blockedNotes.join("; ")}
+          </p>
+        )}
         <dl className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm">
           {pricing && pricing.discountTotal > 0 && (
             <>

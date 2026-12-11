@@ -17,6 +17,7 @@ import { notifyNewOrder, orderNumber } from "@/lib/notifications";
 import { audit } from "@/lib/audit";
 import { syncOrderStock } from "@/lib/stock";
 import { guestPhone } from "@/lib/staff-order-utils";
+import { lockAndCheckPromoLimits, PromoLimitError } from "@/lib/promo-limits";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
 type StaffItem = { productId: string; variantKey?: string | null; qty: number; isSlice?: boolean };
@@ -35,6 +36,8 @@ export interface StaffPricing {
   discountTotal: number;
   total: number;
   promoNames: string[];
+  /** Акции, не применённые из-за лимита: «Название — лимит исчерпан» */
+  blockedNotes: string[];
   requiresAgeCheck: boolean;
   /** Позиции, которые больше нельзя продать (скрыты/удалены) */
   unavailable: number;
@@ -44,14 +47,14 @@ export interface StaffPricing {
  * Расчёт заказа из админки: целые товары — с теми же акциями, что на сайте
  * (включая позиции «только в зале»), куски пиццы — по цене куска, без акций.
  */
-async function priceStaffItems(items: StaffItem[], staff: { role: string; promoIds: string[] }) {
+async function priceStaffItems(items: StaffItem[], staff: { role: string; promoIds: string[] }, phone?: string | null) {
   const whole = items.filter((i) => !i.isSlice);
   const slices = items.filter((i) => i.isSlice);
 
-  const { productMap, validItems, result, removedProductIds } = await resolveCartPricing(
+  const { productMap, validItems, result, removedProductIds, blocked, limitedPromos } = await resolveCartPricing(
     whole.map((i) => ({ productId: i.productId, variantKey: i.variantKey ?? null, qty: i.qty })),
     null,
-    { staff }
+    { staff, phone }
   );
 
   const sliceProducts = slices.length
@@ -107,18 +110,21 @@ async function priceStaffItems(items: StaffItem[], staff: { role: string; promoI
     discountTotal: result.discountTotal,
     total: Math.round((result.total + slicesTotal) * 100) / 100,
     appliedPromos: result.appliedPromos,
+    blockedNotes: blocked.map(({ promo, reason }) => `${promo.name} — ${reason === "used" ? "этот номер уже участвовал" : "лимит исчерпан"}`),
+    limitedPromos,
     requiresAgeCheck: lines.some((l) => l.ageRestricted),
     unavailable,
   };
 }
 
 /** Предварительный расчёт для экрана «Новый заказ» */
-export async function previewStaffOrder(items: StaffItem[], promoIds: string[] = []): Promise<StaffPricing> {
+export async function previewStaffOrder(items: StaffItem[], promoIds: string[] = [], rawPhone?: string | null): Promise<StaffPricing> {
   const me = await requireStaff();
-  const priced = await priceStaffItems(Array.isArray(items) ? items.slice(0, 50) : [], {
-    role: me.role,
-    promoIds: Array.isArray(promoIds) ? promoIds.slice(0, 10).map(String) : [],
-  });
+  const priced = await priceStaffItems(
+    Array.isArray(items) ? items.slice(0, 50) : [],
+    { role: me.role, promoIds: Array.isArray(promoIds) ? promoIds.slice(0, 10).map(String) : [] },
+    normalizeMoldovanPhone(String(rawPhone ?? ""))
+  );
   return {
     lines: priced.lines.map((l) => ({
       name: l.variant ? `${l.name} (${l.variant.name})` : l.name,
@@ -131,6 +137,7 @@ export async function previewStaffOrder(items: StaffItem[], promoIds: string[] =
     discountTotal: priced.discountTotal,
     total: priced.total,
     promoNames: priced.appliedPromos.map((p) => p.name),
+    blockedNotes: priced.blockedNotes,
     requiresAgeCheck: priced.requiresAgeCheck,
     unavailable: priced.unavailable,
   };
@@ -185,7 +192,8 @@ export async function createStaffOrder(raw: StaffOrderInput): Promise<StaffOrder
     return { ok: false, error: "Куски пиццы продаются только в зале (источник «На месте»)" };
   }
 
-  const priced = await priceStaffItems(input.items, { role: staff.role, promoIds: input.promoIds });
+  const phone = input.phone ? normalizeMoldovanPhone(input.phone)! : guestPhone();
+  const priced = await priceStaffItems(input.items, { role: staff.role, promoIds: input.promoIds }, phone);
   if (priced.lines.length === 0) return { ok: false, error: "Товары недоступны — обновите страницу" };
   if (priced.unavailable > 0) return { ok: false, error: "Часть товаров недоступна — обновите страницу" };
   if (priced.requiresAgeCheck && !input.ageChecked) {
@@ -211,56 +219,75 @@ export async function createStaffOrder(raw: StaffOrderInput): Promise<StaffOrder
     if (input.deliveryFee != null) deliveryFee = input.deliveryFee;
   }
 
-  const phone = input.phone ? normalizeMoldovanPhone(input.phone)! : guestPhone();
   const customerName = (input.customerName ?? "").trim() || "Гость в зале";
   const confirmed = input.confirm;
   const now = new Date();
   const sourceNote = input.source === "PHONE" ? "по телефону" : "в зале";
 
-  const order = await prisma.order.create({
-    data: {
-      status: confirmed ? "CONFIRMED" : "PENDING_CONFIRMATION",
-      confirmedAt: confirmed ? now : null,
-      fulfillment: input.fulfillment,
-      paymentMethod: input.paymentMethod,
-      locale: "ru",
-      source: input.source,
-      createdByName: staff.name,
-      customerName,
-      phone,
-      ...addressColumns(input.fulfillment === "DELIVERY" ? input : null),
-      deliveryZoneId: zone?.id ?? null,
-      deliveryCityName: zone?.cityName ?? null,
-      deliveryZoneName: zone?.zoneName ?? null,
-      comment: input.comment || null,
-      ageConfirmed: priced.requiresAgeCheck && input.ageChecked,
-      subtotal: priced.subtotal,
-      discountTotal: priced.discountTotal,
-      deliveryFee,
-      total: Math.max(priced.total + deliveryFee, 0),
-      appliedPromos: priced.appliedPromos as unknown as Prisma.InputJsonValue,
-      items: {
-        create: priced.lines.map((l) => ({
-          productId: l.productId,
-          nameSnapshot: l.name,
-          variantSnapshot: l.variant ?? undefined,
-          isSlice: l.isSlice,
-          qty: l.qty,
-          unitPrice: l.unitPrice,
-          lineTotal: l.lineTotal,
-        })),
-      },
-      events: {
-        create: [
-          { fromStatus: null, toStatus: "PENDING_CONFIRMATION", actor: "ADMIN", note: `Оформлен ${sourceNote}: ${staff.name}`, createdAt: now },
-          ...(confirmed
-            ? [{ fromStatus: "PENDING_CONFIRMATION" as const, toStatus: "CONFIRMED" as const, actor: "ADMIN" as const, note: `Подтверждён при оформлении: ${staff.name}`, createdAt: new Date(now.getTime() + 1) }]
-            : []),
-        ],
-      },
+  const orderData = {
+    status: confirmed ? "CONFIRMED" : "PENDING_CONFIRMATION",
+    confirmedAt: confirmed ? now : null,
+    fulfillment: input.fulfillment,
+    paymentMethod: input.paymentMethod,
+    locale: "ru",
+    source: input.source,
+    createdByName: staff.name,
+    customerName,
+    phone,
+    ...addressColumns(input.fulfillment === "DELIVERY" ? input : null),
+    deliveryZoneId: zone?.id ?? null,
+    deliveryCityName: zone?.cityName ?? null,
+    deliveryZoneName: zone?.zoneName ?? null,
+    comment: input.comment || null,
+    ageConfirmed: priced.requiresAgeCheck && input.ageChecked,
+    subtotal: priced.subtotal,
+    discountTotal: priced.discountTotal,
+    deliveryFee,
+    total: Math.max(priced.total + deliveryFee, 0),
+    appliedPromos: priced.appliedPromos as unknown as Prisma.InputJsonValue,
+    items: {
+      create: priced.lines.map((l) => ({
+        productId: l.productId,
+        nameSnapshot: l.name,
+        variantSnapshot: l.variant ?? undefined,
+        isSlice: l.isSlice,
+        qty: l.qty,
+        unitPrice: l.unitPrice,
+        lineTotal: l.lineTotal,
+      })),
     },
-    include: { items: true },
-  });
+    events: {
+      create: [
+        { fromStatus: null, toStatus: "PENDING_CONFIRMATION", actor: "ADMIN", note: `Оформлен ${sourceNote}: ${staff.name}`, createdAt: now },
+        ...(confirmed
+          ? [{ fromStatus: "PENDING_CONFIRMATION" as const, toStatus: "CONFIRMED" as const, actor: "ADMIN" as const, note: `Подтверждён при оформлении: ${staff.name}`, createdAt: new Date(now.getTime() + 1) }]
+          : []),
+      ],
+    },
+  } satisfies Prisma.OrderCreateInput;
+
+  let order;
+  try {
+    order =
+      priced.limitedPromos.length > 0
+        ? // Акция с лимитом: проверка и создание под блокировкой строки промо
+          await prisma.$transaction(
+            async (tx) => {
+              await lockAndCheckPromoLimits(tx, priced.limitedPromos, phone);
+              return tx.order.create({ data: orderData, include: { items: true } });
+            },
+            { maxWait: 10_000, timeout: 20_000 }
+          )
+        : await prisma.order.create({ data: orderData, include: { items: true } });
+  } catch (error) {
+    if (error instanceof PromoLimitError) {
+      return {
+        ok: false,
+        error: error.reason === "used" ? "Этот номер уже воспользовался акцией — обновите расчёт" : "Лимит акции исчерпан — обновите расчёт",
+      };
+    }
+    throw error;
+  }
 
   if (confirmed) await syncOrderStock(order.id, staff.name);
   await audit(staff, {

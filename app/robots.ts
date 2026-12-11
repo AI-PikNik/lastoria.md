@@ -5,7 +5,7 @@ import { LOCALES, DEFAULT_LOCALE } from "@/lib/i18n/locales";
 const PRIVATE = ["/cart", "/checkout", "/order"];
 
 export default function robots(): MetadataRoute.Robots {
-  const disallow = ["/admin", "/api"];
+  const disallow = ["/admin", "/api", "/go/"];
   for (const locale of LOCALES) {
     for (const path of PRIVATE) disallow.push(locale === DEFAULT_LOCALE ? path : `/${locale}${path}`);
   }

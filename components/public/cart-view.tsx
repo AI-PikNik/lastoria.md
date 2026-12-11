@@ -5,6 +5,7 @@ import { ProductPhoto } from "./product-photo";
 import { useLocale, useTranslations } from "next-intl";
 import { Minus, Plus, Tag, Trash2 } from "lucide-react";
 import { Link } from "@/i18n/navigation";
+import { PromoNotices } from "./promo-notices";
 import { useCart } from "@/components/cart/cart-context";
 import { usePricedCart } from "@/components/cart/use-priced-cart";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -133,6 +134,8 @@ export function CartView({ minOrderAmount }: { minOrderAmount: number }) {
             {t("codeInvalid")}
           </p>
         )}
+
+        <PromoNotices data={data} />
 
         <dl className="space-y-2 text-[0.95rem]">
           <div className="flex justify-between">

@@ -151,7 +151,9 @@
     "promoCode": "Codice promozionale",
     "applyCode": "Applica",
     "codeInvalid": "Il codice non è valido o è scaduto",
-    "belowMin": "L'ordine minimo è {amount}. Aggiungi qualcos'altro dal menù."
+    "belowMin": "L'ordine minimo è {amount}. Aggiungi qualcos'altro dal menù.",
+    "promoExhausted": "L’offerta «{name}» è terminata: tutti i posti sono esauriti",
+    "promoUsed": "Hai già usufruito dell’offerta «{name}» con questo numero di telefono"
   },
   "checkout": {
     "title": "Completa l'ordine",
@@ -209,7 +211,10 @@
     "checkForm": "Controlla i dati del modulo",
     "generic": "Si è verificato un errore. Riprova.",
     "streetRequired": "Indica la via",
-    "houseRequired": "Indica il numero civico"
+    "houseRequired": "Indica il numero civico",
+    "priceChanged": "Il totale dell’ordine è cambiato. Controlla il totale e invia di nuovo l’ordine.",
+    "promoLimit": "L’offerta è appena terminata: tutti i posti sono esauriti. Controlla il nuovo totale.",
+    "promoUsed": "Questo numero di telefono ha già usufruito dell’offerta. Controlla il nuovo totale."
   },
   "order": {
     "title": "Ordine n. {number}",
@@ -403,5 +408,12 @@
     "entrance": "scala",
     "floor": "piano",
     "intercom": "citofono"
+  },
+  "promoLink": {
+    "active": "Offerta «{name}» attivata",
+    "hint": "Lo sconto si applica automaticamente nel carrello.",
+    "remaining": "Posti rimasti: {count}",
+    "ended": "L’offerta «{name}» è terminata",
+    "close": "Chiudi"
   }
 }

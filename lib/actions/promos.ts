@@ -59,6 +59,8 @@ function parsePromoForm(formData: FormData) {
     stackable: formData.get("stackable") === "on",
     channel: formData.get("channel") || "ALL",
     staffRoles: formData.getAll("staffRoles").map(String),
+    maxUses: formData.get("maxUses") || null,
+    onePerPhone: formData.get("onePerPhone") === "on",
   });
 }
 
@@ -79,6 +81,7 @@ export async function createPromo(formData: FormData): Promise<ActionResult> {
       ...parsed.data,
       code: parsed.data.code || null,
       minOrderAmount: parsed.data.minOrderAmount ?? null,
+      maxUses: parsed.data.maxUses ?? null,
       targetIds: parsed.data.targetIds as unknown as Prisma.InputJsonValue,
       publicNames: parsed.data.publicNames as unknown as Prisma.InputJsonValue,
       staffRoles: parsed.data.staffRoles as unknown as Prisma.InputJsonValue,
@@ -111,6 +114,7 @@ export async function updatePromo(id: string, formData: FormData): Promise<Actio
       ...parsed.data,
       code: parsed.data.code || null,
       minOrderAmount: parsed.data.minOrderAmount ?? null,
+      maxUses: parsed.data.maxUses ?? null,
       targetIds: parsed.data.targetIds as unknown as Prisma.InputJsonValue,
       publicNames: parsed.data.publicNames as unknown as Prisma.InputJsonValue,
       staffRoles: parsed.data.staffRoles as unknown as Prisma.InputJsonValue,

@@ -42,6 +42,8 @@ interface PromoData {
   stackable: boolean;
   channel: string;
   staffRoles: string[];
+  maxUses: number | null;
+  onePerPhone: boolean;
 }
 
 const STAFF_ROLE_OPTIONS = [
@@ -197,6 +199,23 @@ export function PromoForm({
           <DateTimeField name="startsAt" label="Начало действия" defaultValue={promo?.startsAt} presets="start" error={errors.startsAt} />
           <DateTimeField name="endsAt" label="Окончание действия" defaultValue={promo?.endsAt} presets="end" error={errors.endsAt} />
         </div>
+
+        <fieldset className="space-y-3 rounded-lg border-2 border-border-strong p-3">
+          <legend className="px-1 text-sm font-semibold">Ограничение участников</legend>
+          <div>
+            <Label htmlFor="maxUses">Лимит заказов с этой акцией (необязательно)</Label>
+            <Input id="maxUses" name="maxUses" type="number" min={1} step={1} inputMode="numeric" defaultValue={promo?.maxUses ?? ""} placeholder="Без лимита" />
+            {errors.maxUses && <p className="mt-1 text-xs text-destructive">{errors.maxUses}</p>}
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="onePerPhone" className="font-normal">Один заказ на номер телефона</Label>
+            <Switch id="onePerPhone" name="onePerPhone" defaultChecked={promo?.onePerPhone ?? false} />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Лимит 100 + «один на номер» = скидку получат первые 100 человек. Отменённые заказы место освобождают.
+            Когда лимит исчерпан, акция перестаёт применяться — даже если ссылку или промокод получит 101-й человек.
+          </p>
+        </fieldset>
 
         <div className="flex items-center justify-between">
           <Label htmlFor="isActive" className="font-normal">Активно</Label>

@@ -151,7 +151,9 @@
     "promoCode": "Cod promoțional",
     "applyCode": "Aplică",
     "codeInvalid": "Codul nu este valabil sau a expirat",
-    "belowMin": "Comanda minimă — {amount}. Adaugă încă ceva din meniu."
+    "belowMin": "Comanda minimă — {amount}. Adaugă încă ceva din meniu.",
+    "promoExhausted": "Oferta „{name}” s-a încheiat: toate locurile au fost ocupate",
+    "promoUsed": "Ați beneficiat deja de oferta „{name}” cu acest număr de telefon"
   },
   "checkout": {
     "title": "Plasarea comenzii",
@@ -209,7 +211,10 @@
     "checkForm": "Verifică datele din formular",
     "generic": "A apărut o eroare. Încearcă din nou.",
     "streetRequired": "Indicați strada",
-    "houseRequired": "Indicați numărul casei"
+    "houseRequired": "Indicați numărul casei",
+    "priceChanged": "Suma comenzii s-a schimbat. Verificați totalul și trimiteți comanda din nou.",
+    "promoLimit": "Oferta s-a încheiat chiar acum: toate locurile au fost ocupate. Verificați noul total.",
+    "promoUsed": "Ați beneficiat deja de această ofertă cu acest număr de telefon. Verificați noul total."
   },
   "order": {
     "title": "Comanda nr. {number}",
@@ -403,5 +408,12 @@
     "entrance": "scara",
     "floor": "etaj",
     "intercom": "interfon"
+  },
+  "promoLink": {
+    "active": "Oferta „{name}” este activată",
+    "hint": "Reducerea se aplică automat în coș.",
+    "remaining": "Locuri rămase: {count}",
+    "ended": "Oferta „{name}” s-a încheiat",
+    "close": "Închide"
   }
 }

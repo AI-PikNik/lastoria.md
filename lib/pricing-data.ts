@@ -28,6 +28,8 @@ function toPromoInput(promo: Awaited<ReturnType<typeof prisma.promo.findMany>>[n
     stackable: promo.stackable,
     channel: promo.channel,
     staffRoles: Array.isArray(promo.staffRoles) ? (promo.staffRoles as string[]) : [],
+    maxUses: promo.maxUses,
+    onePerPhone: promo.onePerPhone,
   };
 }
 

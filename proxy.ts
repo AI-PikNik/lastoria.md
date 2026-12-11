@@ -32,5 +32,5 @@ export default function proxy(request: NextRequest) {
 export const config = {
   // Всё, кроме админки, API, служебных файлов Next.js, загрузок и файлов с точкой
   // (sitemap.xml, robots.txt, llms.txt, manifest.webmanifest, картинки)
-  matcher: ["/((?!api|admin|_next|_vercel|uploads|brand|.*\\..*).*)"],
+  matcher: ["/((?!api|admin|go/|_next|_vercel|uploads|brand|.*\\..*).*)"],
 };

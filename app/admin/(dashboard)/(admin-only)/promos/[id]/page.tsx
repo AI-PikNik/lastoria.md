@@ -40,6 +40,8 @@ export default async function EditPromoPage({
           stackable: promo.stackable,
           channel: promo.channel,
           staffRoles: Array.isArray(promo.staffRoles) ? (promo.staffRoles as string[]) : [],
+          maxUses: promo.maxUses,
+          onePerPhone: promo.onePerPhone,
         }}
       />
     </div>

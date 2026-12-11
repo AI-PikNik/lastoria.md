@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Bike, Check, Store } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
+import { PromoNotices } from "./promo-notices";
 import { useCart } from "@/components/cart/cart-context";
 import { usePricedCart } from "@/components/cart/use-priced-cart";
 import { createOrder } from "@/lib/actions/checkout";
@@ -37,7 +38,9 @@ export function CheckoutForm({
   const locale = useLocale() as AppLocale;
   const router = useRouter();
   const { items, promoCode, clear, hydrated } = useCart();
-  const { data } = usePricedCart();
+  const [phone, setPhone] = React.useState("");
+  // Телефон в расчёте — для акций «один раз на номер» (неполный номер не отправляем)
+  const { data, refresh } = usePricedCart({ phone: isValidMoldovanPhone(phone) ? phone : null });
 
   const deliveryAvailable = cities.length > 0;
   const [fulfillment, setFulfillment] = React.useState<Fulfillment>(deliveryAvailable ? "DELIVERY" : "PICKUP");
@@ -45,7 +48,6 @@ export function CheckoutForm({
   const [zoneId, setZoneId] = React.useState("");
   const [payment, setPayment] = React.useState<Payment>("CASH");
   const [ageConfirmed, setAgeConfirmed] = React.useState(false);
-  const [phone, setPhone] = React.useState("");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
@@ -101,6 +103,8 @@ export function CheckoutForm({
       ageConfirmed,
       promoCode,
       items,
+      // Сумма, которую видит покупатель: если на сервере выйдет другая — заказ не оформится
+      expectedTotal: data?.total,
     });
 
     if (!result.ok || !result.orderToken) {
@@ -108,6 +112,7 @@ export function CheckoutForm({
       setErrors(result.fieldErrors ?? {});
       setFormError(result.error ?? "validation.generic");
       toast.error(msg(result.error ?? "validation.generic", result.errorValues));
+      if (result.priceChanged) refresh();
       return;
     }
 
@@ -286,6 +291,7 @@ export function CheckoutForm({
             </li>
           ))}
         </ul>
+        <PromoNotices data={data} />
         <dl className="space-y-1.5 border-t border-border-strong/50 pt-3 text-[0.95rem]">
           <div className="flex justify-between">
             <dt>{t("items")}</dt>

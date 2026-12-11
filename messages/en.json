@@ -151,7 +151,9 @@
     "promoCode": "Promo code",
     "applyCode": "Apply",
     "codeInvalid": "The code is invalid or has expired",
-    "belowMin": "Minimum order is {amount}. Add something else from the menu."
+    "belowMin": "Minimum order is {amount}. Add something else from the menu.",
+    "promoExhausted": "The “{name}” offer has ended: all places are taken",
+    "promoUsed": "You have already used the “{name}” offer with this phone number"
   },
   "checkout": {
     "title": "Checkout",
@@ -209,7 +211,10 @@
     "checkForm": "Please check the form",
     "generic": "Something went wrong. Please try again.",
     "streetRequired": "Enter the street",
-    "houseRequired": "Enter the house number"
+    "houseRequired": "Enter the house number",
+    "priceChanged": "The order total has changed. Please check the total and submit the order again.",
+    "promoLimit": "The offer has just ended: all places are taken. Please check the new total.",
+    "promoUsed": "This phone number has already used the offer. Please check the new total."
   },
   "order": {
     "title": "Order #{number}",
@@ -403,5 +408,12 @@
     "entrance": "entrance",
     "floor": "floor",
     "intercom": "intercom"
+  },
+  "promoLink": {
+    "active": "The “{name}” offer is activated",
+    "hint": "The discount is applied in the cart automatically.",
+    "remaining": "Places left: {count}",
+    "ended": "The “{name}” offer has ended",
+    "close": "Close"
   }
 }

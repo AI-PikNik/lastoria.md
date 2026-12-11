@@ -253,12 +253,63 @@ model Promo {
   channel        PromoChannel @default(ALL)
   /// Кто может выбрать промо вручную в «Новом заказе»: ["ADMIN","HALL_MANAGER","MANAGER"]
   staffRoles     Json       @default("[\"ADMIN\",\"HALL_MANAGER\",\"MANAGER\"]")
+  /// Лимит заказов с этой акцией (не считая отменённых); пусто — без лимита
+  maxUses        Int?
+  /// Один заказ с этой акцией на номер телефона
+  onePerPhone    Boolean    @default(false)
+  links          PromoLink[]
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
   @@index([isActive])
   @@index([startsAt, endsAt])
   @@map("promos")
+}
+
+/// Куда ведёт рекламная ссылка
+enum LinkTarget {
+  HOME
+  MENU
+  CATEGORY
+  PRODUCT
+}
+
+/// Рекламная ссылка / QR-код: /go/<slug> → язык посетителя → страница сайта (+ промокод, UTM)
+model PromoLink {
+  id          String         @id @default(cuid())
+  slug        String         @unique
+  /// Внутреннее название для админки
+  name        String
+  target      LinkTarget     @default(MENU)
+  /// Группа (CATEGORY) или товар (PRODUCT)
+  targetId    String?
+  /// Язык: null — по браузеру посетителя
+  locale      String?
+  promoId     String?
+  promo       Promo?         @relation(fields: [promoId], references: [id], onDelete: SetNull)
+  utmSource   String         @default("qr")
+  utmMedium   String         @default("offline")
+  utmCampaign String?
+  isActive    Boolean        @default(true)
+  clicks      Int            @default(0)
+  lastClickAt DateTime?
+  days        PromoLinkDay[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([promoId])
+  @@map("promo_links")
+}
+
+/// Переходы по ссылке за день (по времени Кишинёва)
+model PromoLinkDay {
+  linkId String
+  link   PromoLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  day    DateTime  @db.Date
+  clicks Int       @default(0)
+
+  @@id([linkId, day])
+  @@map("promo_link_days")
 }
 
 /// Город доставки (Кишинёв и любые другие из админки)
@@ -337,6 +388,8 @@ model Order {
 
   @@index([status, createdAt])
   @@index([createdAt])
+  /// Подсчёт заказов по акции (лимиты промо): appliedPromos @> '[{"id": …}]'
+  @@index([appliedPromos(ops: JsonbPathOps)], type: Gin)
   @@map("orders")
 }
 

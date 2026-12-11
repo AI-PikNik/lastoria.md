@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LOCALES } from "@/lib/i18n/locales";
 import { isValidMoldovanPhone, normalizeMoldovanPhone } from "@/lib/phone";
+import { LINK_SLUG_RE } from "@/lib/promo-link";
 
 export const localeSchema = z.enum(LOCALES);
 export const categoryKindSchema = z.enum(["PIZZA", "DRINK", "ALCOHOL", "OTHER", "CUSTOM"]);
@@ -171,6 +172,8 @@ export const promoSchema = z
     stackable: z.boolean().default(false),
     channel: z.enum(["ALL", "SITE", "STAFF"]).default("ALL"),
     staffRoles: z.array(z.enum(["ADMIN", "HALL_MANAGER", "MANAGER"])).max(3).default(["ADMIN", "HALL_MANAGER", "MANAGER"]),
+    maxUses: z.coerce.number().int("Лимит — целое число").min(1, "Лимит — от 1").max(1_000_000).nullable().optional(),
+    onePerPhone: z.boolean().default(false),
   })
   .refine((data) => data.endsAt > data.startsAt, {
     message: "Дата окончания должна быть позже даты начала",
@@ -186,6 +189,39 @@ export const promoSchema = z
   });
 
 export type PromoInput = z.infer<typeof promoSchema>;
+
+/* ─────────────── Рекламные ссылки и QR ─────────────── */
+
+const utmPart = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(50)
+  .regex(/^[a-z0-9_.-]*$/, "Только латиница, цифры, точка, дефис и подчёркивание");
+
+export const promoLinkSchema = z
+  .object({
+    name: z.string().trim().min(2, "Название — минимум 2 символа").max(120),
+    slug: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(LINK_SLUG_RE, "Имя ссылки: латиница, цифры и дефис, до 40 символов (например insta-dec)"),
+    target: z.enum(["HOME", "MENU", "CATEGORY", "PRODUCT"]).default("MENU"),
+    targetId: z.string().trim().max(100).optional().transform((v) => v || null),
+    locale: z.enum(["", "ro", "ru", "en", "it"]).default("").transform((v) => v || null),
+    promoId: z.string().trim().max(100).optional().transform((v) => v || null),
+    utmSource: utmPart.min(1, "Укажите источник, например instagram или qr"),
+    utmMedium: utmPart.min(1, "Укажите тип, например social, paid или offline"),
+    utmCampaign: utmPart.optional().transform((v) => v || null),
+    isActive: z.boolean().default(true),
+  })
+  .refine((d) => (d.target !== "CATEGORY" && d.target !== "PRODUCT") || !!d.targetId, {
+    message: "Выберите, куда ведёт ссылка",
+    path: ["targetId"],
+  });
+
+export type PromoLinkInput = z.infer<typeof promoLinkSchema>;
 
 /* ─────────────── Доставка ─────────────── */
 
@@ -307,6 +343,8 @@ export const checkoutSchema = refineAddress(
     paymentMethod: paymentMethodSchema.default("CASH"),
     ageConfirmed: z.boolean().optional().default(false),
     promoCode: z.string().trim().max(50).optional().or(z.literal("")),
+    /** Сумма товаров, которую видел покупатель: если на сервере вышла другая — заказ не оформляется */
+    expectedTotal: z.number().finite().min(0).max(10_000_000).optional(),
     items: z.array(cartItemSchema).min(1, "validation.cartEmpty").max(50),
   }),
   { street: "validation.streetRequired", house: "validation.houseRequired" }
