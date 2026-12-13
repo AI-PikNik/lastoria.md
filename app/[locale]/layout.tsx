@@ -15,6 +15,7 @@ import { ConsentProvider } from "@/components/public/consent/consent-context";
 import { CookieBanner } from "@/components/public/consent/cookie-banner";
 import { PromoLinkBanner } from "@/components/public/promo-link-banner";
 import { CONSENT_COOKIE } from "@/lib/consent";
+import { Snowfall } from "@/components/public/effects/snowfall";
 import { ConsentedAnalytics } from "@/components/public/consent/consented-analytics";
 import { Header } from "@/components/public/header";
 import { Footer } from "@/components/public/footer";
@@ -112,6 +113,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
                 <StickyCartBar />
                 {settings.cookieBannerEnabled && <CookieBanner />}
                 <ConsentedAnalytics analyticsId={settings.analyticsId} />
+                <Snowfall config={settings.effects.snow} />
               </AgeGateProvider>
             </CartProvider>
           </ConsentProvider>

@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CATEGORY_KIND_LABELS } from "@/lib/constants";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 interface Category {
   id: string;
@@ -31,6 +32,7 @@ export function OrdersFilterBar({
   categories: Category[];
   promos: Promo[];
 }) {
+  const tt = useAdminT();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -77,27 +79,27 @@ export function OrdersFilterBar({
   return (
     <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-4 lg:grid-cols-7">
       <Input
-        placeholder="Поиск: имя, телефон, №"
+        placeholder={tt("Поиск: имя, телефон, №")}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         className="col-span-2"
       />
-      <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} aria-label="Дата с" />
-      <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} aria-label="Дата по" />
+      <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} aria-label={tt("Дата с")} />
+      <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} aria-label={tt("Дата по")} />
 
       <Select value={fulfillment} onValueChange={setFulfillment}>
-        <SelectTrigger><SelectValue placeholder="Получение" /></SelectTrigger>
+        <SelectTrigger><SelectValue placeholder={tt("Получение")} /></SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL}>Доставка/самовывоз</SelectItem>
-          <SelectItem value="DELIVERY">Доставка</SelectItem>
-          <SelectItem value="PICKUP">Самовывоз</SelectItem>
+          <SelectItem value={ALL}>{tt("Доставка/самовывоз")}</SelectItem>
+          <SelectItem value="DELIVERY">{tt("Доставка")}</SelectItem>
+          <SelectItem value="PICKUP">{tt("Самовывоз")}</SelectItem>
         </SelectContent>
       </Select>
 
       <Select value={productType} onValueChange={setProductType}>
-        <SelectTrigger><SelectValue placeholder="Тип группы" /></SelectTrigger>
+        <SelectTrigger><SelectValue placeholder={tt("Тип группы")} /></SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL}>Все типы групп</SelectItem>
+          <SelectItem value={ALL}>{tt("Все типы групп")}</SelectItem>
           {Object.entries(CATEGORY_KIND_LABELS).map(([value, label]) => (
             <SelectItem key={value} value={value}>{label}</SelectItem>
           ))}
@@ -105,9 +107,9 @@ export function OrdersFilterBar({
       </Select>
 
       <Select value={categoryId} onValueChange={setCategoryId}>
-        <SelectTrigger><SelectValue placeholder="Группа" /></SelectTrigger>
+        <SelectTrigger><SelectValue placeholder={tt("Группа")} /></SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL}>Все группы</SelectItem>
+          <SelectItem value={ALL}>{tt("Все группы")}</SelectItem>
           {categories.map((c) => (
             <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
           ))}
@@ -115,9 +117,9 @@ export function OrdersFilterBar({
       </Select>
 
       <Select value={promoId} onValueChange={setPromoId}>
-        <SelectTrigger><SelectValue placeholder="Промо" /></SelectTrigger>
+        <SelectTrigger><SelectValue placeholder={tt("Промо")} /></SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL}>Любое промо</SelectItem>
+          <SelectItem value={ALL}>{tt("Любое промо")}</SelectItem>
           {promos.map((p) => (
             <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
           ))}
@@ -125,8 +127,8 @@ export function OrdersFilterBar({
       </Select>
 
       <div className="col-span-2 flex gap-2 lg:col-span-7">
-        <Button size="sm" onClick={apply}>Применить фильтры</Button>
-        <Button size="sm" variant="outline" onClick={reset}>Сбросить</Button>
+        <Button size="sm" onClick={apply}>{tt("Применить фильтры")}</Button>
+        <Button size="sm" variant="outline" onClick={reset}>{tt("Сбросить")}</Button>
       </div>
     </div>
   );

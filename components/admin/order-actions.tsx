@@ -10,6 +10,7 @@ import { confirmOrder, cancelOrder, advanceOrder } from "@/lib/actions/orders";
 import { NEXT_ORDER_STATUS, ORDER_STATUS_LABELS } from "@/lib/constants";
 import type { OrderStatus } from "@/lib/generated/prisma/client";
 import { askConfirm } from "@/components/admin/confirm-dialog";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 /**
  * Кнопки смены статуса. Подтвердить — зелёная, следующий статус — винная,
@@ -25,6 +26,7 @@ export function OrderActions({
   /** default — компактнее, для карточек на дашборде */
   size?: "default" | "lg";
 }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [pending, setPending] = React.useState<string | null>(null);
 
@@ -33,7 +35,7 @@ export function OrderActions({
     const result = await fn();
     setPending(null);
     if (!result.ok) {
-      toast.error(result.error ?? "Не удалось выполнить действие");
+      toast.error(result.error ?? tt("Не удалось выполнить действие"));
       return;
     }
     toast.success(success);
@@ -55,20 +57,20 @@ export function OrderActions({
           size={size}
           variant="success"
           disabled={pending !== null}
-          onClick={() => run("confirm", () => confirmOrder(id), "Заказ подтверждён")}
+          onClick={() => run("confirm", () => confirmOrder(id), tt("Заказ подтверждён"))}
         >
           {pending === "confirm" ? spin : <CheckCircle2 aria-hidden="true" />}
-          Подтвердить заказ
+          {tt("Подтвердить заказ")}
         </Button>
       ) : (
         next && (
           <Button
             size={size}
             disabled={pending !== null}
-            onClick={() => run("advance", () => advanceOrder(id), `Статус: ${ORDER_STATUS_LABELS[next]}`)}
+            onClick={() => run("advance", () => advanceOrder(id), tt("Статус: {0}", { 0: tt(ORDER_STATUS_LABELS[next]) }))}
           >
             {pending === "advance" ? spin : <ArrowRight aria-hidden="true" />}
-            {ORDER_STATUS_LABELS[next]}
+            {tt(ORDER_STATUS_LABELS[next])}
           </Button>
         )
       )}
@@ -77,13 +79,13 @@ export function OrderActions({
         variant="danger"
         disabled={pending !== null}
         onClick={async () => {
-          if (await askConfirm("Отменить заказ? Клиент получит уведомление, если указал email.")) {
-            run("cancel", () => cancelOrder(id), "Заказ отменён");
+          if (await askConfirm(tt("Отменить заказ? Клиент получит уведомление, если указал email."))) {
+            run("cancel", () => cancelOrder(id), tt("Заказ отменён"));
           }
         }}
       >
         {pending === "cancel" ? spin : <XCircle aria-hidden="true" />}
-        Отменить
+        {tt("Отменить")}
       </Button>
     </div>
   );

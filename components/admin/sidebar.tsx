@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   BellRing,
+  BookOpen,
   ClipboardList,
   Eraser,
   ExternalLink,
@@ -23,6 +24,7 @@ import {
   Pizza,
   QrCode,
   Settings,
+  Sparkles,
   Store,
   Tags,
   Truck,
@@ -32,6 +34,7 @@ import {
 import { cn } from "@/lib/utils";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { canManage, isSuperAdmin, type StaffRole } from "@/lib/roles";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 type Role = StaffRole;
 
@@ -57,7 +60,9 @@ const NAV = [
   { href: "/admin/log", label: "Журнал действий", icon: History },
   { href: "/admin/data", label: "Очистка данных", icon: Eraser, superAdmin: true },
   { href: "/admin/settings", label: "Настройки", icon: Settings },
+  { href: "/admin/appearance", label: "Оформление", icon: Sparkles },
   { href: "/admin/profile", label: "Мои уведомления", icon: BellRing, staff: true },
+  { href: "/admin/guide", label: "Руководство", icon: BookOpen, staff: true },
 ];
 
 function navFor(role: Role) {
@@ -78,6 +83,7 @@ const SIDEBAR_KEY = "lastoria:admin-sidebar";
  * вверху меню закрепляет выбор (запоминается в браузере).
  */
 export function AdminSidebar({ role }: { role: Role }) {
+  const tt = useAdminT();
   const isActive = useActive();
   const [mode, setMode] = React.useState<SidebarMode>("auto");
 
@@ -112,19 +118,19 @@ export function AdminSidebar({ role }: { role: Role }) {
   return (
     <nav
       className={cn("sticky top-0 hidden h-screen shrink-0 flex-col gap-0.5 overflow-y-auto overflow-x-hidden border-r border-border bg-card p-2 transition-[width] duration-200 md:flex", width)}
-      aria-label="Разделы админки"
+      aria-label={tt("Разделы админки")}
     >
       <div className="mb-3 flex items-center justify-between gap-1">
         <Link href="/admin" className={cn("px-2 font-display text-xl font-bold italic text-primary", label)}>
           La Storia
-          <span className="block font-sans text-xs font-normal not-italic text-muted-foreground">админ-панель</span>
+          <span className="block font-sans text-xs font-normal not-italic text-muted-foreground">{tt("админ-панель")}</span>
         </Link>
         <button
           type="button"
           onClick={toggle}
           className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
-          title="Свернуть / развернуть меню"
-          aria-label="Свернуть или развернуть меню"
+          title={tt("Свернуть / развернуть меню")}
+          aria-label={tt("Свернуть или развернуть меню")}
         >
           {ToggleIcon ? (
             <ToggleIcon className="size-5" />
@@ -142,29 +148,29 @@ export function AdminSidebar({ role }: { role: Role }) {
           <Link
             key={item.href}
             href={item.href}
-            title={item.label}
+            title={tt(item.label)}
             className={cn(
               "flex min-h-10 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium",
               isActive(item.href, item.exact) ? "bg-primary text-primary-foreground" : "text-foreground/80 hover:bg-secondary"
             )}
           >
             <Icon className="size-4 shrink-0" />
-            <span className={cn("truncate", label)}>{item.label}</span>
+            <span className={cn("truncate", label)}>{tt(item.label)}</span>
           </Link>
         );
       })}
       <a
         href="/"
         target="_blank"
-        title="Открыть сайт"
+        title={tt("Открыть сайт")}
         className="mt-auto flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-secondary"
       >
-        <ExternalLink className="size-4 shrink-0" /> <span className={label}>Открыть сайт</span>
+        <ExternalLink className="size-4 shrink-0" /> <span className={label}>{tt("Открыть сайт")}</span>
       </a>
       <Link
         href="/admin/version"
         className="rounded-md px-3 py-1 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"
-        title="Что нового в этой версии"
+        title={tt("Что нового в этой версии")}
       >
         <span className={label}>ver: </span>
         {CURRENT_RELEASE.version}
@@ -176,6 +182,7 @@ export function AdminSidebar({ role }: { role: Role }) {
 /** Навигация админки на телефоне — горизонтальная лента (с 768 px — боковое меню) */
 export function AdminMobileNav({ role }: { role: Role }) {
   const isActive = useActive();
+  const tt = useAdminT();
   return (
     <nav className="no-scrollbar flex gap-1 overflow-x-auto border-b border-border bg-card px-3 py-2 md:hidden">
       {navFor(role).map((item) => (
@@ -187,7 +194,7 @@ export function AdminMobileNav({ role }: { role: Role }) {
             isActive(item.href, item.exact) ? "bg-primary text-primary-foreground" : "bg-secondary"
           )}
         >
-          {item.label}
+          {tt(item.label)}
         </Link>
       ))}
     </nav>

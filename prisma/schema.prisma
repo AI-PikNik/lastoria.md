@@ -123,6 +123,8 @@ model User {
   notifyLowStock      Boolean   @default(false)
   /// Ответственный за складской учёт: проводит списания и инвентаризацию сам и подтверждает заявки остальных
   stockResponsible    Boolean   @default(false)
+  /// Язык админки сотрудника: ru / en
+  adminLocale         String    @default("ru")
   /// Одноразовая ссылка привязки Telegram через бота (/start <token>)
   telegramLinkToken   String?   @unique
   telegramLinkExpires DateTime?
@@ -547,6 +549,8 @@ model Settings {
   stockHiddenProducts Json     @default("[]")
   /// Какие операции склада от неответственных сотрудников идут на подтверждение: RECEIPT, WRITE_OFF, INVENTORY
   stockApprovalTypes  Json     @default("[\"WRITE_OFF\",\"INVENTORY\"]")
+  /// Модули оформления сайта: { snow: { enabled, from: "MM-DD", to: "MM-DD", intensity, mobile } }
+  effects             Json     @default("{}")
   /// Уже выполненные разовые обновления данных (prisma/data-upgrades.ts)
   dataUpgrades        Json     @default("[]")
   updatedAt           DateTime @updatedAt

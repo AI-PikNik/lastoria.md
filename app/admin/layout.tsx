@@ -4,20 +4,25 @@ import { Toaster } from "sonner";
 import "../globals.css";
 import { fontVariables } from "@/theme/fonts";
 import { ConfirmHost } from "@/components/admin/confirm-dialog";
+import { AdminI18nProvider } from "@/components/admin/admin-i18n";
+import { adminDictionary, getAdminLocale } from "@/lib/admin-i18n/server";
 
 export const metadata: Metadata = {
   title: { default: "Админ-панель La Storia", template: "%s | Админка La Storia" },
   robots: { index: false, follow: false },
 };
 
-/** Корневой лейаут админки: всегда на русском, нейтральная плотная тема */
-export default function AdminRootLayout({ children }: { children: ReactNode }) {
+/** Корневой лейаут админки: язык сотрудника (русский или английский), нейтральная плотная тема */
+export default async function AdminRootLayout({ children }: { children: ReactNode }) {
+  const locale = await getAdminLocale();
   return (
-    <html lang="ru" className={`${fontVariables} h-full antialiased`}>
+    <html lang={locale} className={`${fontVariables} h-full antialiased`}>
       <body data-theme="admin" className="min-h-full bg-background font-sans text-[0.9375rem] text-foreground">
-        {children}
-        <Toaster richColors position="top-center" closeButton />
-        <ConfirmHost />
+        <AdminI18nProvider locale={locale} dictionary={adminDictionary(locale)}>
+          {children}
+          <Toaster richColors position="top-center" closeButton />
+          <ConfirmHost />
+        </AdminI18nProvider>
       </body>
     </html>
   );

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { AddressFields, type AddressValue } from "./address-fields";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export interface EditableOrder {
   id: string;
@@ -41,6 +42,7 @@ interface Line {
 const money = (v: number) => formatMoney(v, "admin");
 
 export function OrderEditor({ order, products }: { order: EditableOrder; products: ProductPickerOption[] }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [lines, setLines] = React.useState<Line[]>([]);
@@ -54,7 +56,7 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
       order.items.map((i) => ({
         key: i.id,
         id: i.id,
-        name: i.variant ? `${i.name} (${i.variant})` : i.isSlice ? `${i.name} — кусками` : i.name,
+        name: i.variant ? `${i.name} (${i.variant})` : i.isSlice ? `${i.name} — ${tt("кусками")}` : i.name,
         isSlice: i.isSlice,
         qty: i.qty,
         unitPrice: i.unitPrice,
@@ -68,7 +70,7 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
   if (!open) {
     return (
       <Button variant="outline" onClick={start}>
-        <Pencil /> Изменить заказ
+        <Pencil /> {tt("Изменить заказ")}
       </Button>
     );
   }
@@ -92,7 +94,7 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
           productId: product.id,
           variantKey: null,
           isSlice: true,
-          name: `${product.name} — кусками`,
+          name: `${product.name} — ${tt("кусками")}`,
           qty: Math.max(1, pick.qty),
           unitPrice: product.slice!.price,
         },
@@ -127,10 +129,10 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
     setPending(false);
     if (!result.ok) {
       setErrors(result.fieldErrors ?? {});
-      toast.error(result.error ?? "Не удалось сохранить");
+      toast.error(result.error ?? tt("Не удалось сохранить"));
       return;
     }
-    toast.success("Заказ изменён");
+    toast.success(tt("Заказ изменён"));
     setOpen(false);
     router.refresh();
   };
@@ -139,33 +141,33 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
 
   return (
     <section className="w-full basis-full space-y-5 rounded-xl border-2 border-primary/40 bg-card p-5">
-      <h2 className="text-lg font-semibold">Изменение заказа</h2>
+      <h2 className="text-lg font-semibold">{tt("Изменение заказа")}</h2>
 
       <div className="space-y-2">
-        <p className="text-sm font-medium">Позиции</p>
+        <p className="text-sm font-medium">{tt("Позиции")}</p>
         <ul className="divide-y divide-border rounded-lg border border-border">
           {lines.map((line, index) => (
             <li key={line.key} className="flex flex-wrap items-center gap-3 px-3 py-2">
               <span className="min-w-40 flex-1 text-sm">
                 {line.name}
-                {!line.id && <span className="ml-2 rounded bg-success/15 px-1.5 text-xs text-success">новая</span>}
+                {!line.id && <span className="ml-2 rounded bg-success/15 px-1.5 text-xs text-success">{tt("новая")}</span>}
                 <span className="block text-xs text-muted-foreground">
-                  {money(line.unitPrice)} / {line.isSlice ? "кусок" : "шт."}
+                  {money(line.unitPrice)} / {line.isSlice ? tt("кусок") : tt("шт.")}
                 </span>
               </span>
               <div className="flex items-center rounded-md border-2 border-border-strong bg-white">
-                <button type="button" className="p-2 hover:bg-muted disabled:opacity-40" disabled={line.qty <= 1} aria-label="Меньше"
+                <button type="button" className="p-2 hover:bg-muted disabled:opacity-40" disabled={line.qty <= 1} aria-label={tt("Меньше")}
                   onClick={() => setLines((p) => p.map((l, i) => (i === index ? { ...l, qty: l.qty - 1 } : l)))}>
                   <Minus className="size-4" />
                 </button>
                 <span className="w-8 text-center text-sm font-semibold">{line.qty}</span>
-                <button type="button" className="p-2 hover:bg-muted disabled:opacity-40" disabled={line.qty >= 50} aria-label="Больше"
+                <button type="button" className="p-2 hover:bg-muted disabled:opacity-40" disabled={line.qty >= 50} aria-label={tt("Больше")}
                   onClick={() => setLines((p) => p.map((l, i) => (i === index ? { ...l, qty: l.qty + 1 } : l)))}>
                   <Plus className="size-4" />
                 </button>
               </div>
               <span className="w-24 text-right text-sm font-medium">{money(recalculated[index]?.lineTotal ?? 0)}</span>
-              <Button type="button" variant="ghost" size="sm" disabled={lines.length <= 1} title="Убрать позицию"
+              <Button type="button" variant="ghost" size="sm" disabled={lines.length <= 1} title={tt("Убрать позицию")}
                 onClick={() => setLines((p) => p.filter((_, i) => i !== index))}>
                 <Trash2 className="text-destructive" />
               </Button>
@@ -175,9 +177,9 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
 
         <div className="flex flex-wrap items-end gap-2 rounded-lg bg-muted/50 p-3">
           <label className="min-w-56 flex-1 space-y-1 text-xs font-medium">
-            Добавить товар
+            {tt("Добавить товар")}
             <NativeSelect value={pick.productId} onChange={(e) => setPick({ productId: e.target.value, variantKey: "", qty: pick.qty, slice: false })}>
-              <option value="">— выберите товар —</option>
+              <option value="">{tt("— выберите товар —")}</option>
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} — {money(p.price)}
@@ -188,12 +190,12 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
           {product?.slice && (
             <label className="flex h-11 items-center gap-2 rounded-md border-2 border-border-strong bg-white px-3 text-sm font-medium">
               <input type="checkbox" className="size-4" checked={pick.slice} onChange={(e) => setPick({ ...pick, slice: e.target.checked })} />
-              Кусками ({money(product.slice.price)} / кусок)
+              {tt("Кусками (")}{money(product.slice.price)} {tt("/ кусок)")}
             </label>
           )}
           {product && product.variants.length > 0 && !pick.slice && (
             <label className="w-40 space-y-1 text-xs font-medium">
-              Вариант
+              {tt("Вариант")}
               <NativeSelect value={pick.variantKey || product.variants[0].key} onChange={(e) => setPick({ ...pick, variantKey: e.target.value })}>
                 {product.variants.map((v) => (
                   <option key={v.key} value={v.key}>
@@ -204,42 +206,42 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
             </label>
           )}
           <label className="w-20 space-y-1 text-xs font-medium">
-            Кол-во
+            {tt("Кол-во")}
             <Input type="number" min={1} max={50} value={pick.qty} onChange={(e) => setPick({ ...pick, qty: Number(e.target.value) || 1 })} />
           </label>
           <Button type="button" onClick={addLine} disabled={!product}>
-            <Plus /> Добавить
+            <Plus /> {tt("Добавить")}
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Новые позиции — по текущей цене каталога без промо-скидки. У старых позиций цена и скидка сохраняются.
+          {tt("Новые позиции — по текущей цене каталога без промо-скидки. У старых позиций цена и скидка сохраняются.")}
         </p>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
-        <Field label="Имя клиента" error={errors.customerName}>
+        <Field label={tt("Имя клиента")} error={errors.customerName}>
           <Input value={form.customerName} onChange={(e) => set("customerName", e.target.value)} />
         </Field>
-        <Field label="Телефон" error={errors.phone}>
+        <Field label={tt("Телефон")} error={errors.phone}>
           <Input value={form.phone} onChange={(e) => set("phone", e.target.value)} />
         </Field>
         <Field label="Email" error={errors.email}>
           <Input value={form.email} onChange={(e) => set("email", e.target.value)} />
         </Field>
-        <Field label="Оплата">
+        <Field label={tt("Оплата")}>
           <NativeSelect value={form.paymentMethod} onChange={(e) => set("paymentMethod", e.target.value as EditableOrder["paymentMethod"])}>
-            <option value="CASH">Наличными</option>
-            <option value="CARD_ON_DELIVERY">Картой при получении</option>
+            <option value="CASH">{tt("Наличными")}</option>
+            <option value="CARD_ON_DELIVERY">{tt("Картой при получении")}</option>
           </NativeSelect>
         </Field>
-        <Field label="Получение">
+        <Field label={tt("Получение")}>
           <NativeSelect value={form.fulfillment} onChange={(e) => set("fulfillment", e.target.value as EditableOrder["fulfillment"])}>
-            <option value="DELIVERY">Доставка</option>
-            <option value="PICKUP">Самовывоз</option>
+            <option value="DELIVERY">{tt("Доставка")}</option>
+            <option value="PICKUP">{tt("Самовывоз")}</option>
           </NativeSelect>
         </Field>
         {form.fulfillment === "DELIVERY" && (
-          <Field label="Стоимость доставки, MDL">
+          <Field label={tt("Стоимость доставки, MDL")}>
             <Input type="number" min={0} value={form.deliveryFee} onChange={(e) => set("deliveryFee", Number(e.target.value) || 0)} />
           </Field>
         )}
@@ -248,21 +250,21 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
             <AddressFields value={form.address} onChange={(v) => set("address", v)} errors={errors} />
           </div>
         )}
-        <Field label="Комментарий к заказу">
+        <Field label={tt("Комментарий к заказу")}>
           <Textarea rows={2} value={form.comment} onChange={(e) => set("comment", e.target.value)} />
         </Field>
       </div>
 
       <dl className="grid gap-1 rounded-lg bg-muted/50 p-3 text-sm sm:max-w-sm">
-        <div className="flex justify-between"><dt>Товары</dt><dd>{money(totals.subtotal)}</dd></div>
-        {totals.discountTotal > 0 && <div className="flex justify-between"><dt>Скидка</dt><dd>−{money(totals.discountTotal)}</dd></div>}
-        {form.fulfillment === "DELIVERY" && <div className="flex justify-between"><dt>Доставка</dt><dd>{money(totals.deliveryFee)}</dd></div>}
-        <div className="flex justify-between text-base font-semibold"><dt>Новый итог</dt><dd>{money(totals.total)}</dd></div>
+        <div className="flex justify-between"><dt>{tt("Товары")}</dt><dd>{money(totals.subtotal)}</dd></div>
+        {totals.discountTotal > 0 && <div className="flex justify-between"><dt>{tt("Скидка")}</dt><dd>−{money(totals.discountTotal)}</dd></div>}
+        {form.fulfillment === "DELIVERY" && <div className="flex justify-between"><dt>{tt("Доставка")}</dt><dd>{money(totals.deliveryFee)}</dd></div>}
+        <div className="flex justify-between text-base font-semibold"><dt>{tt("Новый итог")}</dt><dd>{money(totals.total)}</dd></div>
       </dl>
 
       <div className="flex flex-wrap gap-2">
-        <Button onClick={save} disabled={pending}>{pending ? "Сохранение…" : "Сохранить изменения"}</Button>
-        <Button variant="outline" onClick={() => setOpen(false)} disabled={pending}>Отмена</Button>
+        <Button onClick={save} disabled={pending}>{pending ? tt("Сохранение…") : tt("Сохранить изменения")}</Button>
+        <Button variant="outline" onClick={() => setOpen(false)} disabled={pending}>{tt("Отмена")}</Button>
       </div>
     </section>
   );

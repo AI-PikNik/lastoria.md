@@ -16,12 +16,14 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { ChevronRight, Plus } from "lucide-react";
 import type { Order } from "@/lib/generated/prisma/client";
+import { getAdminLocale, getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Дашборд" };
 
 const SORT_COOKIES = { pending: "adm_sort_pending", active: "adm_sort_active" } as const;
 
 export default async function AdminDashboardPage() {
+  const tt = await getAdminT();
   await requireStaff();
   const range = resolvePeriod("today");
   // Порядок колонок — из cookie этого браузера (переключатель в заголовке колонки)
@@ -36,7 +38,7 @@ export default async function AdminDashboardPage() {
     getOrdersStampServer(),
   ]);
 
-  const todayLabel = new Intl.DateTimeFormat("ru-RU", {
+  const todayLabel = new Intl.DateTimeFormat((await getAdminLocale()) === "en" ? "en-GB" : "ru-RU", {
     day: "numeric",
     month: "long",
     weekday: "long",
@@ -47,40 +49,40 @@ export default async function AdminDashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="font-display text-2xl font-bold">Дашборд</h1>
-          <p className="text-sm text-muted-foreground">Показатели за сегодня, {todayLabel}</p>
+          <h1 className="font-display text-2xl font-bold">{tt("Дашборд")}</h1>
+          <p className="text-sm text-muted-foreground">{tt("Показатели за сегодня,")}{" "}{todayLabel}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <LiveOrders initialStamp={stamp.stamp} initialPending={stamp.pending} />
           <Link href="/admin/orders/new" className={buttonVariants({ size: "lg" })}>
-            <Plus /> Новый заказ
+            <Plus /> {tt("Новый заказ")}
           </Link>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard title="Выручка сегодня" value={formatMoney(summary.revenue, "admin")} hint="подтверждённые заказы" />
+        <StatCard title={tt("Выручка сегодня")} value={formatMoney(summary.revenue, "admin")} hint={tt("подтверждённые заказы")} />
         <StatCard
-          title="Заказов сегодня"
+          title={tt("Заказов сегодня")}
           value={String(summary.ordersCount + summary.pendingCount + summary.cancelledCount)}
-          hint={`подтверждено ${summary.ordersCount}, ждут ${summary.pendingCount}`}
+          hint={tt("подтверждено {0}, ждут {1}", { 0: summary.ordersCount, 1: summary.pendingCount })}
         />
-        <StatCard title="Средний чек" value={formatMoney(summary.avgOrderValue, "admin")} />
-        <StatCard title="Отменено сегодня" value={String(summary.cancelledCount)} />
+        <StatCard title={tt("Средний чек")} value={formatMoney(summary.avgOrderValue, "admin")} />
+        <StatCard title={tt("Отменено сегодня")} value={String(summary.cancelledCount)} />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <OrderColumn
-          title="Ожидают подтверждения"
-          emptyText="Новых заказов нет."
+          title={tt("Ожидают подтверждения")}
+          emptyText={tt("Новых заказов нет.")}
           orders={pendingOrders}
           href="/admin/orders?tab=pending"
           accent
           sort={{ cookie: SORT_COOKIES.pending, value: sortPending }}
         />
         <OrderColumn
-          title="В работе (подтверждённые)"
-          emptyText="Подтверждённых заказов в работе нет."
+          title={tt("В работе (подтверждённые)")}
+          emptyText={tt("Подтверждённых заказов в работе нет.")}
           orders={activeOrders}
           href="/admin/orders?tab=confirmed"
           withActions
@@ -91,7 +93,7 @@ export default async function AdminDashboardPage() {
   );
 }
 
-function OrderColumn({
+async function OrderColumn({
   title,
   emptyText,
   orders,
@@ -109,6 +111,7 @@ function OrderColumn({
   withActions?: boolean;
   sort: { cookie: string; value: SortOrder };
 }) {
+  const tt = await getAdminT();
   return (
     <section className="rounded-xl border border-border bg-card">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
@@ -121,7 +124,7 @@ function OrderColumn({
         <div className="flex items-center gap-3">
           <SortToggle cookie={sort.cookie} value={sort.value} />
           <Link href={href} className="text-sm text-primary hover:underline">
-            Все →
+            {tt("Все →")}
           </Link>
         </div>
       </header>
@@ -143,19 +146,19 @@ function OrderColumn({
                     №{order.id.slice(-8).toUpperCase()} · {order.customerName}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    {formatDateTime(order.createdAt)} · {FULFILLMENT_LABELS[order.fulfillment]}
+                    {formatDateTime(order.createdAt)} · {tt(FULFILLMENT_LABELS[order.fulfillment])}
                     {order.deliveryZoneName ? ` · ${order.deliveryZoneName}` : ""}
                     {isPlaceholderPhone(order.phone) ? "" : ` · ${order.phone}`}
-                    {order.source !== "SITE" && ` · ${ORDER_SOURCE_LABELS[order.source]}`}
+                    {order.source !== "SITE" && ` · ${tt(ORDER_SOURCE_LABELS[order.source])}`}
                   </p>
                   <Badge variant="outline" className={`mt-2 ${ORDER_STATUS_COLORS[order.status]}`}>
-                    {ORDER_STATUS_LABELS[order.status]}
+                    {tt(ORDER_STATUS_LABELS[order.status])}
                   </Badge>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-2">
                   <span className="text-lg font-bold">{formatMoney(order.total, "admin")}</span>
                   <span className={buttonVariants({ variant: "outline", size: "sm" })}>
-                    Открыть <ChevronRight aria-hidden="true" />
+                    {tt("Открыть")}{" "}<ChevronRight aria-hidden="true" />
                   </span>
                 </div>
               </Link>

@@ -2,10 +2,11 @@
 
 A guide for the pizzeria owner and staff: how to work in the site's admin panel,
 what each section does and how to handle common tasks. It describes version
-**0.16**. The current version is shown at the bottom of the admin menu (`ver: …`);
+**0.17**. The current version is shown at the bottom of the admin menu (`ver: …`);
 click it to see the changelog.
 
-The admin panel itself is in Russian, so this guide gives the Russian label of
+The admin panel can be switched to English (RU / EN in the header). Sections that
+are not translated yet stay in Russian, so this guide gives the Russian label of
 every button and section in quotes, followed by its meaning in English.
 
 🇷🇺 [Русская версия](user-guide.ru.md) · Installing and updating the site — [README](../README.en.md)
@@ -48,6 +49,7 @@ every button and section in quotes, followed by its meaning in English.
 - [7. Delivery](#7-delivery)
 - [8. Site texts and translations](#8-site-texts-and-translations)
 - [9. Settings](#9-settings)
+  - [9.1. Site appearance](#91-site-appearance)
 - [10. Sales analytics](#10-sales-analytics)
 - [11. Export to 1C](#11-export-to-1c)
 - [12. Activity log](#12-activity-log)
@@ -86,7 +88,13 @@ that e-mail is blocked for 15 minutes.
   are a scrollable strip at the top.
 - **Header**: staff name and role, 🔔 — quickly mute or unmute sound, ⚙ —
   [this device settings](#13-this-device-settings), «Выйти» (sign out).
-- **Version** — at the bottom of the menu (`ver: 0.16.1`); click it to see what's new.
+- **Admin language — RU / EN** in the header. The choice is saved per staff
+  member, so everyone keeps their own language on all devices. Translated into
+  English so far: the menu, sign-in, dashboard, orders, new order, “My
+  notifications”, “Appearance” and this guide; other sections are still in Russian.
+- **“?” in the header** opens this guide at the section about the current page.
+  The whole guide is the **«Руководство» (User guide)** menu item.
+- **Version** — at the bottom of the menu (`ver: 0.17.0`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -531,6 +539,29 @@ checkout and the fee is calculated automatically. The minimum order amount is in
 | Home page: blocks | "Short answer", "Story", "Delivery / Pickup / Payment" cards |
 | Alcohol 18+ | the "Are you 18?" window when entering the alcohol section |
 | Cookies and analytics | cookie banner, **Google Analytics ID** (`G-…`) — analytics loads only after the visitor's consent |
+
+### 9.1. Site appearance
+
+The **«Оформление» (Appearance)** menu item (administrators only) holds seasonal
+modules you can switch on and off without a developer. There is one module so far:
+**snowflakes** falling over the website.
+
+| Field | What it does |
+| --- | --- |
+| Switch | turns the module on |
+| From / To (day.month) | display period. It may span New Year: `01.12` — `15.01` |
+| How much snow | Light / Normal / Heavy |
+| Show on phones | turn off if snow makes the menu hard to read on a phone |
+
+- Outside the period there is no snow even if the module is on: no need to turn it
+  off after the holidays, and next December the snow comes back by itself.
+- Snowflakes do not block taps and do not slow the site down: they appear after
+  the page has loaded and stop while the tab is hidden.
+- Visitors who turned on “reduce motion” in their system settings do not see snow.
+- After «Сохранить» (Save) the website updates within a minute.
+
+**Example.** For New Year: turn the module on, period `05.12` — `10.01`,
+“Normal”. On 11 January the snow disappears by itself.
 
 ## 10. Sales analytics
 

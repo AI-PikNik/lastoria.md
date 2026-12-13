@@ -17,6 +17,7 @@ import {
   setReceiptFitEnabled,
   setSilentPrintEnabled,
 } from "./receipt-print";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 const POLL_MS = 15_000;
 const REPEAT_MS = 60_000;
@@ -76,6 +77,7 @@ function chime() {
  * Дашборд и список заказов обновляются по событию ORDERS_CHANGED_EVENT.
  */
 export function AdminAlerts() {
+  const tt = useAdminT();
   const router = useRouter();
   const [sound, setSound] = React.useState(true);
   const [repeat, setRepeat] = React.useState(false);
@@ -124,9 +126,9 @@ export function AdminAlerts() {
         const prev = state.current;
         if (prev.stamp !== null && stamp !== prev.stamp) {
           if (pending > prev.pending) {
-            toast.info("Новый заказ ожидает подтверждения", {
+            toast.info(tt("Новый заказ ожидает подтверждения"), {
               duration: 15_000,
-              action: { label: "Открыть", onClick: () => router.push("/admin") },
+              action: { label: tt("Открыть"), onClick: () => router.push("/admin") },
             });
             if (prefs.current.sound) chime();
           }
@@ -149,7 +151,7 @@ export function AdminAlerts() {
       window.clearInterval(remind);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [router]);
+  }, [router, tt]);
 
   const toggleSound = (on: boolean) => {
     setSound(on);
@@ -168,48 +170,52 @@ export function AdminAlerts() {
   };
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="relative flex items-center gap-1">
+      {/* Подсказка — под колокольчиком и вне потока: когда она исчезает после первого касания,
+          кнопки шапки не сдвигаются из-под пальца (иначе первое нажатие уходит мимо) */}
       {sound && !unlocked && (
-        <span className="hidden rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900 sm:inline">Коснитесь страницы — включится звук</span>
+        <span className="pointer-events-none absolute right-0 top-full z-20 mt-1 hidden whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900 shadow-sm sm:inline">
+          {tt("Коснитесь страницы — включится звук")}
+        </span>
       )}
       <Button
         type="button"
         variant="ghost"
         size="icon"
         onClick={() => toggleSound(!sound)}
-        title={sound ? "Звук о новых заказах включён" : "Звук выключен"}
-        aria-label={sound ? "Выключить звук о новых заказах" : "Включить звук о новых заказах"}
+        title={sound ? tt("Звук о новых заказах включён") : tt("Звук выключен")}
+        aria-label={sound ? tt("Выключить звук о новых заказах") : tt("Включить звук о новых заказах")}
         aria-pressed={sound}
       >
         {sound ? <Bell /> : <BellOff className="text-muted-foreground" />}
       </Button>
-      {autoPrint && <Printer className="size-4 text-success" aria-label="Автопечать включена" />}
-      <Button type="button" variant="ghost" size="icon" onClick={() => setOpen(true)} title="Настройки этого устройства" aria-label="Настройки этого устройства">
+      {autoPrint && <Printer className="size-4 text-success" aria-label={tt("Автопечать включена")} />}
+      <Button type="button" variant="ghost" size="icon" onClick={() => setOpen(true)} title={tt("Настройки этого устройства")} aria-label={tt("Настройки этого устройства")}>
         <Settings2 />
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Это устройство</DialogTitle>
-            <DialogDescription>Настройки сохраняются только в этом браузере: на планшете кухни и телефоне курьера — свои.</DialogDescription>
+            <DialogTitle>{tt("Это устройство")}</DialogTitle>
+            <DialogDescription>{tt("Настройки сохраняются только в этом браузере: на планшете кухни и телефоне курьера — свои.")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <Row title="Звук о новых заказах" hint="Сигнал и уведомление на любой странице админки" checked={sound} onChange={toggleSound} />
-            <Row title="Повторять сигнал каждую минуту" hint="Пока есть неподтверждённые заказы" checked={repeat} onChange={toggleRepeat} disabled={!sound} />
-            <Button type="button" variant="outline" onClick={() => void getAudio()?.resume().then(() => chime() || toast.error("Звук не включился — коснитесь страницы и попробуйте снова"))}>
-              <Volume2 /> Проверить звук
+            <Row title={tt("Звук о новых заказах")} hint={tt("Сигнал и уведомление на любой странице админки")} checked={sound} onChange={toggleSound} />
+            <Row title={tt("Повторять сигнал каждую минуту")} hint={tt("Пока есть неподтверждённые заказы")} checked={repeat} onChange={toggleRepeat} disabled={!sound} />
+            <Button type="button" variant="outline" onClick={() => void getAudio()?.resume().then(() => chime() || toast.error(tt("Звук не включился — коснитесь страницы и попробуйте снова")))}>
+              <Volume2 /> {tt("Проверить звук")}
             </Button>
             <Row
-              title="Автопечать чека"
-              hint="Служебный чек печатается сам после «Подтвердить заказ» и при оформлении нового заказа. Включайте на устройстве, к которому подключён принтер."
+              title={tt("Автопечать чека")}
+              hint={tt("Служебный чек печатается сам после «Подтвердить заказ» и при оформлении нового заказа. Включайте на устройстве, к которому подключён принтер.")}
               checked={autoPrint}
               onChange={toggleAutoPrint}
             />
             {android && (
               <Row
-                title="Чек по ширине бумаги принтера (Android)"
-                hint="На Android включено само: ширину страницы задаёт приложение печати (Open ESC/POS, RawBT), а перед обрезкой лента протягивается. На компьютере с драйвером Windows — выключено."
+                title={tt("Чек по ширине бумаги принтера (Android)")}
+                hint={tt("На Android включено само: ширину страницы задаёт приложение печати (Open ESC/POS, RawBT), а перед обрезкой лента протягивается. На компьютере с драйвером Windows — выключено.")}
                 checked={receiptFit}
                 onChange={(on) => {
                   setReceiptFitEnabled(on);
@@ -219,8 +225,8 @@ export function AdminAlerts() {
             )}
             {android && (
               <Row
-                title="Печать без окна (Open ESC/POS)"
-                hint="Чек сразу уходит на принтер, выбранный в Open ESC/POS по умолчанию, — без окна печати Android. В приложении: Media type «Label» (обрезка), Bottom margin 0."
+                title={tt("Печать без окна (Open ESC/POS)")}
+                hint={tt("Чек сразу уходит на принтер, выбранный в Open ESC/POS по умолчанию, — без окна печати Android. В приложении: Media type «Label» (обрезка), Bottom margin 0.")}
                 checked={silentPrint}
                 onChange={(on) => {
                   setSilentPrintEnabled(on);

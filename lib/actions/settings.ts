@@ -71,3 +71,28 @@ export async function uploadBrandAsset(formData: FormData): Promise<ActionResult
     throw error;
   }
 }
+
+/** Модули оформления сайта (снежинки и т. п.) — отдельно от основной формы настроек */
+export async function saveEffects(raw: unknown): Promise<ActionResult> {
+  const me = await requireAdminSession();
+  const { parseEffects, isMonthDay } = await import("@/lib/effects");
+  const input = (raw && typeof raw === "object" ? raw : {}) as { snow?: { from?: unknown; to?: unknown } };
+  if (input.snow && (!isMonthDay(input.snow.from) || !isMonthDay(input.snow.to))) {
+    return { ok: false, error: "Период: дата в формате ДД.ММ", fieldErrors: { period: "Укажите даты начала и окончания" } };
+  }
+  const effects = parseEffects(raw);
+  await prisma.settings.upsert({
+    where: { id: "main" },
+    update: { effects: json(effects) },
+    create: { id: "main", effects: json(effects) },
+  });
+  revalidatePath("/admin/appearance");
+  revalidatePublicSite();
+  const s = effects.snow;
+  await audit(me, {
+    section: "settings",
+    action: "update",
+    summary: `Оформление: снежинки ${s.enabled ? `включены (${s.from.split("-").reverse().join(".")} — ${s.to.split("-").reverse().join(".")}, ${s.intensity}${s.mobile ? "" : ", без телефонов"})` : "выключены"}`,
+  });
+  return { ok: true };
+}

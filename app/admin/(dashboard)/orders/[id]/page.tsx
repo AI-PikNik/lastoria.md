@@ -22,12 +22,14 @@ import { BackButton } from "@/components/admin/back-button";
 import { requireStaff } from "@/lib/auth-guard";
 import { getProductPickerOptions } from "@/lib/admin-data";
 import { LOCALE_LABELS, isLocale } from "@/lib/i18n/locales";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export default async function AdminOrderDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const tt = await getAdminT();
   await requireStaff();
   const { id } = await params;
   const [order, products] = await Promise.all([
@@ -46,16 +48,16 @@ export default async function AdminOrderDetailPage({
 
   return (
     <div className="space-y-6">
-      <BackButton fallback="/admin/orders" label="Назад" />
+      <BackButton fallback="/admin/orders" label={tt("Назад")} />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold">
-            Заказ №{order.id.slice(-8).toUpperCase()}
+            {tt("Заказ №")}{order.id.slice(-8).toUpperCase()}
           </h1>
           <p className="text-sm text-muted-foreground">{formatDateTime(order.createdAt)}</p>
         </div>
         <Badge variant="outline" className={ORDER_STATUS_COLORS[order.status]}>
-          {ORDER_STATUS_LABELS[order.status]}
+          {tt(ORDER_STATUS_LABELS[order.status])}
         </Badge>
       </div>
 
@@ -66,7 +68,7 @@ export default async function AdminOrderDetailPage({
         <OrderActions id={order.id} status={order.status} />
         <PrintReceiptButton orderId={order.id} size="lg" />
         <Link href={`/admin/receipt/${order.id}`} target="_blank" className={buttonVariants({ variant: "ghost", size: "lg" })}>
-          Открыть чек
+          {tt("Открыть чек")}
         </Link>
         {editable && (
           <OrderEditor
@@ -102,12 +104,12 @@ export default async function AdminOrderDetailPage({
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader><CardTitle>Позиции</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{tt("Позиции")}</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
             {order.items.map((item) => (
               <div key={item.id} className="flex justify-between">
                 <span>
-                  {item.nameSnapshot} × {item.qty}{item.isSlice && " кус."}
+                  {item.nameSnapshot} × {item.qty}{item.isSlice && ` ${tt("кус.")}`}
                   {item.variantSnapshot && (
                     <span className="text-muted-foreground">
                       {" "}
@@ -120,28 +122,28 @@ export default async function AdminOrderDetailPage({
             ))}
             <div className="space-y-1 border-t border-border pt-3">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Товары</span>
+                <span className="text-muted-foreground">{tt("Товары")}</span>
                 <span>{formatMoney(order.subtotal, "admin")}</span>
               </div>
               {Number(order.discountTotal) > 0 && (
                 <div className="flex justify-between text-primary">
-                  <span>Скидка</span>
+                  <span>{tt("Скидка")}</span>
                   <span>−{formatMoney(order.discountTotal, "admin")}</span>
                 </div>
               )}
               {appliedPromos.map((p) => (
                 <p key={p.id} className="text-xs text-muted-foreground">
-                  Промо «{p.name}»: −{formatMoney(p.discountAmount, "admin")}
+                  {tt("Промо «")}{p.name}»: −{formatMoney(p.discountAmount, "admin")}
                 </p>
               ))}
               {Number(order.deliveryFee) > 0 && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Доставка</span>
+                  <span className="text-muted-foreground">{tt("Доставка")}</span>
                   <span>{formatMoney(order.deliveryFee, "admin")}</span>
                 </div>
               )}
               <div className="flex justify-between font-semibold">
-                <span>Итого</span>
+                <span>{tt("Итого")}</span>
                 <span>{formatMoney(order.total, "admin")}</span>
               </div>
             </div>
@@ -149,40 +151,40 @@ export default async function AdminOrderDetailPage({
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Клиент и доставка</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{tt("Клиент и доставка")}</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <Row label="Имя" value={order.customerName} />
-            <Row label="Телефон" value={isPlaceholderPhone(order.phone) ? "— (без телефона)" : order.phone} />
+            <Row label={tt("Имя")} value={order.customerName} />
+            <Row label={tt("Телефон")} value={isPlaceholderPhone(order.phone) ? tt("— (без телефона)") : order.phone} />
             {order.source !== "SITE" && (
-              <Row label="Источник" value={`${ORDER_SOURCE_LABELS[order.source]}${order.createdByName ? ` · оформил(а) ${order.createdByName}` : ""}`} />
+              <Row label={tt("Источник")} value={`${tt(ORDER_SOURCE_LABELS[order.source])}${order.createdByName ? ` · ${tt("оформил(а) {0}", { 0: order.createdByName })}` : ""}`} />
             )}
             {order.email && <Row label="Email" value={order.email} />}
-            <Row label="Язык клиента" value={isLocale(order.locale) ? LOCALE_LABELS[order.locale] : order.locale} />
-            <Row label="Способ получения" value={FULFILLMENT_LABELS[order.fulfillment]} />
+            <Row label={tt("Язык клиента")} value={isLocale(order.locale) ? LOCALE_LABELS[order.locale] : order.locale} />
+            <Row label={tt("Способ получения")} value={tt(FULFILLMENT_LABELS[order.fulfillment])} />
             {order.deliveryZoneName && (
-              <Row label="Район" value={[order.deliveryCityName, order.deliveryZoneName].filter(Boolean).join(", ")} />
+              <Row label={tt("Район")} value={[order.deliveryCityName, order.deliveryZoneName].filter(Boolean).join(", ")} />
             )}
-            {orderAddressText(order) && <Row label="Адрес" value={orderAddressText(order)} />}
-            {order.addressIntercom && <Row label="Домофон / код" value={order.addressIntercom} />}
-            {order.ageConfirmed && <Row label="18+" value="Клиент подтвердил возраст — проверьте документ при выдаче" />}
-            <Row label="Оплата" value={PAYMENT_METHOD_LABELS[order.paymentMethod]} />
-            {order.comment && <Row label="Комментарий" value={order.comment} />}
+            {orderAddressText(order) && <Row label={tt("Адрес")} value={orderAddressText(order)} />}
+            {order.addressIntercom && <Row label={tt("Домофон / код")} value={order.addressIntercom} />}
+            {order.ageConfirmed && <Row label="18+" value={tt("Клиент подтвердил возраст — проверьте документ при выдаче")} />}
+            <Row label={tt("Оплата")} value={tt(PAYMENT_METHOD_LABELS[order.paymentMethod])} />
+            {order.comment && <Row label={tt("Комментарий")} value={order.comment} />}
           </CardContent>
         </Card>
       </div>
 
       <Card>
-        <CardHeader><CardTitle>Таймлайн</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{tt("Таймлайн")}</CardTitle></CardHeader>
         <CardContent>
           <ol className="space-y-3 border-l border-border pl-4">
             {order.events.map((event) => (
               <li key={event.id} className="relative text-sm">
                 <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-primary" />
                 <p className="font-medium">
-                  {event.fromStatus === event.toStatus ? "Заказ изменён" : ORDER_STATUS_LABELS[event.toStatus]}
+                  {event.fromStatus === event.toStatus ? tt("Заказ изменён") : tt(ORDER_STATUS_LABELS[event.toStatus])}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {formatDateTime(event.createdAt)} · {actorLabel(event.actor)}
+                  {formatDateTime(event.createdAt)} · {tt(actorLabel(event.actor))}
                   {event.note && ` · ${event.note}`}
                 </p>
               </li>

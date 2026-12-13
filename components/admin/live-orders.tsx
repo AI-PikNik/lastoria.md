@@ -3,12 +3,14 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ORDERS_CHANGED_EVENT } from "./admin-alerts";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 /**
  * Автообновление дашборда и списка заказов: опрос делает AdminAlerts (в шапке
  * админки, каждые 15 с), здесь — обновление страницы при изменениях заказов.
  */
 export function LiveOrders({ initialStamp }: { initialStamp: string; initialPending: number }) {
+  const tt = useAdminT();
   const router = useRouter();
   const stampRef = React.useRef(initialStamp);
   const [lastCheck, setLastCheck] = React.useState("");
@@ -36,7 +38,7 @@ export function LiveOrders({ initialStamp }: { initialStamp: string; initialPend
         <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
         <span className="relative inline-flex size-2 rounded-full bg-success" />
       </span>
-      Автообновление каждые 15 с{lastCheck ? ` · проверено в ${lastCheck}` : ""}
+      {tt("Автообновление каждые 15 с")}{lastCheck ? tt(" · проверено в {0}", { 0: lastCheck }) : ""}
     </p>
   );
 }

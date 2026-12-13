@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { emptyAddress, type AddressValue } from "@/lib/address";
 import { AddressFields } from "./address-fields";
 import { Segmented } from "./analytics-controls";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 interface Line {
   key: string;
@@ -45,6 +46,7 @@ export function NewOrderForm({
   /** Скидки, которые этот сотрудник может выбрать вручную */
   promos?: StaffPromoOption[];
 }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [lines, setLines] = React.useState<Line[]>([]);
   const [promoIds, setPromoIds] = React.useState<string[]>([]);
@@ -145,7 +147,7 @@ export function NewOrderForm({
           variantKey,
           isSlice,
           qty: 1,
-          label: isSlice ? `${product.name} — кусок` : variant ? `${product.name} (${variant.name})` : product.name,
+          label: isSlice ? `${product.name} — ${tt("кусок")}` : variant ? `${product.name} (${variant.name})` : product.name,
           basePrice: isSlice ? product.slice!.price : product.price + (variant?.priceDelta ?? 0),
         },
       ];
@@ -171,7 +173,7 @@ export function NewOrderForm({
 
   const submit = async () => {
     if (lines.length === 0) {
-      toast.error("Добавьте товары");
+      toast.error(tt("Добавьте товары"));
       return;
     }
     setPending(true);
@@ -197,7 +199,7 @@ export function NewOrderForm({
       toast.error(result.error);
       return;
     }
-    toast.success(result.confirmed ? "Заказ оформлен и подтверждён" : "Заказ оформлен");
+    toast.success(result.confirmed ? tt("Заказ оформлен и подтверждён") : tt("Заказ оформлен"));
     // Подтверждённый заказ печатается автоматически, если на устройстве включена автопечать
     router.push(`/admin/orders/${result.id}${result.confirmed ? "?print=auto" : ""}`);
   };
@@ -208,15 +210,15 @@ export function NewOrderForm({
       <section className="min-w-0 space-y-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск товара" className="h-12 pl-10 text-base" aria-label="Поиск товара" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tt("Поиск товара")} className="h-12 pl-10 text-base" aria-label={tt("Поиск товара")} />
           {query && (
-            <button type="button" onClick={() => setQuery("")} className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full hover:bg-surface" aria-label="Очистить поиск">
+            <button type="button" onClick={() => setQuery("")} className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full hover:bg-surface" aria-label={tt("Очистить поиск")}>
               <X className="size-5" />
             </button>
           )}
         </div>
         <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          {[["all", "Все"] as const, ...groups].map(([id, label]) => (
+          {[["all", tt("Все")] as const, ...groups].map(([id, label]) => (
             <button
               key={id}
               type="button"
@@ -255,10 +257,10 @@ export function NewOrderForm({
                     <span className="text-sm font-semibold leading-tight">{product.name}</span>
                     <span className="mt-auto text-sm text-muted-foreground">
                       {money(product.price)}
-                      {product.slice && ` · кусок ${money(product.slice.price)}`}
+                      {product.slice && tt(" · кусок {0}", { 0: money(product.slice.price) })}
                     </span>
                     <span className="flex flex-wrap gap-1">
-                      {!product.showOnSite && <span className="rounded bg-surface px-1.5 text-[11px] font-medium">в зале</span>}
+                      {!product.showOnSite && <span className="rounded bg-surface px-1.5 text-[11px] font-medium">{tt("в зале")}</span>}
                       {product.ageRestricted && <span className="rounded bg-charcoal px-1.5 text-[11px] font-medium text-cream">18+</span>}
                     </span>
                   </span>
@@ -266,30 +268,30 @@ export function NewOrderForm({
               </li>
             );
           })}
-          {visible.length === 0 && <li className="col-span-full py-6 text-center text-sm text-muted-foreground">Ничего не найдено</li>}
+          {visible.length === 0 && <li className="col-span-full py-6 text-center text-sm text-muted-foreground">{tt("Ничего не найдено")}</li>}
         </ul>
       </section>
 
       {/* ── Заказ ── */}
       <section id="order-panel" className="min-w-0 space-y-4 rounded-xl border-2 border-border-strong bg-card p-4 lg:sticky lg:top-4">
-        <h2 className="text-lg font-semibold">Заказ {count > 0 && `· ${count} шт.`}</h2>
+        <h2 className="text-lg font-semibold">{tt("Заказ")}{" "}{count > 0 && tt("· {0} шт.", { 0: count })}</h2>
 
         {lines.length === 0 ? (
-          <p className="rounded-lg border-2 border-dashed border-border-strong p-4 text-center text-sm text-muted-foreground">Нажмите на товар слева, чтобы добавить</p>
+          <p className="rounded-lg border-2 border-dashed border-border-strong p-4 text-center text-sm text-muted-foreground">{tt("Нажмите на товар слева, чтобы добавить")}</p>
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {lines.map((line) => (
               <li key={line.key} className="flex items-center gap-2 px-2.5 py-2">
                 <span className="min-w-0 flex-1 text-sm">
                   <span className="font-medium">{line.label}</span>
-                  <span className="block text-xs text-muted-foreground">{money(line.basePrice)} / {line.isSlice ? "кусок" : "шт."}</span>
+                  <span className="block text-xs text-muted-foreground">{money(line.basePrice)} / {line.isSlice ? tt("кусок") : tt("шт.")}</span>
                 </span>
                 <div className="flex items-center rounded-lg border-2 border-border-strong bg-white">
-                  <button type="button" onClick={() => changeQty(line.key, -1)} className="flex size-10 items-center justify-center hover:bg-muted" aria-label="Меньше">
+                  <button type="button" onClick={() => changeQty(line.key, -1)} className="flex size-10 items-center justify-center hover:bg-muted" aria-label={tt("Меньше")}>
                     {line.qty === 1 ? <Trash2 className="size-4 text-destructive" /> : <Minus className="size-4" />}
                   </button>
                   <span className="w-8 text-center font-semibold tabular-nums">{line.qty}</span>
-                  <button type="button" onClick={() => changeQty(line.key, 1)} className="flex size-10 items-center justify-center hover:bg-muted" aria-label="Больше">
+                  <button type="button" onClick={() => changeQty(line.key, 1)} className="flex size-10 items-center justify-center hover:bg-muted" aria-label={tt("Больше")}>
                     <Plus className="size-4" />
                   </button>
                 </div>
@@ -300,28 +302,28 @@ export function NewOrderForm({
 
         <div className="space-y-3">
           <Segmented
-            label="Источник заказа"
+            label={tt("Источник заказа")}
             value={source}
             onChange={(v) => {
               setSource(v);
               if (v === "IN_STORE") setFulfillment("PICKUP");
             }}
             options={[
-              { value: "PHONE", label: "📞 По телефону" },
-              { value: "IN_STORE", label: "🏠 На месте" },
+              { value: "PHONE", label: tt("📞 По телефону") },
+              { value: "IN_STORE", label: tt("🏠 На месте") },
             ]}
           />
           {source === "PHONE" && hasSlices && (
-            <p className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">Куски пиццы продаются только в зале — уберите их или выберите «На месте».</p>
+            <p className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">{tt("Куски пиццы продаются только в зале — уберите их или выберите «На месте».")}</p>
           )}
           {source === "PHONE" && (
             <Segmented
-              label="Способ получения"
+              label={tt("Способ получения")}
               value={fulfillment}
               onChange={setFulfillment}
               options={[
-                { value: "PICKUP", label: "Самовывоз" },
-                { value: "DELIVERY", label: "Доставка" },
+                { value: "PICKUP", label: tt("Самовывоз") },
+                { value: "DELIVERY", label: tt("Доставка") },
               ]}
             />
           )}
@@ -329,17 +331,17 @@ export function NewOrderForm({
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           <label className="block space-y-1 text-sm font-medium">
-            <span className="flex items-center gap-1.5"><Phone className="size-4" /> Телефон {source === "PHONE" || fulfillment === "DELIVERY" ? "*" : "(необязательно)"}</span>
+            <span className="flex items-center gap-1.5"><Phone className="size-4" /> {tt("Телефон")}{" "}{source === "PHONE" || fulfillment === "DELIVERY" ? "*" : tt("(необязательно)")}</span>
             <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="069 123 456" className="h-11" aria-invalid={!!errors.phone} />
             {errors.phone && <span className="block text-xs text-destructive">{errors.phone}</span>}
             {known && (
               <span className="flex items-center gap-1 text-xs text-success">
-                <UserCheck className="size-3.5" /> Постоянный клиент · заказов: {known.orders}
+                <UserCheck className="size-3.5" /> {tt("Постоянный клиент · заказов:")}{" "}{known.orders}
               </span>
             )}
           </label>
           <label className="block space-y-1 text-sm font-medium">
-            Имя {source === "PHONE" || fulfillment === "DELIVERY" ? "*" : "(необязательно)"}
+            {tt("Имя")}{" "}{source === "PHONE" || fulfillment === "DELIVERY" ? "*" : tt("(необязательно)")}
             <Input value={name} onChange={(e) => setName(e.target.value)} className="h-11" aria-invalid={!!errors.customerName} />
             {errors.customerName && <span className="block text-xs text-destructive">{errors.customerName}</span>}
           </label>
@@ -349,13 +351,13 @@ export function NewOrderForm({
           <div className="space-y-3 rounded-lg bg-surface/60 p-3">
             {zones.length > 0 && (
               <label className="block space-y-1 text-sm font-medium">
-                Район *
+                {tt("Район *")}
                 <NativeSelect value={zoneId} onChange={(e) => setZoneId(e.target.value)} aria-invalid={!!errors.zoneId}>
-                  <option value="">— выберите район —</option>
+                  <option value="">{tt("— выберите район —")}</option>
                   {zones.map((z) => (
                     <option key={z.id} value={z.id}>
                       {cities.length > 1 ? `${z.city}: ` : ""}
-                      {z.name} — {z.fee > 0 ? money(z.fee) : "бесплатно"}
+                      {z.name} — {z.fee > 0 ? money(z.fee) : tt("бесплатно")}
                     </option>
                   ))}
                 </NativeSelect>
@@ -364,21 +366,21 @@ export function NewOrderForm({
             )}
             <AddressFields value={address} onChange={setAddress} errors={errors} />
             <label className="block space-y-1 text-sm font-medium">
-              Стоимость доставки, MDL
-              <Input type="number" min={0} inputMode="decimal" value={feeOverride} onChange={(e) => setFeeOverride(e.target.value)} placeholder={zone ? `по тарифу: ${tariffFee}` : "0"} />
+              {tt("Стоимость доставки, MDL")}
+              <Input type="number" min={0} inputMode="decimal" value={feeOverride} onChange={(e) => setFeeOverride(e.target.value)} placeholder={zone ? tt("по тарифу: {0}", { 0: tariffFee }) : "0"} />
             </label>
           </div>
         )}
 
         <label className="block space-y-1 text-sm font-medium">
-          Оплата
+          {tt("Оплата")}
           <NativeSelect value={payment} onChange={(e) => setPayment(e.target.value as typeof payment)}>
-            <option value="CASH">Наличными</option>
-            <option value="CARD_ON_DELIVERY">Картой</option>
+            <option value="CASH">{tt("Наличными")}</option>
+            <option value="CARD_ON_DELIVERY">{tt("Картой")}</option>
           </NativeSelect>
         </label>
         <label className="block space-y-1 text-sm font-medium">
-          Комментарий (для кухни / курьера)
+          {tt("Комментарий (для кухни / курьера)")}
           <Textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} />
         </label>
 
@@ -386,22 +388,22 @@ export function NewOrderForm({
           <label className={cn("flex items-start gap-3 rounded-lg border-2 p-3 text-sm", ageChecked ? "border-success bg-success/10" : "border-destructive bg-destructive/5")}>
             <Checkbox checked={ageChecked} onCheckedChange={(v) => setAgeChecked(v === true)} />
             <span>
-              <b>Возраст проверен (18+)</b>
-              <span className="block text-xs text-muted-foreground">В заказе алкоголь</span>
+              <b>{tt("Возраст проверен (18+)")}</b>
+              <span className="block text-xs text-muted-foreground">{tt("В заказе алкоголь")}</span>
             </span>
           </label>
         )}
         <label className="flex items-start gap-3 rounded-lg border-2 border-border-strong p-3 text-sm">
           <Checkbox checked={confirm} onCheckedChange={(v) => setConfirm(v === true)} />
           <span>
-            <b>Сразу подтвердить</b>
-            <span className="block text-xs text-muted-foreground">Снимите, чтобы заказ попал в «Ожидают подтверждения»</span>
+            <b>{tt("Сразу подтвердить")}</b>
+            <span className="block text-xs text-muted-foreground">{tt("Снимите, чтобы заказ попал в «Ожидают подтверждения»")}</span>
           </span>
         </label>
 
         {promos.length > 0 && (
           <div className="space-y-2">
-            <p className="text-sm font-semibold">Скидка</p>
+            <p className="text-sm font-semibold">{tt("Скидка")}</p>
             <div className="flex flex-wrap gap-2">
               {promos.map((p) => {
                 const on = promoIds.includes(p.id);
@@ -423,46 +425,46 @@ export function NewOrderForm({
               })}
             </div>
             {promoIds.length > 0 && pricing && pricing.discountTotal === 0 && pricing.blockedNotes.length === 0 && (
-              <p className="text-xs text-muted-foreground">Скидка не подходит к составу заказа (товары, группы или минимальная сумма).</p>
+              <p className="text-xs text-muted-foreground">{tt("Скидка не подходит к составу заказа (товары, группы или минимальная сумма).")}</p>
             )}
             {promoIds.length > 1 && (
-              <p className="text-xs text-muted-foreground">Из нескольких скидок без «суммируется» применяется самая выгодная.</p>
+              <p className="text-xs text-muted-foreground">{tt("Из нескольких скидок без «суммируется» применяется самая выгодная.")}</p>
             )}
           </div>
         )}
 
         {pricing && pricing.blockedNotes.length > 0 && (
           <p role="status" className="rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-sm">
-            Не применено: {pricing.blockedNotes.join("; ")}
+            {tt("Не применено:")}{" "}{pricing.blockedNotes.join("; ")}
           </p>
         )}
         <dl className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm">
           {pricing && pricing.discountTotal > 0 && (
             <>
-              <div className="flex justify-between"><dt>Товары</dt><dd>{money(pricing.subtotal)}</dd></div>
-              <div className="flex justify-between text-success"><dt>Скидка {pricing.promoNames.length > 0 && `(${pricing.promoNames.join(", ")})`}</dt><dd>−{money(pricing.discountTotal)}</dd></div>
+              <div className="flex justify-between"><dt>{tt("Товары")}</dt><dd>{money(pricing.subtotal)}</dd></div>
+              <div className="flex justify-between text-success"><dt>{tt("Скидка")}{" "}{pricing.promoNames.length > 0 && `(${pricing.promoNames.join(", ")})`}</dt><dd>−{money(pricing.discountTotal)}</dd></div>
             </>
           )}
-          {fulfillment === "DELIVERY" && source === "PHONE" && <div className="flex justify-between"><dt>Доставка</dt><dd>{money(deliveryFee)}</dd></div>}
+          {fulfillment === "DELIVERY" && source === "PHONE" && <div className="flex justify-between"><dt>{tt("Доставка")}</dt><dd>{money(deliveryFee)}</dd></div>}
           <div className="flex items-center justify-between text-lg font-bold">
-            <dt className="flex items-center gap-2">Итого {pricingBusy && <Loader2 className="size-4 animate-spin text-muted-foreground" />}</dt>
+            <dt className="flex items-center gap-2">{tt("Итого")}{" "}{pricingBusy && <Loader2 className="size-4 animate-spin text-muted-foreground" />}</dt>
             <dd>{money(total)}</dd>
           </div>
         </dl>
 
         <Button size="lg" className="hidden w-full lg:flex" onClick={submit} disabled={pending || lines.length === 0}>
-          {pending ? <Loader2 className="animate-spin" /> : <Check />} Оформить заказ
+          {pending ? <Loader2 className="animate-spin" /> : <Check />} {tt("Оформить заказ")}
         </Button>
       </section>
 
       {/* Телефон/планшет: итог и кнопка всегда под рукой */}
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t-2 border-border-strong bg-card p-3 shadow-lg lg:hidden">
         <button type="button" onClick={() => document.getElementById("order-panel")?.scrollIntoView({ behavior: "smooth" })} className="min-w-0 flex-1 text-left">
-          <span className="block text-xs text-muted-foreground">{count} шт. · к заказу ↓</span>
+          <span className="block text-xs text-muted-foreground">{count} {tt("шт. · к заказу ↓")}</span>
           <span className="block text-lg font-bold">{money(total)}</span>
         </button>
         <Button size="lg" onClick={submit} disabled={pending || lines.length === 0}>
-          {pending ? <Loader2 className="animate-spin" /> : <Check />} Оформить
+          {pending ? <Loader2 className="animate-spin" /> : <Check />} {tt("Оформить")}
         </Button>
       </div>
 
@@ -484,7 +486,7 @@ export function NewOrderForm({
                     ))
                   : (
                     <Button variant="outline" size="lg" className="justify-between" onClick={() => { add(choosing, null, false); setChoosing(null); }}>
-                      <span>Целиком</span>
+                      <span>{tt("Целиком")}</span>
                       <span>{money(choosing.price)}</span>
                     </Button>
                   )}
@@ -500,16 +502,16 @@ export function NewOrderForm({
                       if (source !== "IN_STORE") {
                         setSource("IN_STORE");
                         setFulfillment("PICKUP");
-                        toast.info("Куски — только в зале: источник переключён на «На месте»");
+                        toast.info(tt("Куски — только в зале: источник переключён на «На месте»"));
                       }
                     }}
                   >
-                    <span className="flex items-center gap-2"><Store className="size-4" /> Кусок (1/{choosing.slice.count})</span>
+                    <span className="flex items-center gap-2"><Store className="size-4" /> {tt("Кусок (1/")}{choosing.slice.count})</span>
                     <span>{money(choosing.slice.price)}</span>
                   </Button>
                 )}
                 {choosing.slice && source !== "IN_STORE" && (
-                  <p className="text-xs text-muted-foreground">Кусок продаётся только в зале — заказ переключится на «На месте».</p>
+                  <p className="text-xs text-muted-foreground">{tt("Кусок продаётся только в зале — заказ переключится на «На месте».")}</p>
                 )}
               </div>
             </>

@@ -14,7 +14,11 @@ This README has two parts:
 2. **[Running the site on a server with aaPanel](#running-the-site-on-a-server-with-aapanel)** — a step-by-step guide for a site owner without IT experience, done mostly through the web panel's buttons with very few console commands.
 
 If you just want to put the site online, go straight to the second part. How to
-*use* the admin panel is described in the [user guide](docs/user-guide.en.md).
+*use* the admin panel is described in the [user guide](docs/user-guide.en.md). The
+same guide opens inside the admin panel: the «Руководство» (User guide) menu item
+and the “?” button in the header. The admin language is RU / EN, switched in the
+header (English dictionary: `lib/admin-i18n/en.ts`; untranslated strings:
+`node scripts/i18n-keys.mjs`).
 
 ## Contents
 

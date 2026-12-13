@@ -13,6 +13,8 @@ export interface StaffUser {
   email: string;
   name: string;
   role: StaffRole;
+  /** Язык админки: ru / en */
+  adminLocale: string;
 }
 
 /**
@@ -25,10 +27,10 @@ export const getStaffUser = cache(async (): Promise<StaffUser | null> => {
   if (!session?.user?.id) return null;
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, email: true, name: true, role: true, isActive: true },
+    select: { id: true, email: true, name: true, role: true, isActive: true, adminLocale: true },
   });
   if (!user || !user.isActive) return null;
-  return { id: user.id, email: user.email, name: user.name, role: user.role };
+  return { id: user.id, email: user.email, name: user.name, role: user.role, adminLocale: user.adminLocale };
 });
 
 /** Любой сотрудник (дашборд, заказы, склад) */

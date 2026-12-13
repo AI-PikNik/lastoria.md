@@ -30,6 +30,7 @@ import { getOrdersStampServer } from "@/lib/orders-data";
 import type { CategoryKind, Prisma } from "@/lib/generated/prisma/client";
 import { getCategoryOptions } from "@/lib/admin-data";
 import { LOCALE_SHORT, isLocale } from "@/lib/i18n/locales";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 type Tab = "all" | "pending" | "confirmed" | "cancelled" | "completed";
 
@@ -59,6 +60,7 @@ export default async function AdminOrdersPage({
 }: {
   searchParams: Promise<OrdersSearchParams>;
 }) {
+  const tt = await getAdminT();
   await requireStaff();
   const params = await searchParams;
   const tab = params.tab ?? "all";
@@ -129,11 +131,11 @@ export default async function AdminOrdersPage({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <h1 className="font-display text-2xl font-bold">Заказы</h1>
+        <h1 className="font-display text-2xl font-bold">{tt("Заказы")}</h1>
         <div className="flex flex-wrap items-center gap-3">
           <LiveOrders initialStamp={stamp.stamp} initialPending={stamp.pending} />
           <Link href="/admin/orders/new" className={buttonVariants({ size: "lg" })}>
-            <Plus /> Новый заказ
+            <Plus /> {tt("Новый заказ")}
           </Link>
         </div>
       </div>
@@ -150,7 +152,7 @@ export default async function AdminOrdersPage({
                 : "border-border bg-card hover:bg-secondary"
             )}
           >
-            {t.label}
+            {tt(t.label)}
           </Link>
         ))}
       </div>
@@ -162,13 +164,13 @@ export default async function AdminOrdersPage({
           <TableHeader>
             <TableRow>
               <TableHead>№</TableHead>
-              <TableHead>Дата</TableHead>
-              <TableHead>Клиент</TableHead>
-              <TableHead>Получение</TableHead>
-              <TableHead>Язык</TableHead>
-              <TableHead>Сумма</TableHead>
-              <TableHead>Статус</TableHead>
-              <TableHead className="text-right">Открыть</TableHead>
+              <TableHead>{tt("Дата")}</TableHead>
+              <TableHead>{tt("Клиент")}</TableHead>
+              <TableHead>{tt("Получение")}</TableHead>
+              <TableHead>{tt("Язык")}</TableHead>
+              <TableHead>{tt("Сумма")}</TableHead>
+              <TableHead>{tt("Статус")}</TableHead>
+              <TableHead className="text-right">{tt("Открыть")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -183,12 +185,12 @@ export default async function AdminOrdersPage({
                 <TableCell>
                   {order.customerName}
                   <div className="text-xs text-muted-foreground">
-                    {isPlaceholderPhone(order.phone) ? "без телефона" : order.phone}
-                    {order.source !== "SITE" && ` · ${ORDER_SOURCE_LABELS[order.source]}`}
+                    {isPlaceholderPhone(order.phone) ? tt("без телефона") : order.phone}
+                    {order.source !== "SITE" && ` · ${tt(ORDER_SOURCE_LABELS[order.source])}`}
                   </div>
                 </TableCell>
                 <TableCell>
-                  {FULFILLMENT_LABELS[order.fulfillment]}
+                  {tt(FULFILLMENT_LABELS[order.fulfillment])}
                   {order.deliveryZoneName && (
                     <div className="text-xs text-muted-foreground">{order.deliveryZoneName}</div>
                   )}
@@ -197,7 +199,7 @@ export default async function AdminOrdersPage({
                 <TableCell>{formatMoney(order.total, "admin")}</TableCell>
                 <TableCell>
                   <Badge variant="outline" className={ORDER_STATUS_COLORS[order.status]}>
-                    {ORDER_STATUS_LABELS[order.status]}
+                    {tt(ORDER_STATUS_LABELS[order.status])}
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right">
@@ -205,7 +207,7 @@ export default async function AdminOrdersPage({
                     {order.status !== "PENDING_CONFIRMATION" && order.status !== "CANCELLED" && (
                       <PrintReceiptButton orderId={order.id} iconOnly size="sm" />
                     )}
-                    <span className="text-primary">Открыть →</span>
+                    <span className="text-primary">{tt("Открыть →")}</span>
                   </span>
                 </TableCell>
               </OrderRowLink>
@@ -213,7 +215,7 @@ export default async function AdminOrdersPage({
             {filtered.length === 0 && (
               <TableRow>
                 <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
-                  Заказы не найдены
+                  {tt("Заказы не найдены")}
                 </TableCell>
               </TableRow>
             )}

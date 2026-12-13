@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { collectKeys } from "../scripts/i18n-keys.mjs";
+import { createAdminT, isAdminLocale } from "@/lib/admin-i18n/core";
+import { EN } from "@/lib/admin-i18n/en";
+import { FULFILLMENT_LABELS, ORDER_SOURCE_LABELS, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/constants";
+import { ROLE_LABELS } from "@/lib/roles";
+import { guideAnchorFor, headingSlug } from "@/lib/guide";
+import { DEFAULT_EFFECTS, chisinauMonthDay, inSeason, parseEffects, snowflakeCount } from "@/lib/effects";
+
+describe("язык админки", () => {
+  it("у каждой строки tt(\"…\") есть английский перевод", () => {
+    const missing = [...(collectKeys() as Set<string>)].filter((k) => !(k in EN));
+    expect(missing).toEqual([]);
+  });
+
+  it("подписи из справочников (статусы, роли, получение, оплата) переведены", () => {
+    const labels = [ORDER_STATUS_LABELS, ROLE_LABELS, FULFILLMENT_LABELS, ORDER_SOURCE_LABELS, PAYMENT_METHOD_LABELS].flatMap((m) => Object.values(m));
+    expect(labels.filter((l) => !(l in EN))).toEqual([]);
+  });
+
+  it("пункты меню переведены", () => {
+    const src = readFileSync("components/admin/sidebar.tsx", "utf8");
+    const navLabels = [...src.matchAll(/href: "\/admin[^"]*", label: "([^"]+)"/g)].map((m) => m[1]);
+    expect(navLabels.length).toBeGreaterThan(15);
+    expect(navLabels.filter((l) => !(l in EN))).toEqual([]);
+  });
+
+  it("подстановки и запасной русский текст", () => {
+    const en = createAdminT("en", { "подтверждено {0}, ждут {1}": "{0} confirmed, {1} waiting" });
+    expect(en("подтверждено {0}, ждут {1}", { 0: 3, 1: 1 })).toBe("3 confirmed, 1 waiting");
+    expect(en("Нет перевода {0}", { 0: "x" })).toBe("Нет перевода x");
+    const ru = createAdminT("ru", EN);
+    expect(ru("Заказы")).toBe("Заказы");
+    expect(createAdminT("en", EN)("Заказы")).toBe("Orders");
+    expect(isAdminLocale("en")).toBe(true);
+    expect(isAdminLocale("ro")).toBe(false);
+  });
+
+  it("в словаре нет пустых переводов", () => {
+    expect(Object.entries(EN).filter(([, v]) => !v.trim())).toEqual([]);
+  });
+});
+
+describe("встроенное руководство", () => {
+  const anchors = (file: string) =>
+    new Set(
+      readFileSync(file, "utf8")
+        .split("\n")
+        .filter((l) => /^#{1,4} /.test(l))
+        .map((l) => headingSlug(l.replace(/^#+ /, ""))),
+    );
+  const ru = anchors("docs/user-guide.ru.md");
+  const en = anchors("docs/user-guide.en.md");
+
+  it("якоря как на GitHub", () => {
+    expect(headingSlug("1.1. Вход и роли сотрудников")).toBe("11-вход-и-роли-сотрудников");
+    expect(headingSlug("14.1. Акция «первые 100» в Instagram")).toBe("141-акция-первые-100-в-instagram");
+    expect(headingSlug("9.1. Site appearance")).toBe("91-site-appearance");
+  });
+
+  it("кнопка «?» каждой страницы ведёт на существующий раздел обоих руководств", () => {
+    const pages = ["/admin", "/admin/orders", "/admin/orders/new", "/admin/orders/abc", "/admin/customers", "/admin/products/new", "/admin/categories", "/admin/media", "/admin/stock", "/admin/promos", "/admin/links", "/admin/delivery", "/admin/pages", "/admin/faq", "/admin/locations", "/admin/translations", "/admin/settings", "/admin/appearance", "/admin/analytics", "/admin/export", "/admin/log", "/admin/users", "/admin/data", "/admin/profile"];
+    for (const page of pages) {
+      expect(ru.has(guideAnchorFor(page, "ru")), `${page} ru`).toBe(true);
+      expect(en.has(guideAnchorFor(page, "en")), `${page} en`).toBe(true);
+    }
+    expect(guideAnchorFor("/admin/orders/new", "ru")).toBe("23-новый-заказ-по-телефону-или-в-зале");
+    expect(guideAnchorFor("/admin/guide", "en")).toBe("");
+  });
+});
+
+describe("оформление: снежинки", () => {
+  it("битые настройки → значения по умолчанию", () => {
+    expect(parseEffects(null)).toEqual(DEFAULT_EFFECTS);
+    expect(parseEffects({ snow: { enabled: true, from: "13-01", to: "01-40", intensity: "x", mobile: "yes" } })).toEqual({
+      snow: { ...DEFAULT_EFFECTS.snow, enabled: true },
+    });
+    expect(parseEffects({ snow: { enabled: true, from: "12-05", to: "01-10", intensity: "heavy", mobile: false } }).snow).toEqual({
+      enabled: true,
+      from: "12-05",
+      to: "01-10",
+      intensity: "heavy",
+      mobile: false,
+    });
+  });
+
+  it("период через Новый год и обычный период", () => {
+    expect(inSeason("12-13", "12-01", "01-15")).toBe(true);
+    expect(inSeason("01-15", "12-01", "01-15")).toBe(true);
+    expect(inSeason("01-16", "12-01", "01-15")).toBe(false);
+    expect(inSeason("11-30", "12-01", "01-15")).toBe(false);
+    expect(inSeason("12-20", "12-10", "12-31")).toBe(true);
+    expect(inSeason("01-02", "12-10", "12-31")).toBe(false);
+  });
+
+  it("дата по Кишинёву (полночь UTC+2)", () => {
+    expect(chisinauMonthDay(new Date("2026-12-31T22:30:00Z"))).toBe("01-01");
+    expect(chisinauMonthDay(new Date("2026-12-13T10:00:00Z"))).toBe("12-13");
+  });
+
+  it("число снежинок зависит от экрана и интенсивности", () => {
+    expect(snowflakeCount("normal", 1280)).toBe(50);
+    expect(snowflakeCount("heavy", 1280)).toBe(90);
+    expect(snowflakeCount("light", 375)).toBe(Math.round(25 * 0.45));
+    expect(snowflakeCount("normal", 4000)).toBe(75);
+  });
+});
