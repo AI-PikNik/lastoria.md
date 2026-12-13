@@ -92,10 +92,11 @@ export function portionsAvailable(recipe: RecipeLineLite[], stock: Map<string, n
 }
 
 /** «1,250 кг», «12 шт» */
-export function formatQty(value: number, unit: StockUnitCode): string {
+/** «1,25 кг». translate — перевод единицы для английской админки (tt) */
+export function formatQty(value: number, unit: StockUnitCode, translate?: (text: string) => string): string {
   const digits = unit === "PCS" ? 0 : 3;
   const text = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: digits }).format(round3(value));
-  return `${text} ${UNIT_LABELS[unit]}`;
+  return `${text} ${translate ? translate(UNIT_LABELS[unit]) : UNIT_LABELS[unit]}`;
 }
 
 /** Сравнение названий без учёта регистра, «ё» и лишних пробелов */

@@ -4,6 +4,7 @@ import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { GRANULARITY_LABELS, type Granularity } from "@/lib/analytics-period";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 /** Меняет параметры адреса страницы аналитики, не прокручивая её наверх */
 export function useSetParams() {
@@ -38,8 +39,9 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
   label: string;
 }) {
+  const tt = useAdminT();
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-lg border-2 border-border-strong bg-card p-1">
+    <div role="radiogroup" aria-label={tt(label)} className="inline-flex flex-wrap gap-1 rounded-lg border-2 border-border-strong bg-card p-1">
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -54,7 +56,7 @@ export function Segmented<T extends string>({
               active ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground hover:bg-surface"
             )}
           >
-            {option.label}
+            {tt(option.label)}
           </button>
         );
       })}
@@ -64,11 +66,12 @@ export function Segmented<T extends string>({
 
 /** Шаг графика (часы / дни / недели / месяцы) — общий для всех графиков страницы */
 export function GranularityToggle({ current, available }: { current: Granularity; available: Granularity[] }) {
+  const tt = useAdminT();
   const { set } = useSetParams();
   if (available.length < 2) return null;
   return (
     <Segmented
-      label="Шаг графика"
+      label={tt("Шаг графика")}
       value={current}
       options={available.map((g) => ({ value: g, label: GRANULARITY_LABELS[g] }))}
       onChange={(g) => set({ group: g })}

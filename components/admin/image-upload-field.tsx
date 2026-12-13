@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { uploadProductImages } from "@/lib/actions/products";
 import { Button } from "@/components/ui/button";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 /** Одно изображение: загрузка сразу при выборе файла, возвращает ссылку */
 export function ImageUploadField({
@@ -16,9 +17,10 @@ export function ImageUploadField({
 }: {
   value: string | null;
   onChange: (url: string | null) => void;
-  folder?: "products" | "categories" | "locations";
+  folder?: "products" | "categories" | "locations" | "promos";
   label?: string;
 }) {
+  const tt = useAdminT();
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [pending, setPending] = React.useState(false);
 
@@ -30,7 +32,7 @@ export function ImageUploadField({
     const result = await uploadProductImages(formData);
     setPending(false);
     if (!result.ok || !result.urls?.[0]) {
-      toast.error(result.error ?? "Не удалось загрузить файл");
+      toast.error(tt(result.error ?? "Не удалось загрузить файл"));
       return;
     }
     onChange(result.urls[0]);
@@ -38,7 +40,7 @@ export function ImageUploadField({
 
   return (
     <div className="space-y-2">
-      <p className="text-sm font-semibold">{label}</p>
+      <p className="text-sm font-semibold">{tt(label)}</p>
       <div className="flex items-center gap-3">
         <div className="relative size-20 overflow-hidden rounded-md border border-border bg-muted">
           {value && <Image src={value} alt="" fill sizes="80px" className="object-cover" />}
@@ -46,11 +48,11 @@ export function ImageUploadField({
         <div className="flex flex-col gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()} disabled={pending}>
             {pending ? <Loader2 className="animate-spin" /> : <ImagePlus />}
-            {value ? "Заменить" : "Загрузить"}
+            {value ? tt("Заменить") : tt("Загрузить")}
           </Button>
           {value && (
             <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
-              <X /> Убрать
+              <X /> {tt("Убрать")}
             </Button>
           )}
         </div>

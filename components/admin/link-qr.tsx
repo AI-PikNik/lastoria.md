@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Copy, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { qrSvg } from "@/lib/qr";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -18,6 +19,7 @@ function download(blob: Blob, filename: string) {
 }
 
 export function CopyLinkButton({ url, label = "Копировать" }: { url: string; label?: string }) {
+  const tt = useAdminT();
   return (
     <Button
       type="button"
@@ -26,19 +28,20 @@ export function CopyLinkButton({ url, label = "Копировать" }: { url: s
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(url);
-          toast.success("Ссылка скопирована");
+          toast.success(tt("Ссылка скопирована"));
         } catch {
-          toast.error("Не удалось скопировать — выделите ссылку вручную");
+          toast.error(tt("Не удалось скопировать — выделите ссылку вручную"));
         }
       }}
     >
-      <Copy className="size-4" /> {label}
+      <Copy className="size-4" /> {tt(label)}
     </Button>
   );
 }
 
 /** QR-код ссылки: просмотр, SVG для типографии (без потери качества) и PNG 2048 px */
 export function LinkQr({ url, filename }: { url: string; filename: string }) {
+  const tt = useAdminT();
   const svg = React.useMemo(() => qrSvg(url), [url]);
 
   const downloadPng = async () => {
@@ -59,20 +62,19 @@ export function LinkQr({ url, filename }: { url: string; filename: string }) {
       <div
         className="mx-auto aspect-square w-full max-w-[260px] overflow-hidden rounded-lg border border-border bg-white [&>svg]:size-full"
         role="img"
-        aria-label={`QR-код: ${url}`}
+        aria-label={tt("QR-код: {0}", { 0: url })}
         dangerouslySetInnerHTML={{ __html: svg }}
       />
       <div className="flex flex-wrap justify-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => download(new Blob([svg], { type: "image/svg+xml" }), `${filename}.svg`)}>
-          <Download className="size-4" /> SVG для печати
+          <Download className="size-4" /> {tt("SVG для печати")}
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={downloadPng}>
           <Download className="size-4" /> PNG
         </Button>
       </div>
       <p className="text-center text-xs text-muted-foreground">
-        Для типографии — SVG: масштабируется без потери качества. Печатайте не меньше 2,5 × 2,5 см, тёмный код
-        на светлом фоне, белое поле вокруг не обрезайте.
+        {tt("Для типографии — SVG: масштабируется без потери качества. Печатайте не меньше 2,5 × 2,5 см, тёмный код на светлом фоне, белое поле вокруг не обрезайте.")}
       </p>
     </div>
   );

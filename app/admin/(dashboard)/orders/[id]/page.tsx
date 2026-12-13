@@ -109,7 +109,7 @@ export default async function AdminOrderDetailPage({
             {order.items.map((item) => (
               <div key={item.id} className="flex justify-between">
                 <span>
-                  {item.nameSnapshot} × {item.qty}{item.isSlice && ` ${tt("кус.")}`}
+                  {item.nameSnapshot} × {item.qty}{item.isSlice && tt(" {0}", { 0: tt("кус.") })}
                   {item.variantSnapshot && (
                     <span className="text-muted-foreground">
                       {" "}
@@ -156,7 +156,7 @@ export default async function AdminOrderDetailPage({
             <Row label={tt("Имя")} value={order.customerName} />
             <Row label={tt("Телефон")} value={isPlaceholderPhone(order.phone) ? tt("— (без телефона)") : order.phone} />
             {order.source !== "SITE" && (
-              <Row label={tt("Источник")} value={`${tt(ORDER_SOURCE_LABELS[order.source])}${order.createdByName ? ` · ${tt("оформил(а) {0}", { 0: order.createdByName })}` : ""}`} />
+              <Row label={tt("Источник")} value={tt("{0}{1}", { 0: tt(ORDER_SOURCE_LABELS[order.source]), 1: order.createdByName ? ` · ${tt("оформил(а) {0}", { 0: order.createdByName })}` : "" })} />
             )}
             {order.email && <Row label="Email" value={order.email} />}
             <Row label={tt("Язык клиента")} value={isLocale(order.locale) ? LOCALE_LABELS[order.locale] : order.locale} />

@@ -5,14 +5,16 @@ import { useRouter } from "next/navigation";
 import { setAdminLocale } from "@/lib/actions/admin-locale";
 import { useAdminLocale } from "./admin-i18n";
 import { cn } from "@/lib/utils";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 /** Переключатель языка админки RU / EN */
 export function AdminLocaleSwitch() {
+  const tt = useAdminT();
   const locale = useAdminLocale();
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
   return (
-    <div className="flex shrink-0 overflow-hidden rounded-md border border-border text-xs font-semibold" role="group" aria-label="Language / Язык">
+    <div className="flex shrink-0 overflow-hidden rounded-md border border-border text-xs font-semibold" role="group" aria-label={tt("Language / Язык")}>
       {(["ru", "en"] as const).map((l) => (
         <button
           key={l}

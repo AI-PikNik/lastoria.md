@@ -101,7 +101,7 @@ export function OrdersFilterBar({
         <SelectContent>
           <SelectItem value={ALL}>{tt("Все типы групп")}</SelectItem>
           {Object.entries(CATEGORY_KIND_LABELS).map(([value, label]) => (
-            <SelectItem key={value} value={value}>{label}</SelectItem>
+            <SelectItem key={value} value={value}>{tt(label)}</SelectItem>
           ))}
         </SelectContent>
       </Select>

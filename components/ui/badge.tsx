@@ -16,7 +16,8 @@ const badgeVariants = cva(
         dark: "border-transparent bg-charcoal text-cream",
         // Публичные бейджи товара
         hit: "border-transparent bg-fire-light text-charcoal",
-        promo: "border-transparent bg-accent text-accent-foreground",
+        // Терракота чуть темнее акцентной: мелкий текст на ней читается (контраст 5,1:1, WCAG AA)
+        promo: "border-transparent bg-[#a9512c] text-accent-foreground",
         age: "border-transparent bg-charcoal text-cream",
         veg: "border-transparent bg-olive text-cream",
         spicy: "border-transparent bg-brick text-cream",

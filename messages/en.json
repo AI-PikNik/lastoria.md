@@ -23,7 +23,8 @@
     "closeMenu": "Close menu",
     "language": "Language",
     "mainNav": "Main navigation",
-    "breadcrumbs": "Breadcrumbs"
+    "breadcrumbs": "Breadcrumbs",
+    "promotions": "Promotions"
   },
   "header": {
     "call": "Call us",
@@ -418,5 +419,25 @@
     "ended": "The “{name}” offer has ended",
     "close": "Close",
     "used": "This link has already been used for an order — the offer is no longer valid"
+  },
+  "promotions": {
+    "title": "Promotions",
+    "description": "Current {brand} promotions and discounts: terms, dates and promo codes. Pizza delivery in Chișinău.",
+    "subtitle": "Discounts and special offers",
+    "empty": "There are no promotions right now — check back later.",
+    "toMenu": "View the menu",
+    "until": "Until {date}",
+    "minOrder": "On orders from {amount}",
+    "code": "Promo code",
+    "codeHint": "Enter it in the cart",
+    "copy": "Copy",
+    "copied": "Copied",
+    "auto": "The discount applies automatically — in the cart",
+    "remaining": "Places left: {count}",
+    "onePerPhone": "Once per phone number",
+    "wholeOrder": "On the whole order",
+    "groups": "Discount on menu sections:",
+    "specialPrice": "special price",
+    "products": "Products on promotion"
   }
 }

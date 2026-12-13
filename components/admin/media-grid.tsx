@@ -6,32 +6,34 @@ import { Copy, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { deleteMediaFile, type MediaFile } from "@/lib/actions/media";
 import { askConfirm } from "@/components/admin/confirm-dialog";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export function MediaGrid({ files }: { files: MediaFile[] }) {
+  const tt = useAdminT();
   const [items, setItems] = React.useState(files);
 
   const copyUrl = async (url: string) => {
     try {
       await navigator.clipboard.writeText(window.location.origin + url);
-      toast.success("Ссылка скопирована");
+      toast.success(tt("Ссылка скопирована"));
     } catch {
-      toast.error("Не удалось скопировать");
+      toast.error(tt("Не удалось скопировать"));
     }
   };
 
   const remove = async (key: string) => {
-    if (!(await askConfirm("Удалить файл?"))) return;
+    if (!(await askConfirm(tt("Удалить файл?")))) return;
     const result = await deleteMediaFile(key);
     if (!result.ok) {
-      toast.error(result.error ?? "Не удалось удалить");
+      toast.error(tt(result.error ?? "Не удалось удалить"));
       return;
     }
     setItems((prev) => prev.filter((f) => f.key !== key));
-    toast.success("Файл удалён");
+    toast.success(tt("Файл удалён"));
   };
 
   if (items.length === 0) {
-    return <p className="text-muted-foreground">Загруженных файлов пока нет.</p>;
+    return <p className="text-muted-foreground">{tt("Загруженных файлов пока нет.")}</p>;
   }
 
   return (
@@ -47,10 +49,10 @@ export function MediaGrid({ files }: { files: MediaFile[] }) {
               {file.key.split("/").pop()}
             </span>
             <div className="flex gap-1">
-              <Button variant="ghost" size="icon" onClick={() => copyUrl(file.url)} aria-label="Скопировать ссылку">
+              <Button variant="ghost" size="icon" onClick={() => copyUrl(file.url)} aria-label={tt("Скопировать ссылку")}>
                 <Copy className="h-3.5 w-3.5" />
               </Button>
-              <Button variant="ghost" size="icon" onClick={() => remove(file.key)} aria-label="Удалить">
+              <Button variant="ghost" size="icon" onClick={() => remove(file.key)} aria-label={tt("Удалить")}>
                 <Trash2 className="h-3.5 w-3.5 text-destructive" />
               </Button>
             </div>

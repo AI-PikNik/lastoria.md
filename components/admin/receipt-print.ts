@@ -3,6 +3,7 @@
 import { toast } from "sonner";
 import { getReceiptPrintHtml, recordReceiptPrint } from "@/lib/actions/receipt";
 import { buildPrintIntentUrl } from "@/lib/print-intent";
+import { adminT } from "./admin-i18n";
 
 const AUTOPRINT_KEY = "lastoria:autoprint";
 const FIT_KEY = "lastoria:receipt-fit";
@@ -74,16 +75,16 @@ export function setSilentPrintEnabled(on: boolean) {
 async function printSilently(orderId: string, auto: boolean): Promise<void> {
   const result = await getReceiptPrintHtml(orderId);
   if (!result.ok || !result.html) {
-    toast.error(result.error ?? "Не удалось подготовить чек");
+    toast.error(adminT()(result.error ?? "Не удалось подготовить чек"));
     return;
   }
   window.location.href = await buildPrintIntentUrl([result.html]);
   void recordReceiptPrint(orderId, auto);
   // Если браузер не передал чек в приложение (например, прошло слишком много
   // времени после нажатия) — повтор одним касанием
-  toast.success("Чек отправлен на принтер", {
+  toast.success(adminT()("Чек отправлен на принтер"), {
     duration: 8000,
-    action: { label: "Не напечатался? Повторить", onClick: () => void printSilently(orderId, false) },
+    action: { label: adminT()("Не напечатался? Повторить"), onClick: () => void printSilently(orderId, false) },
   });
 }
 

@@ -2,6 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import type { AddressField, AddressValue } from "@/lib/address";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export type { AddressValue } from "@/lib/address";
 
@@ -15,19 +16,20 @@ export function AddressFields({
   onChange: (value: AddressValue) => void;
   errors?: Record<string, string>;
 }) {
+  const tt = useAdminT();
   const set = (key: AddressField, v: string) => onChange({ ...value, [key]: v });
   const input = (key: AddressField, label: string, props: React.ComponentProps<typeof Input> = {}) => (
     <label className="block space-y-1 text-sm font-medium">
-      {label}
+      {tt(label)}
       <Input value={value[key]} onChange={(e) => set(key, e.target.value)} aria-invalid={!!errors[key]} {...props} />
-      {errors[key] && <span className="block text-xs text-destructive">{errors[key]}</span>}
+      {errors[key] && <span className="block text-xs text-destructive">{tt(errors[key])}</span>}
     </label>
   );
   return (
     <fieldset className="space-y-3">
-      <legend className="mb-1 text-sm font-semibold">Адрес доставки</legend>
+      <legend className="mb-1 text-sm font-semibold">{tt("Адрес доставки")}</legend>
       <div className="grid grid-cols-[1fr_6.5rem] gap-3">
-        {input("street", "Улица *", { maxLength: 150, placeholder: "ул. Штефан чел Маре" })}
+        {input("street", "Улица *", { maxLength: 150, placeholder: tt("ул. Штефан чел Маре") })}
         {input("house", "Дом *", { maxLength: 20 })}
       </div>
       <div className="grid grid-cols-3 gap-3">

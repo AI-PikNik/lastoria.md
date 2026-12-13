@@ -21,8 +21,9 @@ function cell(value: CsvCell, separator: CsvSeparator): string {
     const text = String(Math.round(value * 1000) / 1000);
     return separator === ";" ? text.replace(".", ",") : text;
   }
-  // Защита от формул в Excel: «=», «+», «-», «@» в начале текста
-  const safe = /^[=+\-@]/.test(value) && !/^-?\d/.test(value) ? `'${value}` : value;
+  // Защита от формул в Excel/1С: «=», «+», «-», «@», табуляция и перевод строки в начале
+  // текста (данные приходят от покупателей). Число со знаком минус — не формула.
+  const safe = /^[=+\-@\t\r]/.test(value) && !/^-?\d+([.,]\d+)?( [\p{L}.]+)?$/u.test(value) ? `'${value}` : value;
   return /["\r\n]/.test(safe) || safe.includes(separator) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 

@@ -5,6 +5,7 @@ import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tool
 import { formatMoney } from "@/lib/format";
 import { Segmented } from "@/components/admin/analytics-controls";
 import type { SalesPoint } from "@/lib/analytics";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 type Metric = "revenue" | "ordersCount" | "avgCheck";
 
@@ -19,6 +20,7 @@ const formatValue = (metric: Metric, value: number) =>
 
 /** Продажи во времени: одна метрика на графике (без второй оси), в подсказке — все три */
 export function SalesChart({ data }: { data: SalesPoint[] }) {
+  const tt = useAdminT();
   const [metric, setMetric] = React.useState<Metric>("revenue");
   const total = data.reduce((sum, p) => sum + p.revenue, 0);
   const orders = data.reduce((sum, p) => sum + p.ordersCount, 0);
@@ -27,13 +29,13 @@ export function SalesChart({ data }: { data: SalesPoint[] }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented label="Показатель" options={METRICS} value={metric} onChange={setMetric} />
+        <Segmented label={tt("Показатель")} options={METRICS} value={metric} onChange={setMetric} />
         <p className="text-sm text-muted-foreground">
-          Всего: <b className="text-foreground">{formatMoney(total, "admin")}</b> · {orders} заказов
+          {tt("Всего:")}{" "}<b className="text-foreground">{formatMoney(total, "admin")}</b> · {orders} {tt("заказов")}
           {best && best[metric] > 0 && (
             <>
               {" "}
-              · лучший период: <b className="text-foreground">{best.label}</b> ({formatValue(metric, best[metric])})
+              {tt("· лучший период:")}{" "}<b className="text-foreground">{best.label}</b> ({formatValue(metric, best[metric])})
             </>
           )}
         </p>

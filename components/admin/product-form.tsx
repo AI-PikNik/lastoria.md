@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { MissingBadge } from "./localized-fields";
 import { emptyLocalized, type ProductFormValues, type ProductTranslationForm } from "@/lib/admin-forms";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export type { ProductFormValues } from "@/lib/admin-forms";
 
@@ -39,6 +40,7 @@ export function ProductForm({
   initial: ProductFormValues;
   categories: { id: string; name: string; kind: string }[];
 }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [v, setV] = React.useState<ProductFormValues>(initial);
   const [tab, setTab] = React.useState<Tab>("main");
@@ -70,11 +72,11 @@ export function ProductForm({
     const result = await uploadProductImages(formData);
     setUploading(false);
     if (!result.ok || !result.urls) {
-      toast.error(result.error ?? "Не удалось загрузить фото");
+      toast.error(tt(result.error ?? "Не удалось загрузить фото"));
       return;
     }
     setV((prev) => ({ ...prev, images: [...prev.images, ...result.urls!] }));
-    toast.success(`Загружено фото: ${result.urls.length}. Не забудьте сохранить товар.`);
+    toast.success(tt("Загружено фото: {0}. Не забудьте сохранить товар.", { 0: result.urls.length }));
   };
 
   const moveImage = (from: number, to: number) => {
@@ -120,10 +122,10 @@ export function ProductForm({
       if (first.startsWith("translations")) setTab("texts");
       else if (first.startsWith("variants")) setTab("variants");
       else if (first) setTab("main");
-      toast.error(result.error ?? Object.values(fieldErrors)[0] ?? "Проверьте форму");
+      toast.error(tt(result.error ?? Object.values(fieldErrors)[0] ?? "Проверьте форму"));
       return;
     }
-    toast.success(productId ? "Товар сохранён — сайт обновлён" : "Товар создан");
+    toast.success(tt(productId ? "Товар сохранён — сайт обновлён" : "Товар создан"));
     if (!productId && result.id) router.push(`/admin/products/${result.id}`);
     router.refresh();
   };
@@ -146,7 +148,7 @@ export function ProductForm({
               tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
-            {t.label}
+            {tt(t.label)}
             {t.id === "texts" && missing.length > 0 && <MissingBadge />}
             {t.id === "photos" && <span className="text-xs text-muted-foreground">({v.images.length})</span>}
           </button>
@@ -155,7 +157,7 @@ export function ProductForm({
 
       {/* Переключатель языка для текстовых вкладок */}
       {(tab === "texts" || tab === "seo") && (
-        <div role="tablist" aria-label="Язык" className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+        <div role="tablist" aria-label={tt("Язык")} className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
           {LOCALES.map((l) => (
             <button
               key={l}
@@ -178,9 +180,9 @@ export function ProductForm({
       <div className="rounded-xl border border-border bg-card p-5">
         {tab === "main" && (
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Группа" error={errors.categoryId}>
+            <Field label={tt("Группа")} error={errors.categoryId}>
               <NativeSelect value={v.categoryId} onChange={(e) => set("categoryId", e.target.value)}>
-                <option value="">— выберите —</option>
+                <option value="">{tt("— выберите —")}</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -188,7 +190,7 @@ export function ProductForm({
                 ))}
               </NativeSelect>
             </Field>
-            <Field label="Адрес страницы (slug)" error={errors.slug} hint={`/menu/${v.slug || "…"}`}>
+            <Field label={tt("Адрес страницы (slug)")} error={errors.slug} hint={`/menu/${v.slug || "…"}`}>
               <div className="flex gap-2">
                 <Input value={v.slug} onChange={(e) => set("slug", e.target.value.toLowerCase())} placeholder="pizza-margherita" />
                 <Button
@@ -198,48 +200,48 @@ export function ProductForm({
                   className="h-11"
                   onClick={() => set("slug", slugify(v.translations.ro.name || v.translations.ru.name || v.translations.en.name))}
                 >
-                  Из названия
+                  {tt("Из названия")}
                 </Button>
               </div>
             </Field>
-            <Field label="Цена, MDL" error={errors.price}>
+            <Field label={tt("Цена, MDL")} error={errors.price}>
               <Input type="number" min="0" step="0.01" inputMode="decimal" value={v.price} onChange={(e) => set("price", e.target.value)} />
             </Field>
-            <Field label="Старая цена, MDL (зачёркнутая, необязательно)" error={errors.oldPrice}>
+            <Field label={tt("Старая цена, MDL (зачёркнутая, необязательно)")} error={errors.oldPrice}>
               <Input type="number" min="0" step="0.01" inputMode="decimal" value={v.oldPrice} onChange={(e) => set("oldPrice", e.target.value)} />
             </Field>
-            <Field label="Артикул / код в 1С" hint="Попадает в выгрузку для учётной системы">
+            <Field label={tt("Артикул / код в 1С")} hint={tt("Попадает в выгрузку для учётной системы")}>
               <Input value={v.sku} onChange={(e) => set("sku", e.target.value)} />
             </Field>
-            <Field label="Порядок в группе" hint="Остатки и расход ведутся на «Складе», расход — в блоке «Рецепт» ниже">
+            <Field label={tt("Порядок в группе")} hint={tt("Остатки и расход ведутся на «Складе», расход — в блоке «Рецепт» ниже")}>
               <Input type="number" value={v.sortOrder} onChange={(e) => set("sortOrder", e.target.value)} />
             </Field>
             <div className="grid gap-2 sm:grid-cols-2 md:col-span-2">
               <Toggle
-                label="В продаже"
-                hint="Выключено — товар скрыт везде: на сайте и в заказах из админки"
+                label={tt("В продаже")}
+                hint={tt("Выключено — товар скрыт везде: на сайте и в заказах из админки")}
                 checked={v.isActive}
                 onChange={(x) => set("isActive", x)}
               />
               <Toggle
-                label="Показывать на сайте"
-                hint="Выключите для позиций «только в зале» (кофе и т. п.) — их продают через «Новый заказ» в админке"
+                label={tt("Показывать на сайте")}
+                hint={tt("Выключите для позиций «только в зале» (кофе и т. п.) — их продают через «Новый заказ» в админке")}
                 checked={v.showOnSite}
                 onChange={(x) => set("showOnSite", x)}
               />
               <Toggle
-                label="Показывать на сайте без учёта склада"
-                hint="Обычно товар виден на сайте, только если у него есть рецепт и хватает остатков. Включите, чтобы показывать его, даже если рецепта нет или ингредиенты закончились"
+                label={tt("Показывать на сайте без учёта склада")}
+                hint={tt("Обычно товар виден на сайте, только если у него есть рецепт и хватает остатков. Включите, чтобы показывать его, даже если рецепта нет или ингредиенты закончились")}
                 checked={v.forceShowOnSite}
                 disabled={!v.showOnSite}
                 onChange={(x) => set("forceShowOnSite", x)}
               />
-              <Toggle label="Хит (показывать на главной)" checked={v.isFeatured} onChange={(x) => set("isFeatured", x)} />
-              <Toggle label="Вегетарианское" checked={v.isVegetarian} onChange={(x) => set("isVegetarian", x)} />
-              <Toggle label="Острое" checked={v.isSpicy} onChange={(x) => set("isSpicy", x)} />
+              <Toggle label={tt("Хит (показывать на главной)")} checked={v.isFeatured} onChange={(x) => set("isFeatured", x)} />
+              <Toggle label={tt("Вегетарианское")} checked={v.isVegetarian} onChange={(x) => set("isVegetarian", x)} />
+              <Toggle label={tt("Острое")} checked={v.isSpicy} onChange={(x) => set("isSpicy", x)} />
               <Toggle
-                label="Алкоголь (18+)"
-                hint={selectedCategory?.kind === "ALCOHOL" ? "Группа уже 18+ — бейдж и проверка возраста включены" : "Бейдж 18+ и подтверждение возраста"}
+                label={tt("Алкоголь (18+)")}
+                hint={selectedCategory?.kind === "ALCOHOL" ? tt("Группа уже 18+ — бейдж и проверка возраста включены") : tt("Бейдж 18+ и подтверждение возраста")}
                 checked={v.isAlcohol || selectedCategory?.kind === "ALCOHOL"}
                 disabled={selectedCategory?.kind === "ALCOHOL"}
                 onChange={(x) => set("isAlcohol", x)}
@@ -247,22 +249,22 @@ export function ProductForm({
             </div>
             <div className="space-y-3 rounded-lg border-2 border-border-strong p-3 md:col-span-2">
               <Toggle
-                label="Продаётся кусками (только в зале)"
-                hint="На сайте пицца продаётся только целиком; куски — через «Новый заказ» в админке"
+                label={tt("Продаётся кусками (только в зале)")}
+                hint={tt("На сайте пицца продаётся только целиком; куски — через «Новый заказ» в админке")}
                 checked={v.sellBySlice}
                 onChange={(x) => set("sellBySlice", x)}
               />
               {v.sellBySlice && (
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Кусков в пицце" error={errors.sliceCount}>
+                  <Field label={tt("Кусков в пицце")} error={errors.sliceCount}>
                     <Input type="number" min="2" max="16" inputMode="numeric" value={v.sliceCount} onChange={(e) => set("sliceCount", e.target.value)} />
                   </Field>
-                  <Field label="Цена куска, MDL" error={errors.slicePrice}>
+                  <Field label={tt("Цена куска, MDL")} error={errors.slicePrice}>
                     <Input type="number" min="0" step="0.01" inputMode="decimal" value={v.slicePrice} onChange={(e) => set("slicePrice", e.target.value)} />
                   </Field>
                   {v.price && v.sliceCount && v.slicePrice && (
                     <p className="col-span-2 text-xs text-muted-foreground">
-                      Целиком: {v.price} MDL · кусками: {(Number(v.slicePrice) * Number(v.sliceCount)).toFixed(2)} MDL за {v.sliceCount} шт.
+                      {tt("Целиком:")}{" "}{v.price} {tt("MDL · кусками:")}{" "}{(Number(v.slicePrice) * Number(v.sliceCount)).toFixed(2)} {tt("MDL за")}{" "}{v.sliceCount} {tt("шт.")}
                     </p>
                   )}
                 </div>
@@ -273,24 +275,24 @@ export function ProductForm({
 
         {tab === "texts" && (
           <div className="space-y-4">
-            <Field label={`Название (${LOCALE_SHORT[lang]})`} error={errors.translations}>
+            <Field label={tt("Название ({0})", { 0: LOCALE_SHORT[lang] })} error={errors.translations}>
               <Input value={tr.name} onChange={(e) => setTr("name", e.target.value)} maxLength={200} />
             </Field>
-            <Field label="Краткое описание (под названием в карточке)">
+            <Field label={tt("Краткое описание (под названием в карточке)")}>
               <Textarea rows={2} value={tr.shortDescription} onChange={(e) => setTr("shortDescription", e.target.value)} maxLength={500} />
             </Field>
-            <Field label="Состав / ингредиенты (через запятую)">
+            <Field label={tt("Состав / ингредиенты (через запятую)")}>
               <Input value={tr.ingredientsText} onChange={(e) => setTr("ingredientsText", e.target.value)} maxLength={2000} />
             </Field>
-            <Field label="Полное описание (Markdown: **жирный**, списки через «-»)">
+            <Field label={tt("Полное описание (Markdown: **жирный**, списки через «-»)")}>
               <Textarea rows={8} value={tr.description} onChange={(e) => setTr("description", e.target.value)} maxLength={20000} />
             </Field>
-            <Field label="Alt-текст главного фото (что изображено)">
+            <Field label={tt("Alt-текст главного фото (что изображено)")}>
               <Input value={tr.imageAlt} onChange={(e) => setTr("imageAlt", e.target.value)} maxLength={300} />
             </Field>
             {!tr.name.trim() && (
               <p className="flex items-center gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
-                <TriangleAlert className="size-4" /> Для этого языка нет перевода. На сайте покажется румынский текст (а если его нет — первый заполненный язык).
+                <TriangleAlert className="size-4" /> {tt("Для этого языка нет перевода. На сайте покажется румынский текст (а если его нет — первый заполненный язык).")}
               </p>
             )}
           </div>
@@ -307,11 +309,11 @@ export function ProductForm({
               className="flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border p-6 text-center"
             >
               {uploading ? <Loader2 className="size-6 animate-spin text-muted-foreground" /> : <ImagePlus className="size-6 text-muted-foreground" />}
-              <p className="text-sm">Перетащите фото сюда или</p>
+              <p className="text-sm">{tt("Перетащите фото сюда или")}</p>
               <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
-                Выбрать файлы
+                {tt("Выбрать файлы")}
               </Button>
-              <p className="text-xs text-muted-foreground">JPG, PNG, WEBP до 5 МБ. Первое фото — главное. Порядок меняется перетаскиванием.</p>
+              <p className="text-xs text-muted-foreground">{tt("JPG, PNG, WEBP до 5 МБ. Первое фото — главное. Порядок меняется перетаскиванием.")}</p>
               <input
                 ref={fileRef}
                 type="file"
@@ -348,11 +350,11 @@ export function ProductForm({
                     </div>
                     {index === 0 && (
                       <span className="absolute left-1 top-1 rounded bg-primary px-1.5 py-0.5 text-[11px] font-semibold text-primary-foreground">
-                        Главное
+                        {tt("Главное")}
                       </span>
                     )}
                     <div className="flex items-center justify-between gap-1 p-1">
-                      <Button type="button" variant="ghost" size="sm" disabled={index === 0} onClick={() => moveImage(index, 0)} title="Сделать главным">
+                      <Button type="button" variant="ghost" size="sm" disabled={index === 0} onClick={() => moveImage(index, 0)} title={tt("Сделать главным")}>
                         <Star />
                       </Button>
                       <Button
@@ -360,7 +362,7 @@ export function ProductForm({
                         variant="ghost"
                         size="sm"
                         onClick={() => set("images", v.images.filter((u) => u !== url))}
-                        title="Убрать фото"
+                        title={tt("Убрать фото")}
                       >
                         <Trash2 className="text-destructive" />
                       </Button>
@@ -375,13 +377,13 @@ export function ProductForm({
         {tab === "variants" && (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Размеры или объёмы. Цена варианта = цена товара + надбавка. Если вариантов нет — товар продаётся по базовой цене.
+              {tt("Размеры или объёмы. Цена варианта = цена товара + надбавка. Если вариантов нет — товар продаётся по базовой цене.")}
             </p>
-            {errors.variants && <p className="text-sm text-destructive">{errors.variants}</p>}
+            {errors.variants && <p className="text-sm text-destructive">{tt(errors.variants)}</p>}
             {v.variants.map((variant, index) => (
               <div key={index} className="space-y-3 rounded-lg border border-border p-3">
                 <div className="flex flex-wrap items-end gap-3">
-                  <Field label="Ключ (латиница)">
+                  <Field label={tt("Ключ (латиница)")}>
                     <Input
                       value={variant.key}
                       onChange={(e) => {
@@ -392,7 +394,7 @@ export function ProductForm({
                       className="w-32"
                     />
                   </Field>
-                  <Field label="Надбавка к цене, MDL">
+                  <Field label={tt("Надбавка к цене, MDL")}>
                     <Input
                       type="number"
                       step="0.01"
@@ -406,7 +408,7 @@ export function ProductForm({
                     />
                   </Field>
                   <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => set("variants", v.variants.filter((_, i) => i !== index))}>
-                    <Trash2 className="text-destructive" /> Удалить
+                    <Trash2 className="text-destructive" /> {tt("Удалить")}
                   </Button>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-4">
@@ -434,7 +436,7 @@ export function ProductForm({
               variant="outline"
               onClick={() => set("variants", [...v.variants, { key: `v${v.variants.length + 1}`, priceDelta: "0", names: emptyLocalized() }])}
             >
-              <Plus /> Добавить вариант
+              <Plus /> {tt("Добавить вариант")}
             </Button>
           </div>
         )}
@@ -442,18 +444,18 @@ export function ProductForm({
         {tab === "seo" && (
           <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
             <div className="space-y-4">
-              <Field label={`SEO-заголовок (${LOCALE_SHORT[lang]})`} hint={`${tr.seoTitle.length} символов, оптимально 30–60`}>
+              <Field label={tt("SEO-заголовок ({0})", { 0: LOCALE_SHORT[lang] })} hint={tt("{0} символов, оптимально 30–60", { 0: tr.seoTitle.length })}>
                 <Input value={tr.seoTitle} onChange={(e) => setTr("seoTitle", e.target.value)} maxLength={200} />
               </Field>
-              <Field label="SEO-описание (meta description)" hint={`${tr.seoDescription.length} символов, оптимально 70–160`}>
+              <Field label={tt("SEO-описание (meta description)")} hint={tt("{0} символов, оптимально 70–160", { 0: tr.seoDescription.length })}>
                 <Textarea rows={3} value={tr.seoDescription} onChange={(e) => setTr("seoDescription", e.target.value)} maxLength={500} />
               </Field>
-              <Field label="Ключевые слова (через запятую)">
+              <Field label={tt("Ключевые слова (через запятую)")}>
                 <Input value={tr.seoKeywords} onChange={(e) => setTr("seoKeywords", e.target.value)} maxLength={300} />
               </Field>
               <Field
-                label="«Короткий ответ» для AI-поиска (40–80 слов)"
-                hint="Факты о товаре простыми словами: что это, состав, цена, как заказать. Пусто — соберётся автоматически."
+                label={tt("«Короткий ответ» для AI-поиска (40–80 слов)")}
+                hint={tt("Факты о товаре простыми словами: что это, состав, цена, как заказать. Пусто — соберётся автоматически.")}
               >
                 <Textarea rows={4} value={tr.shortAnswer} onChange={(e) => setTr("shortAnswer", e.target.value)} maxLength={1500} />
               </Field>
@@ -464,7 +466,7 @@ export function ProductForm({
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
                 >
-                  Открыть страницу на сайте ({LOCALE_SHORT[lang]}) <ExternalLink className="size-3.5" />
+                  {tt("Открыть страницу на сайте (")}{LOCALE_SHORT[lang]}) <ExternalLink className="size-3.5" />
                 </a>
               )}
             </div>
@@ -476,11 +478,11 @@ export function ProductForm({
       <div className="sticky bottom-0 z-10 -mx-1 flex items-center justify-between gap-3 border-t border-border bg-background/95 px-1 py-3 backdrop-blur">
         <p className="text-xs text-muted-foreground">
           {missing.length > 0
-            ? `Нет перевода: ${missing.map((l) => LOCALE_SHORT[l]).join(", ")}`
-            : "Все 4 языка заполнены"}
+            ? tt("Нет перевода: {0}", { 0: missing.map((l) => LOCALE_SHORT[l]).join(", ") })
+            : tt("Все 4 языка заполнены")}
         </p>
         <Button type="button" size="lg" onClick={submit} disabled={pending || uploading}>
-          {pending ? "Сохранение…" : productId ? "Сохранить изменения" : "Создать товар"}
+          {pending ? tt("Сохранение…") : productId ? tt("Сохранить изменения") : tt("Создать товар")}
         </Button>
       </div>
     </div>
@@ -488,13 +490,14 @@ export function ProductForm({
 }
 
 function SeoChecklist({ values, lang }: { values: ProductFormValues; lang: AppLocale }) {
+  const tt = useAdminT();
   const t = values.translations[lang];
   const checks = productSeoChecklist({ ...t, hasImage: values.images.length > 0 });
   const done = checks.filter((c) => c.ok).length;
   return (
     <aside className="rounded-lg border border-border bg-muted/40 p-4">
       <p className="font-semibold">
-        SEO-чеклист · {LOCALE_SHORT[lang]}{" "}
+        {tt("SEO-чеклист ·")}{" "}{LOCALE_SHORT[lang]}{" "}
         <span className="text-sm font-normal text-muted-foreground">
           {done}/{checks.length}
         </span>
@@ -510,8 +513,8 @@ function SeoChecklist({ values, lang }: { values: ProductFormValues; lang: AppLo
               <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
             )}
             <span>
-              {check.label}
-              {check.hint && <span className="block text-xs text-muted-foreground">{check.hint}</span>}
+              {tt(check.label)}
+              {check.hint && <span className="block text-xs text-muted-foreground">{tt(check.hint)}</span>}
             </span>
           </li>
         ))}
@@ -521,11 +524,12 @@ function SeoChecklist({ values, lang }: { values: ProductFormValues; lang: AppLo
 }
 
 function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
+  const tt = useAdminT();
   return (
     <div className="space-y-1">
       <p className="text-sm font-medium">{label}</p>
       {children}
-      {error ? <p className="text-xs text-destructive">{error}</p> : hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {error ? <p className="text-xs text-destructive">{tt(error)}</p> : hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }

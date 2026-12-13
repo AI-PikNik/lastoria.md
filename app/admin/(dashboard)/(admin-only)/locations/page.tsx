@@ -2,10 +2,12 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { toLocalized } from "@/lib/admin-forms";
 import { LocationsManager, type LocationRow } from "@/components/admin/locations-manager";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Заведения" };
 
 export default async function AdminLocationsPage() {
+  const tt = await getAdminT();
   const rows = await prisma.location.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     include: { images: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } },
@@ -25,15 +27,13 @@ export default async function AdminLocationsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-display text-2xl font-bold">Заведения</h1>
+        <h1 className="font-display text-2xl font-bold">{tt("Заведения")}</h1>
         <p className="text-sm text-muted-foreground">
-          Точки La Storia на странице{" "}
+          {tt("Точки La Storia на странице")}{" "}
           <Link href="/ru/about" target="_blank" className="text-primary underline-offset-4 hover:underline">
-            «О нас»
+            {tt("«О нас»")}
           </Link>
-          : текст о месте, адрес, телефон, часы и галерея. Когда откроется ещё одна точка — добавьте её здесь.
-          Общий текст страницы — в «Тексты страниц → О нас»; телефон и адрес в шапке, подвале и для Google — в
-          «Настройки → Ресторан».
+          {tt(": текст о месте, адрес, телефон, часы и галерея. Когда откроется ещё одна точка — добавьте её здесь. Общий текст страницы — в «Тексты страниц → О нас»; телефон и адрес в шапке, подвале и для Google — в «Настройки → Ресторан».")}
         </p>
       </div>
       <LocationsManager locations={locations} />

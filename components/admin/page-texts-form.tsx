@@ -12,10 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { MissingBadge } from "./localized-fields";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 type Values = Record<string, Record<AppLocale, string>>;
 
 export function PageTextsForm({ group, values, defaults }: { group: PageTextGroup; values: Values; defaults: Values }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [lang, setLang] = React.useState<AppLocale>("ro");
   const [draft, setDraft] = React.useState<Values>(values);
@@ -30,10 +32,10 @@ export function PageTextsForm({ group, values, defaults }: { group: PageTextGrou
     const result = await saveUiTranslations(changed);
     setPending(false);
     if (!result.ok) {
-      toast.error(result.error ?? "Не удалось сохранить");
+      toast.error(tt(result.error ?? "Не удалось сохранить"));
       return;
     }
-    toast.success("Тексты сохранены — сайт обновлён");
+    toast.success(tt("Тексты сохранены — сайт обновлён"));
     router.refresh();
   };
 
@@ -42,7 +44,7 @@ export function PageTextsForm({ group, values, defaults }: { group: PageTextGrou
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Язык" className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+        <div role="tablist" aria-label={tt("Язык")} className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
           {LOCALES.map((l) => (
             <button
               key={l}
@@ -66,7 +68,7 @@ export function PageTextsForm({ group, values, defaults }: { group: PageTextGrou
           rel="noreferrer"
           className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
         >
-          Открыть страницу на сайте ({LOCALE_SHORT[lang]}) <ExternalLink className="size-3.5" />
+          {tt("Открыть страницу на сайте (")}{LOCALE_SHORT[lang]}) <ExternalLink className="size-3.5" />
         </a>
       </div>
 
@@ -79,16 +81,16 @@ export function PageTextsForm({ group, values, defaults }: { group: PageTextGrou
             <div key={field.key} className="space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <label htmlFor={id} className="text-sm font-medium">
-                  {field.label}
+                  {tt(field.label)}
                 </label>
                 {!isDefault && (
                   <button
                     type="button"
                     className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                     onClick={() => setDraft((d) => ({ ...d, [field.key]: { ...d[field.key], [lang]: defaults[field.key][lang] } }))}
-                    title="Вернуть текст по умолчанию"
+                    title={tt("Вернуть текст по умолчанию")}
                   >
-                    <RotateCcw className="size-3" /> по умолчанию
+                    <RotateCcw className="size-3" /> {tt("по умолчанию")}
                   </button>
                 )}
               </div>
@@ -106,8 +108,8 @@ export function PageTextsForm({ group, values, defaults }: { group: PageTextGrou
                   onChange={(e) => setDraft((d) => ({ ...d, [field.key]: { ...d[field.key], [lang]: e.target.value } }))}
                 />
               )}
-              {field.hint && <p className="text-xs text-muted-foreground">{field.hint}</p>}
-              {!value.trim() && <p className="text-xs text-amber-700">Пусто — на сайте этот текст не показывается.</p>}
+              {field.hint && <p className="text-xs text-muted-foreground">{tt(field.hint)}</p>}
+              {!value.trim() && <p className="text-xs text-amber-700">{tt("Пусто — на сайте этот текст не показывается.")}</p>}
             </div>
           );
         })}
@@ -115,10 +117,10 @@ export function PageTextsForm({ group, values, defaults }: { group: PageTextGrou
 
       <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t border-border bg-background/95 py-3 backdrop-blur">
         <p className="text-xs text-muted-foreground">
-          {changed.length > 0 ? `Несохранённых изменений: ${changed.length}` : "Изменений нет"}
+          {changed.length > 0 ? tt("Несохранённых изменений: {0}", { 0: changed.length }) : tt("Изменений нет")}
         </p>
         <Button size="lg" onClick={save} disabled={pending || changed.length === 0}>
-          {pending ? "Сохранение…" : "Сохранить"}
+          {pending ? tt("Сохранение…") : tt("Сохранить")}
         </Button>
       </div>
     </div>

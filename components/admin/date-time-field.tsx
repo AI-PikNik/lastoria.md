@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 /** Время с шагом 15 минут для выпадающего списка */
 const TIMES = Array.from({ length: 96 }, (_, i) => {
@@ -42,6 +43,7 @@ export function DateTimeField({
   presets?: "start" | "end";
   error?: string;
 }) {
+  const tt = useAdminT();
   const [day, setDay] = React.useState("");
   const [time, setTime] = React.useState("00:00");
 
@@ -74,9 +76,9 @@ export function DateTimeField({
     <fieldset className="space-y-1.5">
       <legend className="text-sm font-medium">{label}</legend>
       <div className="flex gap-2">
-        <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="flex-1" aria-label={`${label}: дата`} />
+        <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="flex-1" aria-label={tt("{0}: дата", { 0: label })} />
         <div className="w-28">
-          <NativeSelect value={time} onChange={(e) => setTime(e.target.value)} aria-label={`${label}: время`}>
+          <NativeSelect value={time} onChange={(e) => setTime(e.target.value)} aria-label={tt("{0}: время", { 0: label })}>
             {times.map((t) => (
               <option key={t} value={t}>
                 {t}
@@ -88,20 +90,20 @@ export function DateTimeField({
       <div className="flex flex-wrap gap-1.5">
         {presets === "start" ? (
           <>
-            <Preset onClick={() => addDays(0)}>Сейчас</Preset>
-            <Preset onClick={() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); setDate(d); }}>Завтра с 00:00</Preset>
+            <Preset onClick={() => addDays(0)}>{tt("Сейчас")}</Preset>
+            <Preset onClick={() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); setDate(d); }}>{tt("Завтра с 00:00")}</Preset>
           </>
         ) : (
           <>
-            <Preset onClick={() => addDays(0, true)}>Сегодня до 23:59</Preset>
-            <Preset onClick={() => addDays(7, true)}>+7 дней</Preset>
-            <Preset onClick={() => addDays(30, true)}>+30 дней</Preset>
-            <Preset onClick={() => addDays(365, true)}>+1 год</Preset>
+            <Preset onClick={() => addDays(0, true)}>{tt("Сегодня до 23:59")}</Preset>
+            <Preset onClick={() => addDays(7, true)}>{tt("+7 дней")}</Preset>
+            <Preset onClick={() => addDays(30, true)}>{tt("+30 дней")}</Preset>
+            <Preset onClick={() => addDays(365, true)}>{tt("+1 год")}</Preset>
           </>
         )}
       </div>
       <input type="hidden" name={name} value={iso} />
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p className="text-xs text-destructive">{tt(error)}</p>}
     </fieldset>
   );
 }

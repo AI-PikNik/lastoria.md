@@ -75,7 +75,9 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
                 src={heroImage}
                 alt={t("heroImageAlt")}
                 fill
-                priority
+                loading="eager"
+                fetchPriority="high"
+                quality={60}
                 sizes="(max-width: 1023px) 100vw, 560px"
                 className="object-cover"
               />
@@ -134,8 +136,8 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         <section className="mx-auto max-w-6xl px-4 pt-14">
           <SectionTitle title={t("hitsTitle")} subtitle={t("hitsSubtitle")} />
           <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
-            {featured.map((product, index) => (
-              <ProductCard key={product.id} product={product} locale={locale} priority={index < 2} />
+            {featured.map((product) => (
+              <ProductCard key={product.id} product={product} locale={locale} />
             ))}
           </div>
           <div className="mt-6 text-center">

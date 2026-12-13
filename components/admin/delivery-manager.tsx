@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { LocalizedFields, MissingBadge } from "./localized-fields";
 import { SortableList } from "./sortable-list";
 import { askConfirm } from "@/components/admin/confirm-dialog";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export interface ZoneRow {
   id: string;
@@ -39,13 +40,14 @@ type Editing =
 const displayName = (names: LocalizedValue) => names.ru || names.ro || names.en || names.it || "—";
 
 export function DeliveryManager({ cities }: { cities: CityRow[] }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [editing, setEditing] = React.useState<Editing>(null);
 
   const run = async (promise: Promise<{ ok: boolean; error?: string }>, success: string) => {
     const result = await promise;
-    if (!result.ok) toast.error(result.error ?? "Ошибка");
-    else toast.success(success);
+    if (!result.ok) toast.error(tt(result.error ?? "Ошибка"));
+    else toast.success(tt(success));
     router.refresh();
     return result.ok;
   };
@@ -53,7 +55,7 @@ export function DeliveryManager({ cities }: { cities: CityRow[] }) {
   return (
     <div className="space-y-6">
       <Button onClick={() => setEditing({ type: "city", city: null })}>
-        <Plus /> Добавить город
+        <Plus /> {tt("Добавить город")}
       </Button>
 
       {cities.map((city) => (
@@ -62,31 +64,31 @@ export function DeliveryManager({ cities }: { cities: CityRow[] }) {
             <div className="flex-1">
               <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
                 {displayName(city.names)}
-                {!city.isActive && <Badge variant="outline">скрыт</Badge>}
+                {!city.isActive && <Badge variant="outline">{tt("скрыт")}</Badge>}
               </h2>
               <p className="text-xs text-muted-foreground">
-                RO: {city.names.ro || "—"} · EN: {city.names.en || "—"} · IT: {city.names.it || "—"} · районов: {city.zones.length}
+                RO: {city.names.ro || "—"} · EN: {city.names.en || "—"} · IT: {city.names.it || "—"} {tt("· районов:")}{" "}{city.zones.length}
               </p>
             </div>
             <Button variant="outline" size="sm" onClick={() => setEditing({ type: "city", city })}>
-              <Pencil /> Город
+              <Pencil /> {tt("Город")}
             </Button>
             {city.zones.length === 0 && (
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={async () => (await askConfirm("Удалить город?")) && run(deleteCity(city.id), "Город удалён")}
+                onClick={async () => (await askConfirm(tt("Удалить город?"))) && run(deleteCity(city.id), "Город удалён")}
               >
                 <Trash2 className="text-destructive" />
               </Button>
             )}
             <Button size="sm" onClick={() => setEditing({ type: "zone", cityId: city.id, zone: null })}>
-              <Plus /> Район
+              <Plus /> {tt("Район")}
             </Button>
           </header>
 
           {city.zones.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">Районов пока нет — добавьте первый.</p>
+            <p className="p-4 text-sm text-muted-foreground">{tt("Районов пока нет — добавьте первый.")}</p>
           ) : (
             <SortableList
               items={city.zones}
@@ -96,35 +98,35 @@ export function DeliveryManager({ cities }: { cities: CityRow[] }) {
                   <div className="min-w-40 flex-1">
                     <p className="flex flex-wrap items-center gap-2 font-medium">
                       {displayName(zone.names)}
-                      {!zone.isActive && <Badge variant="outline">скрыт</Badge>}
+                      {!zone.isActive && <Badge variant="outline">{tt("скрыт")}</Badge>}
                       {(["ro", "en", "it"] as const).filter((l) => !zone.names[l]).map((l) => (
                         <MissingBadge key={l} locale={l} />
                       ))}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {zone.fee} MDL{zone.freeFrom ? ` · бесплатно от ${zone.freeFrom} MDL` : ""}
+                      {zone.fee} MDL{zone.freeFrom ? tt(" · бесплатно от {0} MDL", { 0: zone.freeFrom }) : ""}
                     </p>
                   </div>
                   <Button
                     variant="ghost"
                     size="sm"
-                    title={zone.isActive ? "Скрыть" : "Показать"}
+                    title={zone.isActive ? tt("Скрыть") : tt("Показать")}
                     onClick={() =>
                       run(
                         saveZone(zone.id, { cityId: city.id, names: zone.names, fee: zone.fee, freeFrom: zone.freeFrom, isActive: !zone.isActive }),
-                        zone.isActive ? "Район скрыт" : "Район показан"
+                        zone.isActive ? tt("Район скрыт") : tt("Район показан")
                       )
                     }
                   >
                     {zone.isActive ? <EyeOff /> : <Eye />}
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => setEditing({ type: "zone", cityId: city.id, zone })}>
-                    <Pencil /> Изменить
+                    <Pencil /> {tt("Изменить")}
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={async () => (await askConfirm(`Удалить район «${displayName(zone.names)}»?`)) && run(deleteZone(zone.id), "Район удалён")}
+                    onClick={async () => (await askConfirm(tt("Удалить район «{0}»?", { 0: displayName(zone.names) }))) && run(deleteZone(zone.id), "Район удалён")}
                   >
                     <Trash2 className="text-destructive" />
                   </Button>
@@ -166,25 +168,26 @@ function CityForm({
   city: CityRow | null;
   onSave: (data: { slug: string; names: LocalizedValue; isActive: boolean }) => void;
 }) {
+  const tt = useAdminT();
   const [names, setNames] = React.useState(city?.names ?? emptyLocalized());
   const [slug, setSlug] = React.useState(city?.slug ?? "");
   const [isActive, setIsActive] = React.useState(city?.isActive ?? true);
   return (
     <div className="space-y-4">
       <DialogHeader>
-        <DialogTitle>{city ? "Город" : "Новый город"}</DialogTitle>
+        <DialogTitle>{city ? tt("Город") : tt("Новый город")}</DialogTitle>
       </DialogHeader>
-      <LocalizedFields id="city" label="Название города" value={names} onChange={setNames} />
+      <LocalizedFields id="city" label={tt("Название города")} value={names} onChange={setNames} />
       <label className="block space-y-1 text-sm font-medium">
-        Код (латиница, для системы)
+        {tt("Код (латиница, для системы)")}
         <Input value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="balti" />
       </label>
       <label className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
-        Показывать при оформлении заказа
+        {tt("Показывать при оформлении заказа")}
         <Switch checked={isActive} onCheckedChange={setIsActive} />
       </label>
       <div className="flex justify-end">
-        <Button onClick={() => onSave({ slug, names, isActive })}>Сохранить</Button>
+        <Button onClick={() => onSave({ slug, names, isActive })}>{tt("Сохранить")}</Button>
       </div>
     </div>
   );
@@ -197,6 +200,7 @@ function ZoneForm({
   zone: ZoneRow | null;
   onSave: (data: { names: LocalizedValue; fee: number; freeFrom: number | null; isActive: boolean }) => void;
 }) {
+  const tt = useAdminT();
   const [names, setNames] = React.useState(zone?.names ?? emptyLocalized());
   const [fee, setFee] = React.useState(zone ? String(zone.fee) : "");
   const [freeFrom, setFreeFrom] = React.useState(zone?.freeFrom ? String(zone.freeFrom) : "");
@@ -204,26 +208,26 @@ function ZoneForm({
   return (
     <div className="space-y-4">
       <DialogHeader>
-        <DialogTitle>{zone ? "Район доставки" : "Новый район"}</DialogTitle>
+        <DialogTitle>{zone ? tt("Район доставки") : tt("Новый район")}</DialogTitle>
       </DialogHeader>
-      <LocalizedFields id="zone" label="Название района" value={names} onChange={setNames} />
+      <LocalizedFields id="zone" label={tt("Название района")} value={names} onChange={setNames} />
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1 text-sm font-medium">
-          Стоимость доставки, MDL
+          {tt("Стоимость доставки, MDL")}
           <Input type="number" min="0" step="1" value={fee} onChange={(e) => setFee(e.target.value)} />
         </label>
         <label className="block space-y-1 text-sm font-medium">
-          Бесплатно от суммы заказа, MDL (необязательно)
+          {tt("Бесплатно от суммы заказа, MDL (необязательно)")}
           <Input type="number" min="0" step="1" value={freeFrom} onChange={(e) => setFreeFrom(e.target.value)} />
         </label>
       </div>
       <label className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
-        Доступен для заказа
+        {tt("Доступен для заказа")}
         <Switch checked={isActive} onCheckedChange={setIsActive} />
       </label>
       <div className="flex justify-end">
         <Button onClick={() => onSave({ names, fee: Number(fee || 0), freeFrom: freeFrom ? Number(freeFrom) : null, isActive })}>
-          Сохранить
+          {tt("Сохранить")}
         </Button>
       </div>
     </div>

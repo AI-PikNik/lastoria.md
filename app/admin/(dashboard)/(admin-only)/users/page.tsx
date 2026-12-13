@@ -3,10 +3,12 @@ import { requireAdmin } from "@/lib/auth-guard";
 import { UsersManager } from "@/components/admin/users-manager";
 import { telegramConfigured } from "@/lib/telegram";
 import { ROLE_ORDER } from "@/lib/roles";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Сотрудники" };
 
 export default async function AdminUsersPage() {
+  const tt = await getAdminT();
   const me = await requireAdmin();
   const rows = await prisma.user.findMany({
     orderBy: { createdAt: "asc" },
@@ -33,13 +35,10 @@ export default async function AdminUsersPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-display text-2xl font-bold">Сотрудники</h1>
+        <h1 className="font-display text-2xl font-bold">{tt("Сотрудники")}</h1>
         <p className="text-sm text-muted-foreground">
-          <strong>Администратор</strong> — полный доступ, очистка данных и учётки других администраторов.{" "}
-          <strong>Менеджер зала</strong> — всё остальное: каталог, цены, склад, промо, настройки, сотрудники
-          (кроме администраторов). <strong>Оператор</strong> — дашборд и заказы; склад ему недоступен, расход
-          списывается автоматически по рецептам. Переключатель <strong>«Склад»</strong> (назначает администратор) —
-          ответственный за складской учёт: списания и инвентаризацию остальных он подтверждает.
+          <strong>{tt("Администратор")}</strong> {tt("— полный доступ, очистка данных и учётки других администраторов.")}{" "}
+          <strong>{tt("Менеджер зала")}</strong> {tt("— всё остальное: каталог, цены, склад, промо, настройки, сотрудники (кроме администраторов).")}{" "}<strong>{tt("Оператор")}</strong> {tt("— дашборд и заказы; склад ему недоступен, расход списывается автоматически по рецептам. Переключатель")}{" "}<strong>{tt("«Склад»")}</strong> {tt("(назначает администратор) — ответственный за складской учёт: списания и инвентаризацию остальных он подтверждает.")}
         </p>
       </div>
       <UsersManager

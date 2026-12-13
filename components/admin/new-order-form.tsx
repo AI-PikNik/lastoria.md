@@ -196,10 +196,10 @@ export function NewOrderForm({
     if (!result.ok) {
       setPending(false);
       setErrors(result.fieldErrors ?? {});
-      toast.error(result.error);
+      toast.error(tt(result.error));
       return;
     }
-    toast.success(result.confirmed ? tt("Заказ оформлен и подтверждён") : tt("Заказ оформлен"));
+    toast.success(tt(result.confirmed ? tt("Заказ оформлен и подтверждён") : tt("Заказ оформлен")));
     // Подтверждённый заказ печатается автоматически, если на устройстве включена автопечать
     router.push(`/admin/orders/${result.id}${result.confirmed ? "?print=auto" : ""}`);
   };
@@ -333,7 +333,7 @@ export function NewOrderForm({
           <label className="block space-y-1 text-sm font-medium">
             <span className="flex items-center gap-1.5"><Phone className="size-4" /> {tt("Телефон")}{" "}{source === "PHONE" || fulfillment === "DELIVERY" ? "*" : tt("(необязательно)")}</span>
             <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="069 123 456" className="h-11" aria-invalid={!!errors.phone} />
-            {errors.phone && <span className="block text-xs text-destructive">{errors.phone}</span>}
+            {errors.phone && <span className="block text-xs text-destructive">{tt(errors.phone)}</span>}
             {known && (
               <span className="flex items-center gap-1 text-xs text-success">
                 <UserCheck className="size-3.5" /> {tt("Постоянный клиент · заказов:")}{" "}{known.orders}
@@ -343,7 +343,7 @@ export function NewOrderForm({
           <label className="block space-y-1 text-sm font-medium">
             {tt("Имя")}{" "}{source === "PHONE" || fulfillment === "DELIVERY" ? "*" : tt("(необязательно)")}
             <Input value={name} onChange={(e) => setName(e.target.value)} className="h-11" aria-invalid={!!errors.customerName} />
-            {errors.customerName && <span className="block text-xs text-destructive">{errors.customerName}</span>}
+            {errors.customerName && <span className="block text-xs text-destructive">{tt(errors.customerName)}</span>}
           </label>
         </div>
 
@@ -361,7 +361,7 @@ export function NewOrderForm({
                     </option>
                   ))}
                 </NativeSelect>
-                {errors.zoneId && <span className="block text-xs text-destructive">{errors.zoneId}</span>}
+                {errors.zoneId && <span className="block text-xs text-destructive">{tt(errors.zoneId)}</span>}
               </label>
             )}
             <AddressFields value={address} onChange={setAddress} errors={errors} />

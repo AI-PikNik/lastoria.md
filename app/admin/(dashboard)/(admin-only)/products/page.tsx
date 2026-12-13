@@ -13,10 +13,12 @@ import { MissingBadge } from "@/components/admin/localized-fields";
 import { cn } from "@/lib/utils";
 import { getSiteAvailability } from "@/lib/site-availability";
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Товары" };
 
 export default async function AdminProductsPage({ searchParams }: PageProps<"/admin/products">) {
+  const tt = await getAdminT();
   const params = await searchParams;
   const group = typeof params.group === "string" ? params.group : "";
   const q = typeof params.q === "string" ? params.q.trim() : "";
@@ -55,10 +57,10 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold">Товары</h1>
+        <h1 className="font-display text-2xl font-bold">{tt("Товары")}</h1>
         <Button asChild>
           <Link href="/admin/products/new">
-            <Plus /> Новый товар
+            <Plus /> {tt("Новый товар")}
           </Link>
         </Button>
       </div>
@@ -68,7 +70,7 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
           href={filterHref({ group: "" })}
           className={cn("rounded-full border px-3 py-1.5 text-sm", !group ? "border-primary bg-primary text-primary-foreground" : "bg-card")}
         >
-          Все группы
+          {tt("Все группы")}
         </Link>
         {categories.map((c) => (
           <Link
@@ -77,25 +79,25 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
             className={cn("rounded-full border px-3 py-1.5 text-sm", group === c.id ? "border-primary bg-primary text-primary-foreground" : "bg-card")}
           >
             {c.name}
-            {!c.isActive && " (скрыта)"}
+            {!c.isActive && tt(" (скрыта)")}
           </Link>
         ))}
         <Link
           href={filterHref({ missing: missingOnly ? "" : "1" })}
           className={cn("rounded-full border px-3 py-1.5 text-sm", missingOnly ? "border-amber-400 bg-amber-100" : "bg-card")}
         >
-          Только без перевода
+          {tt("Только без перевода")}
         </Link>
         <form action="/admin/products" className="ml-auto flex gap-2">
           {group && <input type="hidden" name="group" value={group} />}
           <input
             name="q"
             defaultValue={q}
-            placeholder="Поиск по названию, slug, SKU"
+            placeholder={tt("Поиск по названию, slug, SKU")}
             className="h-9 w-56 rounded-md border border-input bg-card px-3 text-sm"
           />
           <Button type="submit" size="sm" variant="outline">
-            Найти
+            {tt("Найти")}
           </Button>
         </form>
       </div>
@@ -104,12 +106,12 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Товар</TableHead>
+              <TableHead>{tt("Товар")}</TableHead>
               <TableHead>SKU</TableHead>
-              <TableHead>Группа</TableHead>
-              <TableHead>Цена</TableHead>
-              <TableHead>Статус</TableHead>
-              <TableHead className="text-right">Действия</TableHead>
+              <TableHead>{tt("Группа")}</TableHead>
+              <TableHead>{tt("Цена")}</TableHead>
+              <TableHead>{tt("Статус")}</TableHead>
+              <TableHead className="text-right">{tt("Действия")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -129,18 +131,18 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
                           </Link>
                           {/* Значки — только пометки, не ссылки */}
                           {product.isFeatured && (
-                            <Badge variant="hit" className="cursor-default select-none" title="Хит — показывается на главной">
-                              Хит
+                            <Badge variant="hit" className="cursor-default select-none" title={tt("Хит — показывается на главной")}>
+                              {tt("Хит")}
                             </Badge>
                           )}
                           {product.oldPrice && (
-                            <Badge variant="outline" className="cursor-default select-none" title="Указана старая цена — на сайте видна скидка">
-                              Скидка
+                            <Badge variant="outline" className="cursor-default select-none" title={tt("Указана старая цена — на сайте видна скидка")}>
+                              {tt("Скидка")}
                             </Badge>
                           )}
                           {product.isActive && product.showOnSite && product.forceShowOnSite && (
-                            <Badge variant="outline" className="cursor-default select-none" title="Показывается на сайте без учёта склада (принудительно)">
-                              Без учёта склада
+                            <Badge variant="outline" className="cursor-default select-none" title={tt("Показывается на сайте без учёта склада (принудительно)")}>
+                              {tt("Без учёта склада")}
                             </Badge>
                           )}
                           {(() => {
@@ -151,24 +153,24 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
                               <Badge
                                 variant="destructive"
                                 className="cursor-default select-none"
-                                title={a.reason === "no-recipe" ? "Нет рецепта — откройте товар → «Рецепт» или включите «Показывать на сайте без учёта склада»" : `Не хватает на складе: ${missing}`}
+                                title={a.reason === "no-recipe" ? tt("Нет рецепта — откройте товар → «Рецепт» или включите «Показывать на сайте без учёта склада»") : tt("Не хватает на складе: {0}", { 0: missing })}
                               >
-                                {a.reason === "no-recipe" ? "Скрыт: нет рецепта" : `Скрыт: нет на складе${missing ? ` (${missing})` : ""}`}
+                                {a.reason === "no-recipe" ? tt("Скрыт: нет рецепта") : tt("Скрыт: нет на складе{0}", { 0: missing ? ` (${missing})` : "" })}
                               </Badge>
                             );
                           })()}
                           {!product.showOnSite && (
-                            <Badge variant="outline" className="cursor-default select-none" title="Не показывается на сайте — продаётся через «Новый заказ»">
-                              Только в зале
+                            <Badge variant="outline" className="cursor-default select-none" title={tt("Не показывается на сайте — продаётся через «Новый заказ»")}>
+                              {tt("Только в зале")}
                             </Badge>
                           )}
                           {product.sellBySlice && (
-                            <Badge variant="outline" className="cursor-default select-none" title="Продаётся кусками в зале">
-                              Кусками
+                            <Badge variant="outline" className="cursor-default select-none" title={tt("Продаётся кусками в зале")}>
+                              {tt("Кусками")}
                             </Badge>
                           )}
                           {(product.isAlcohol || product.category.requiresAgeConfirm) && (
-                            <Badge variant="dark" className="cursor-default select-none" title="Продаётся только с 18 лет">
+                            <Badge variant="dark" className="cursor-default select-none" title={tt("Продаётся только с 18 лет")}>
                               18+
                             </Badge>
                           )}
@@ -194,7 +196,7 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
                     )}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={product.isActive ? "success" : "outline"}>{product.isActive ? "На сайте" : "Скрыт"}</Badge>
+                    <Badge variant={product.isActive ? "success" : "outline"}>{product.isActive ? tt("На сайте") : tt("Скрыт")}</Badge>
                   </TableCell>
                   <TableCell className="text-right">
                     <ProductRowActions id={product.id} name={name} isActive={product.isActive} />
@@ -205,7 +207,7 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
             {products.length === 0 && (
               <TableRow>
                 <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
-                  Товары не найдены
+                  {tt("Товары не найдены")}
                 </TableCell>
               </TableRow>
             )}

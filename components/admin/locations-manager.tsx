@@ -25,6 +25,7 @@ import { Switch } from "@/components/ui/switch";
 import { LocalizedFields } from "./localized-fields";
 import { SortableList } from "./sortable-list";
 import { askConfirm } from "@/components/admin/confirm-dialog";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export interface LocationImageRow {
   id: string;
@@ -49,35 +50,36 @@ type Result = { ok: boolean; error?: string; fieldErrors?: Record<string, string
 const pick = (v: LocalizedValue) => v.ru || v.ro || v.en || v.it || "—";
 
 export function LocationsManager({ locations }: { locations: LocationRow[] }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [editing, setEditing] = React.useState<LocationRow | "new" | null>(null);
 
   const run = React.useCallback(
     async (promise: Promise<Result>, success: string) => {
       const result = await promise;
-      if (!result.ok) toast.error(result.error ?? "Ошибка");
-      else toast.success(success);
+      if (!result.ok) toast.error(tt(result.error ?? "Ошибка"));
+      else toast.success(tt(success));
       router.refresh();
       return result;
     },
-    [router]
+    [router, tt]
   );
 
   return (
     <div className="space-y-6">
       <Button onClick={() => setEditing("new")}>
-        <Plus /> Добавить заведение
+        <Plus /> {tt("Добавить заведение")}
       </Button>
 
       {locations.length === 0 && (
         <p className="rounded-xl border-2 border-dashed border-border-strong p-6 text-center text-sm text-muted-foreground">
-          Заведений нет — на странице «О нас» будет только общий текст.
+          {tt("Заведений нет — на странице «О нас» будет только общий текст.")}
         </p>
       )}
 
       {locations.length > 1 && (
         <section className="rounded-xl border border-border bg-card">
-          <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">Порядок на странице «О нас»</h2>
+          <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">{tt("Порядок на странице «О нас»")}</h2>
           <SortableList
             items={locations}
             onReorder={(ids) => run(reorderLocations(ids), "Порядок сохранён")}
@@ -92,7 +94,7 @@ export function LocationsManager({ locations }: { locations: LocationRow[] }) {
             <div className="min-w-48 flex-1 space-y-1">
               <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
                 {pick(location.name)}
-                {!location.isActive && <Badge variant="outline">скрыто</Badge>}
+                {!location.isActive && <Badge variant="outline">{tt("скрыто")}</Badge>}
               </h2>
               <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                 {location.address && (
@@ -113,20 +115,20 @@ export function LocationsManager({ locations }: { locations: LocationRow[] }) {
             <label className="flex items-center gap-2 text-sm">
               <Switch
                 checked={location.isActive}
-                onCheckedChange={(on) => run(setLocationActive(location.id, on), on ? "Заведение показано" : "Заведение скрыто")}
-                aria-label="Показывать на сайте"
+                onCheckedChange={(on) => run(setLocationActive(location.id, on), on ? tt("Заведение показано") : tt("Заведение скрыто"))}
+                aria-label={tt("Показывать на сайте")}
               />
-              На сайте
+              {tt("На сайте")}
             </label>
             <Button variant="outline" size="sm" onClick={() => setEditing(location)}>
-              <Pencil /> Изменить
+              <Pencil /> {tt("Изменить")}
             </Button>
             <Button
               variant="danger"
               size="sm"
-              aria-label="Удалить заведение"
+              aria-label={tt("Удалить заведение")}
               onClick={async () =>
-                (await askConfirm(`Удалить «${pick(location.name)}» вместе с галереей? Можно просто скрыть.`)) &&
+                (await askConfirm(tt("Удалить «{0}» вместе с галереей? Можно просто скрыть.", { 0: pick(location.name) }))) &&
                 run(deleteLocation(location.id), "Заведение удалено")
               }
             >
@@ -162,6 +164,7 @@ function Gallery({
   location: LocationRow;
   run: (promise: Promise<Result>, success: string) => Promise<Result>;
 }) {
+  const tt = useAdminT();
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = React.useState(false);
   const [captionFor, setCaptionFor] = React.useState<LocationImageRow | null>(null);
@@ -176,7 +179,7 @@ function Gallery({
     const uploaded = await uploadProductImages(formData);
     if (!uploaded.ok || !uploaded.urls?.length) {
       setUploading(false);
-      toast.error(uploaded.error ?? "Не удалось загрузить фото");
+      toast.error(tt(uploaded.error ?? "Не удалось загрузить фото"));
       return;
     }
     await run(addLocationImages(location.id, uploaded.urls), `Добавлено фото: ${uploaded.urls.length}`);
@@ -187,10 +190,10 @@ function Gallery({
     <div className="space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">
-          Галерея на странице «О нас» {location.images.length > 0 && `(${location.images.length})`}
+          {tt("Галерея на странице «О нас»")}{" "}{location.images.length > 0 && `(${location.images.length})`}
         </h3>
         <Button variant="outline" size="sm" disabled={uploading} onClick={() => inputRef.current?.click()}>
-          {uploading ? <Loader2 className="animate-spin" /> : <ImagePlus />} Добавить фото
+          {uploading ? <Loader2 className="animate-spin" /> : <ImagePlus />} {tt("Добавить фото")}
         </Button>
         <input
           ref={inputRef}
@@ -206,7 +209,7 @@ function Gallery({
       </div>
       {location.images.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Фото пока нет — галерея на сайте не показывается. Можно выбрать сразу несколько файлов (до 10 за раз, JPG/PNG/WEBP).
+          {tt("Фото пока нет — галерея на сайте не показывается. Можно выбрать сразу несколько файлов (до 10 за раз, JPG/PNG/WEBP).")}
         </p>
       ) : (
         <SortableList
@@ -219,16 +222,16 @@ function Gallery({
                 <Image src={image.url} alt="" fill sizes="64px" className="object-cover" />
               </div>
               <p className="min-w-32 flex-1 text-sm">
-                {pick(image.caption) !== "—" ? pick(image.caption) : <span className="text-muted-foreground">без подписи</span>}
+                {pick(image.caption) !== "—" ? pick(image.caption) : <span className="text-muted-foreground">{tt("без подписи")}</span>}
               </p>
               <Button variant="outline" size="sm" onClick={() => setCaptionFor(image)}>
-                <Pencil /> Подпись
+                <Pencil /> {tt("Подпись")}
               </Button>
               <Button
                 variant="danger"
                 size="sm"
-                aria-label="Удалить фото"
-                onClick={async () => (await askConfirm("Удалить фото из галереи?")) && run(deleteLocationImage(image.id), "Фото удалено")}
+                aria-label={tt("Удалить фото")}
+                onClick={async () => (await askConfirm(tt("Удалить фото из галереи?"))) && run(deleteLocationImage(image.id), "Фото удалено")}
               >
                 <Trash2 />
               </Button>
@@ -255,24 +258,25 @@ function Gallery({
 }
 
 function CaptionForm({ image, onSave }: { image: LocationImageRow; onSave: (caption: LocalizedValue) => void }) {
+  const tt = useAdminT();
   const [caption, setCaption] = React.useState(image.caption);
   return (
     <div className="space-y-4">
       <DialogHeader>
-        <DialogTitle>Подпись к фото</DialogTitle>
+        <DialogTitle>{tt("Подпись к фото")}</DialogTitle>
       </DialogHeader>
       <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-muted">
         <Image src={image.url} alt="" fill sizes="560px" className="object-cover" />
       </div>
       <LocalizedFields
         id="caption"
-        label="Подпись (видна под фото и нужна для поиска по картинкам)"
+        label={tt("Подпись (видна под фото и нужна для поиска по картинкам)")}
         value={caption}
         onChange={setCaption}
         maxLength={200}
       />
       <div className="flex justify-end">
-        <Button onClick={() => onSave(caption)}>Сохранить</Button>
+        <Button onClick={() => onSave(caption)}>{tt("Сохранить")}</Button>
       </div>
     </div>
   );
@@ -285,6 +289,7 @@ function LocationForm({
   location: LocationRow | null;
   onSave: (data: Omit<LocationRow, "id" | "images">) => Promise<Record<string, string>>;
 }) {
+  const tt = useAdminT();
   const [v, setV] = React.useState<Omit<LocationRow, "id" | "images">>({
     name: location?.name ?? emptyLocalized(),
     description: location?.description ?? emptyLocalized(),
@@ -301,12 +306,12 @@ function LocationForm({
   return (
     <div className="space-y-4">
       <DialogHeader>
-        <DialogTitle>{location ? "Заведение" : "Новое заведение"}</DialogTitle>
+        <DialogTitle>{location ? tt("Заведение") : tt("Новое заведение")}</DialogTitle>
       </DialogHeader>
-      <LocalizedFields id="loc-name" label="Название (например, «La Storia — Centru»)" value={v.name} onChange={(x) => set("name", x)} error={errors.name} />
+      <LocalizedFields id="loc-name" label={tt("Название (например, «La Storia — Centru»)")} value={v.name} onChange={(x) => set("name", x)} error={errors.name} />
       <LocalizedFields
         id="loc-desc"
-        label="Текст о месте (короткий или средний; пустая строка — новый абзац)"
+        label={tt("Текст о месте (короткий или средний; пустая строка — новый абзац)")}
         value={v.description}
         onChange={(x) => set("description", x)}
         multiline
@@ -314,23 +319,23 @@ function LocationForm({
       />
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1 text-sm font-medium">
-          Адрес
+          {tt("Адрес")}
           <Input value={v.address} onChange={(e) => set("address", e.target.value)} placeholder="str. Ștefan cel Mare 1, Chișinău" />
         </label>
         <label className="block space-y-1 text-sm font-medium">
-          Телефон
+          {tt("Телефон")}
           <Input value={v.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+373 22 000 000" />
         </label>
       </div>
-      <LocalizedFields id="loc-hours" label="Часы работы" value={v.hours} onChange={(x) => set("hours", x)} placeholder="Zilnic, 10:00–22:00" />
+      <LocalizedFields id="loc-hours" label={tt("Часы работы")} value={v.hours} onChange={(x) => set("hours", x)} placeholder="Zilnic, 10:00–22:00" />
       <label className="block space-y-1 text-sm font-medium">
-        Ссылка на карту (необязательно)
+        {tt("Ссылка на карту (необязательно)")}
         <Input value={v.mapUrl} onChange={(e) => set("mapUrl", e.target.value)} placeholder="https://maps.app.goo.gl/…" />
-        <span className="block text-xs font-normal text-muted-foreground">Пусто — ссылка на Google Maps по адресу</span>
-        {errors.mapUrl && <span className="block text-xs text-destructive">{errors.mapUrl}</span>}
+        <span className="block text-xs font-normal text-muted-foreground">{tt("Пусто — ссылка на Google Maps по адресу")}</span>
+        {errors.mapUrl && <span className="block text-xs text-destructive">{tt(errors.mapUrl)}</span>}
       </label>
       <label className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
-        Показывать на странице «О нас»
+        {tt("Показывать на странице «О нас»")}
         <Switch checked={v.isActive} onCheckedChange={(x) => set("isActive", x)} />
       </label>
       <div className="flex justify-end">
@@ -342,7 +347,7 @@ function LocationForm({
             setPending(false);
           }}
         >
-          Сохранить
+          {tt("Сохранить")}
         </Button>
       </div>
     </div>

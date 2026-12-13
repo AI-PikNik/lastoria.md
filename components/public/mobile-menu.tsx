@@ -9,7 +9,17 @@ import { LanguageSwitcher } from "./language-switcher";
 import { FlagStripe, OliveBranch } from "@/theme/decor";
 
 /** Гамбургер-меню для телефона и планшета: разделы, язык, телефон */
-export function MobileMenu({ phone, phoneHref, hours }: { phone: string; phoneHref: string; hours: string }) {
+export function MobileMenu({
+  phone,
+  phoneHref,
+  hours,
+  showPromotions = false,
+}: {
+  phone: string;
+  phoneHref: string;
+  hours: string;
+  showPromotions?: boolean;
+}) {
   const t = useTranslations("nav");
   const [open, setOpen] = React.useState(false);
   const close = () => setOpen(false);
@@ -31,6 +41,7 @@ export function MobileMenu({ phone, phoneHref, hours }: { phone: string; phoneHr
         <nav aria-label={t("mainNav")}>
           <NavLinks
             onNavigate={close}
+            showPromotions={showPromotions}
             className="flex flex-col divide-y divide-border"
             itemClassName="w-full text-lg"
           />

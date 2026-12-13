@@ -173,7 +173,7 @@ export async function uploadProductImages(formData: FormData): Promise<ActionRes
   if (files.length === 0) return { ok: false, error: "Файлы не выбраны" };
   if (files.length > 10) return { ok: false, error: "За один раз — не больше 10 фото" };
   const requested = formData.get("folder");
-  const folder = requested === "categories" || requested === "locations" ? requested : "products";
+  const folder = requested === "categories" || requested === "locations" || requested === "promos" ? requested : "products";
   try {
     const urls: string[] = [];
     for (const file of files) urls.push((await uploadImage(file, folder)).url);

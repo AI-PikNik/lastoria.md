@@ -7,11 +7,13 @@ import { missingInMap, missingLocales } from "@/lib/i18n/translate";
 import { adminName } from "@/lib/admin-data";
 import { MissingBadge } from "@/components/admin/localized-fields";
 import { UiTranslationsTable } from "@/components/admin/ui-translations-table";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Переводы" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminTranslationsPage() {
+  const tt = await getAdminT();
   const [overrideRows, products, categories, zones, promos] = await Promise.all([
     prisma.uiTranslation.findMany(),
     prisma.product.findMany({ include: { translations: true }, orderBy: { sortOrder: "asc" } }),
@@ -58,22 +60,21 @@ export default async function AdminTranslationsPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-display text-2xl font-bold">Переводы</h1>
+        <h1 className="font-display text-2xl font-bold">{tt("Переводы")}</h1>
         <p className="text-sm text-muted-foreground">
-          Сайт работает на 4 языках: румынский (основной), русский, английский, итальянский. Если перевода нет, покупатель
-          видит румынский текст, а если нет и его — первый заполненный язык. Админка всегда на русском.
+          {tt("Сайт работает на 4 языках: румынский (основной), русский, английский, итальянский. Если перевода нет, покупатель видит румынский текст, а если нет и его — первый заполненный язык. Язык админки переключается в шапке (RU / EN).")}
         </p>
       </div>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Контент без перевода ({content.length})</h2>
+        <h2 className="text-lg font-semibold">{tt("Контент без перевода (")}{content.length})</h2>
         {content.length === 0 ? (
-          <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">Все товары, группы, районы и промо переведены на 4 языка. 🎉</p>
+          <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">{tt("Все товары, группы, районы и промо переведены на 4 языка. 🎉")}</p>
         ) : (
           <ul className="divide-y divide-border rounded-xl border border-border bg-card">
             {content.map((row) => (
               <li key={`${row.type}-${row.id}`} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
-                <span className="w-32 text-xs text-muted-foreground">{row.type}</span>
+                <span className="w-32 text-xs text-muted-foreground">{tt(row.type)}</span>
                 <Link href={row.href} className="font-medium text-primary hover:underline">
                   {row.name}
                 </Link>
@@ -90,11 +91,9 @@ export default async function AdminTranslationsPage() {
 
       <section className="space-y-3">
         <div>
-          <h2 className="text-lg font-semibold">Тексты интерфейса</h2>
+          <h2 className="text-lg font-semibold">{tt("Тексты интерфейса")}</h2>
           <p className="text-sm text-muted-foreground">
-            Кнопки, подписи, тексты страниц «О нас», «Доставка», FAQ, письма клиентам. Изменение сохраняется, когда вы
-            убираете курсор из поля. Жёлтые поля — перевода нет. Стрелка ↺ возвращает текст по умолчанию.
-            Фигурные скобки вроде {"{min}"} не удаляйте — туда подставляются данные.
+            {tt("Кнопки, подписи, тексты страниц «О нас», «Доставка», FAQ, письма клиентам. Изменение сохраняется, когда вы убираете курсор из поля. Жёлтые поля — перевода нет. Стрелка ↺ возвращает текст по умолчанию. Фигурные скобки вроде")}{" "}{"{min}"} {tt("не удаляйте — туда подставляются данные.")}
           </p>
         </div>
         <UiTranslationsTable base={base} overrides={overrides} />

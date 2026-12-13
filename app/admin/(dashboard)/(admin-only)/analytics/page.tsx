@@ -21,6 +21,7 @@ import { BreakdownPanel } from "@/components/admin/charts/breakdown-panel";
 import { GranularityToggle } from "@/components/admin/analytics-controls";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 interface AnalyticsSearchParams {
   period?: PeriodKey;
@@ -37,6 +38,7 @@ interface AnalyticsSearchParams {
 const TOP_LIMIT = 15;
 
 export default async function AdminAnalyticsPage({ searchParams }: { searchParams: Promise<AnalyticsSearchParams> }) {
+  const tt = await getAdminT();
   const params = await searchParams;
   const period = params.period ?? "this_month";
   const range = resolvePeriod(period, params.dateFrom, params.dateTo);
@@ -89,26 +91,26 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold">Аналитика</h1>
+        <h1 className="font-display text-2xl font-bold">{tt("Аналитика")}</h1>
         <PeriodSelector current={period} />
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <StatCard title="Выручка" value={formatMoney(summary.revenue, "admin")} />
-        <StatCard title="Заказов" value={String(summary.ordersCount)} />
-        <StatCard title="Средний чек" value={formatMoney(summary.avgOrderValue, "admin")} />
-        <StatCard title="Неподтверждённые" value={String(summary.pendingCount)} />
-        <StatCard title="Подтверждено, %" value={`${ratio}%`} />
+        <StatCard title={tt("Выручка")} value={formatMoney(summary.revenue, "admin")} />
+        <StatCard title={tt("Заказов")} value={String(summary.ordersCount)} />
+        <StatCard title={tt("Средний чек")} value={formatMoney(summary.avgOrderValue, "admin")} />
+        <StatCard title={tt("Неподтверждённые")} value={String(summary.pendingCount)} />
+        <StatCard title={tt("Подтверждено, %")} value={`${ratio}%`} />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-sm font-medium text-muted-foreground">Шаг графиков:</span>
+        <span className="text-sm font-medium text-muted-foreground">{tt("Шаг графиков:")}</span>
         <GranularityToggle current={granularity} available={available} />
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Продажи во времени</CardTitle>
+          <CardTitle>{tt("Продажи во времени")}</CardTitle>
         </CardHeader>
         <CardContent>
           <SalesChart data={sales} />
@@ -117,10 +119,9 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
 
       <Card id="series-trend" className="scroll-mt-20">
         <CardHeader>
-          <CardTitle>Продажи по товарам и группам</CardTitle>
+          <CardTitle>{tt("Продажи по товарам и группам")}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Сравните до {MAX_SERIES} линий: отдельные товары, группы товаров или типы групп (пицца, напитки, свои
-            группы…).
+            {tt("Сравните до")}{" "}{MAX_SERIES} {tt("линий: отдельные товары, группы товаров или типы групп (пицца, напитки, свои группы…).")}
           </p>
         </CardHeader>
         <CardContent>
@@ -130,10 +131,9 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
 
       <Card>
         <CardHeader>
-          <CardTitle>Структура продаж</CardTitle>
+          <CardTitle>{tt("Структура продаж")}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Доля каждого типа или группы в выручке/штуках за период. Нажмите на строку — увидите товары внутри; кнопка
-            «на график» добавляет линию на график выше.
+            {tt("Доля каждого типа или группы в выручке/штуках за период. Нажмите на строку — увидите товары внутри; кнопка «на график» добавляет линию на график выше.")}
           </p>
         </CardHeader>
         <CardContent>
@@ -150,7 +150,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <CardTitle>Топ-{TOP_LIMIT} товаров</CardTitle>
+            <CardTitle>{tt("Топ-")}{TOP_LIMIT} {tt("товаров")}</CardTitle>
             <div className="flex gap-1 text-sm">
               {(
                 [
@@ -167,7 +167,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
                     topBy === key ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card hover:border-primary"
                   )}
                 >
-                  {label}
+                  {tt(label)}
                 </Link>
               ))}
             </div>
@@ -177,12 +177,12 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Товар</TableHead>
-                <TableHead className="text-right">Продано, шт</TableHead>
-                <TableHead className="text-right">Выручка</TableHead>
-                <TableHead className="text-right">Доля</TableHead>
-                <TableHead className="text-right">Заказов</TableHead>
-                <TableHead className="text-right">График</TableHead>
+                <TableHead>{tt("Товар")}</TableHead>
+                <TableHead className="text-right">{tt("Продано, шт")}</TableHead>
+                <TableHead className="text-right">{tt("Выручка")}</TableHead>
+                <TableHead className="text-right">{tt("Доля")}</TableHead>
+                <TableHead className="text-right">{tt("Заказов")}</TableHead>
+                <TableHead className="text-right">{tt("График")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -211,7 +211,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
                           )}
                         >
                           <LineChart className="size-4" aria-hidden="true" />
-                          {onChart ? "на графике" : "на график"}
+                          {onChart ? tt("на графике") : tt("на график")}
                         </Link>
                       )}
                     </TableCell>
@@ -221,7 +221,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
               {topProducts.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
-                    За выбранный период продаж нет
+                    {tt("За выбранный период продаж нет")}
                   </TableCell>
                 </TableRow>
               )}
@@ -232,17 +232,17 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
 
       <Card>
         <CardHeader>
-          <CardTitle>Эффективность промо</CardTitle>
-          <p className="text-sm text-muted-foreground">Сколько подтверждённых заказов получили скидку по каждому промо и на какую сумму.</p>
+          <CardTitle>{tt("Эффективность промо")}</CardTitle>
+          <p className="text-sm text-muted-foreground">{tt("Сколько подтверждённых заказов получили скидку по каждому промо и на какую сумму.")}</p>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Промо</TableHead>
-                <TableHead className="text-right">Заказов</TableHead>
-                <TableHead className="text-right">Сумма скидки</TableHead>
-                <TableHead className="text-right">Средняя скидка</TableHead>
+                <TableHead>{tt("Промо")}</TableHead>
+                <TableHead className="text-right">{tt("Заказов")}</TableHead>
+                <TableHead className="text-right">{tt("Сумма скидки")}</TableHead>
+                <TableHead className="text-right">{tt("Средняя скидка")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -259,7 +259,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
               {promoEffectiveness.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
-                    За выбранный период промо не применялись
+                    {tt("За выбранный период промо не применялись")}
                   </TableCell>
                 </TableRow>
               )}

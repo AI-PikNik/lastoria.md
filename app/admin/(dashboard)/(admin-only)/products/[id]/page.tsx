@@ -9,10 +9,12 @@ import { adminName, getCategoryOptions } from "@/lib/admin-data";
 import { ProductForm, type ProductFormValues } from "@/components/admin/product-form";
 import { toLocalized } from "@/lib/admin-forms";
 import { RecipeEditor } from "@/components/admin/recipe-editor";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Редактирование товара" };
 
 export default async function EditProductPage({ params }: PageProps<"/admin/products/[id]">) {
+  const tt = await getAdminT();
   const { id } = await params;
   const [product, categories, stockItems] = await Promise.all([
     prisma.product.findUnique({ where: { id }, include: { translations: true, recipeLines: true } }),
@@ -73,7 +75,7 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
   return (
     <div className="space-y-4">
       <Link href="/admin/products" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Все товары
+        <ArrowLeft className="size-4" /> {tt("Все товары")}
       </Link>
       <h1 className="font-display text-2xl font-bold">{adminName(product.translations, product.slug)}</h1>
       {/* key: после сохранения форма получает свежие данные из БД */}
@@ -81,10 +83,9 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
 
       <section id="recipe" className="scroll-mt-4 space-y-3 rounded-xl border-2 border-border-strong bg-card p-5">
         <div>
-          <h2 className="text-lg font-semibold">Рецепт (склад)</h2>
+          <h2 className="text-lg font-semibold">{tt("Рецепт (склад)")}</h2>
           <p className="text-sm text-muted-foreground">
-            Сколько ингредиентов уходит на одну штуку. При подтверждении заказа это списывается со склада, при отмене —
-            возвращается. Без рецепта товар со склада не списывается.
+            {tt("Сколько ингредиентов уходит на одну штуку. При подтверждении заказа это списывается со склада, при отмене — возвращается. Без рецепта товар со склада не списывается.")}
           </p>
         </div>
         <RecipeEditor

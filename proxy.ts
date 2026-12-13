@@ -32,7 +32,9 @@ export default function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Всё, кроме админки, API, служебных файлов Next.js, загрузок и файлов с точкой
-  // (sitemap.xml, robots.txt, llms.txt, manifest.webmanifest, картинки)
-  matcher: ["/((?!api|admin|go/|_next|_vercel|uploads|brand|.*\\..*).*)"],
+  // Всё, кроме админки, API, служебных файлов Next.js, загрузок, значка сайта и файлов
+  // с точкой (sitemap.xml, robots.txt, llms.txt, manifest.webmanifest, картинки)
+  // icon и apple-icon — значок сайта (app/icon.tsx): без исключения языковой proxy
+  // переписывал их на /ro/icon и значок отдавал 404
+  matcher: ["/((?!api|admin|go/|_next|_vercel|uploads|brand|icon|apple-icon|.*\\..*).*)"],
 };

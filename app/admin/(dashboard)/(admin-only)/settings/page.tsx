@@ -5,10 +5,12 @@ import { toNumber } from "@/lib/format";
 import { LOCALES, LOCALE_LABELS } from "@/lib/i18n/locales";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { toLocalized } from "@/lib/admin-forms";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Настройки" };
 
 export default async function AdminSettingsPage() {
+  const tt = await getAdminT();
   const [settings, products] = await Promise.all([
     getSettings(),
     prisma.product.findMany({ where: { isActive: true }, select: { id: true, translations: true } }),
@@ -27,26 +29,26 @@ export default async function AdminSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-2xl font-bold">Настройки</h1>
+      <h1 className="font-display text-2xl font-bold">{tt("Настройки")}</h1>
 
       <section className="rounded-xl border border-border bg-card p-5">
-        <h2 className="text-lg font-semibold">SEO-проверка по языкам</h2>
-        <p className="text-sm text-muted-foreground">Активных товаров: {products.length}.</p>
+        <h2 className="text-lg font-semibold">{tt("SEO-проверка по языкам")}</h2>
+        <p className="text-sm text-muted-foreground">{tt("Активных товаров:")}{" "}{products.length}.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {seoSummary.map((s) => (
             <div key={s.locale} className="rounded-lg border border-border p-3 text-sm">
               <p className="font-semibold">{LOCALE_LABELS[s.locale]}</p>
-              <p className={s.noName ? "text-amber-700" : "text-muted-foreground"}>без названия: {s.noName}</p>
-              <p className={s.noTitle ? "text-amber-700" : "text-muted-foreground"}>без SEO-заголовка: {s.noTitle}</p>
-              <p className={s.noDescription ? "text-amber-700" : "text-muted-foreground"}>без SEO-описания: {s.noDescription}</p>
+              <p className={s.noName ? "text-amber-700" : "text-muted-foreground"}>{tt("без названия:")}{" "}{s.noName}</p>
+              <p className={s.noTitle ? "text-amber-700" : "text-muted-foreground"}>{tt("без SEO-заголовка:")}{" "}{s.noTitle}</p>
+              <p className={s.noDescription ? "text-amber-700" : "text-muted-foreground"}>{tt("без SEO-описания:")}{" "}{s.noDescription}</p>
             </div>
           ))}
         </div>
         <p className="mt-3 text-sm">
           <Link href="/admin/translations" className="text-primary hover:underline">
-            Открыть страницу переводов →
+            {tt("Открыть страницу переводов →")}
           </Link>{" "}
-          · Проверка: <a href="/sitemap.xml" target="_blank" className="text-primary hover:underline">sitemap.xml</a> ·{" "}
+          {tt("· Проверка:")}{" "}<a href="/sitemap.xml" target="_blank" className="text-primary hover:underline">sitemap.xml</a> ·{" "}
           <a href="/llms.txt" target="_blank" className="text-primary hover:underline">llms.txt</a> ·{" "}
           <a href="/robots.txt" target="_blank" className="text-primary hover:underline">robots.txt</a>
         </p>

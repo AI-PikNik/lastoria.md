@@ -16,6 +16,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { askConfirm } from "@/components/admin/confirm-dialog";
 import { SuggestInput } from "@/components/admin/suggest-input";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export interface StockRow {
   id: string;
@@ -62,6 +63,7 @@ export function StockManager({
   approvalTypes?: ("RECEIPT" | "WRITE_OFF" | "INVENTORY")[];
   responsibleNames?: string[];
 }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [adjust, setAdjust] = React.useState<Adjust | null>(null);
   const [editing, setEditing] = React.useState<StockRow | "new" | null>(null);
@@ -80,18 +82,18 @@ export function StockManager({
       <div className="flex flex-wrap items-center gap-3">
         {isAdmin && (
           <Button onClick={() => setEditing("new")}>
-            <Plus /> Добавить позицию
+            <Plus /> {tt("Добавить позицию")}
           </Button>
         )}
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск позиции" className="max-w-xs" aria-label="Поиск позиции" />
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tt("Поиск позиции")} className="max-w-xs" aria-label={tt("Поиск позиции")} />
         <label className="flex items-center gap-2 text-sm">
-          <Switch checked={showHidden} onCheckedChange={setShowHidden} /> Показать скрытые
+          <Switch checked={showHidden} onCheckedChange={setShowHidden} /> {tt("Показать скрытые")}
         </label>
       </div>
 
       {items.length === 0 && (
         <p className="rounded-xl border-2 border-dashed border-border-strong p-6 text-center text-sm text-muted-foreground">
-          Склад пуст. {isAdmin ? "Добавьте ингредиенты и товары (мука, моцарелла, Coca-Cola 0,5…), затем укажите рецепты в карточках товаров." : "Позиции добавляет администратор."}
+          {tt("Склад пуст.")}{" "}{isAdmin ? tt("Добавьте ингредиенты и товары (мука, моцарелла, Coca-Cola 0,5…), затем укажите рецепты в карточках товаров.") : tt("Позиции добавляет администратор.")}
         </p>
       )}
 
@@ -100,8 +102,8 @@ export function StockManager({
           <h2 className="flex items-center justify-between gap-2 border-b border-border bg-surface/60 px-4 py-1.5 text-sm font-semibold">
             {section}
             {isAdmin && section !== "Без раздела" && (
-              <Button size="sm" variant="ghost" onClick={() => setRenaming(section)} aria-label={`Изменить раздел «${section}»`}>
-                <Pencil /> Изменить
+              <Button size="sm" variant="ghost" onClick={() => setRenaming(section)} aria-label={tt("Изменить раздел «{0}»", { 0: section })}>
+                <Pencil /> {tt("Изменить")}
               </Button>
             )}
           </h2>
@@ -113,33 +115,33 @@ export function StockManager({
                   <div className="min-w-48 flex-1">
                     <p className="flex flex-wrap items-center gap-2 font-medium">
                       {item.name}
-                      {!item.isActive && <Badge variant="outline">скрыта</Badge>}
-                      {low && <Badge variant="destructive">ниже минимума</Badge>}
-                      {item.recipes === 0 && <Badge variant="outline">нет в рецептах</Badge>}
+                      {!item.isActive && <Badge variant="outline">{tt("скрыта")}</Badge>}
+                      {low && <Badge variant="destructive">{tt("ниже минимума")}</Badge>}
+                      {item.recipes === 0 && <Badge variant="outline">{tt("нет в рецептах")}</Badge>}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {item.minQuantity != null ? `минимум ${formatQty(item.minQuantity, item.unit)}` : "минимум не задан"}
+                      {item.minQuantity != null ? tt("минимум {0}", { 0: formatQty(item.minQuantity, item.unit, tt) }) : tt("минимум не задан")}
                       {item.note && ` · ${item.note}`}
                     </p>
                   </div>
                   <span className={cn("min-w-24 text-right text-lg font-bold tabular-nums", low ? "text-destructive" : item.quantity < 0 && "text-destructive")}>
-                    {formatQty(item.quantity, item.unit)}
+                    {formatQty(item.quantity, item.unit, tt)}
                   </span>
                   <div className="flex flex-wrap gap-1.5">
-                    <Button size="sm" variant="success" onClick={() => setAdjust({ item, type: "RECEIPT" })} title="Приход">
-                      <Plus /> Приход
+                    <Button size="sm" variant="success" onClick={() => setAdjust({ item, type: "RECEIPT" })} title={tt("Приход")}>
+                      <Plus /> {tt("Приход")}
                     </Button>
-                    <Button size="sm" variant="danger" onClick={() => setAdjust({ item, type: "WRITE_OFF" })} title="Списание">
-                      <Minus /> Списать
+                    <Button size="sm" variant="danger" onClick={() => setAdjust({ item, type: "WRITE_OFF" })} title={tt("Списание")}>
+                      <Minus /> {tt("Списать")}
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => setAdjust({ item, type: "INVENTORY" })} title="Инвентаризация">
-                      <ClipboardCheck /> Факт
+                    <Button size="sm" variant="outline" onClick={() => setAdjust({ item, type: "INVENTORY" })} title={tt("Инвентаризация")}>
+                      <ClipboardCheck /> {tt("Факт")}
                     </Button>
-                    <Link href={`/admin/stock?tab=journal&item=${item.id}`} className="inline-flex h-9 items-center rounded-md px-2 text-muted-foreground hover:bg-surface" title="Журнал позиции" aria-label="Журнал позиции">
+                    <Link href={`/admin/stock?tab=journal&item=${item.id}`} className="inline-flex h-9 items-center rounded-md px-2 text-muted-foreground hover:bg-surface" title={tt("Журнал позиции")} aria-label={tt("Журнал позиции")}>
                       <History className="size-4" />
                     </Link>
                     {isAdmin && (
-                      <Button size="sm" variant="ghost" onClick={() => setEditing(item)} aria-label="Изменить позицию">
+                      <Button size="sm" variant="ghost" onClick={() => setEditing(item)} aria-label={tt("Изменить позицию")}>
                         <Pencil />
                       </Button>
                     )}
@@ -147,12 +149,12 @@ export function StockManager({
                       <Button
                         size="sm"
                         variant="ghost"
-                        aria-label="Удалить позицию"
+                        aria-label={tt("Удалить позицию")}
                         onClick={async () => {
-                          if (!(await askConfirm(`Удалить «${item.name}»?`))) return;
+                          if (!(await askConfirm(tt("Удалить «{0}»?", { 0: item.name })))) return;
                           const result = await deleteStockItem(item.id);
-                          if (!result.ok) toast.error(result.error);
-                          else toast.success("Позиция удалена");
+                          if (!result.ok) toast.error(tt(result.error));
+                          else toast.success(tt("Позиция удалена"));
                           router.refresh();
                         }}
                       >
@@ -241,6 +243,7 @@ function AdjustForm({
   needsApproval: boolean;
   responsibleNames: string[];
 }) {
+  const tt = useAdminT();
   const { item, type } = adjust;
   const [amount, setAmount] = React.useState(type === "INVENTORY" ? String(item.quantity) : "");
   const [comment, setComment] = React.useState("");
@@ -261,45 +264,45 @@ function AdjustForm({
         const result = await adjustStockItem(item.id, { type, amount, comment, supplier: type === "RECEIPT" ? supplier : "" });
         setPending(false);
         if (!result.ok) {
-          setError(result.fieldErrors?.amount ?? result.error ?? "Ошибка");
+          setError(tt(result.fieldErrors?.amount ?? result.error ?? "Ошибка"));
           return;
         }
-        if (result.pending) toast.success(`Заявка отправлена ответственному: ${item.name}`);
-        else toast.success(`${item.name}: ${formatQty(after, item.unit)}`);
+        if (result.pending) toast.success(tt("Заявка отправлена ответственному: {0}", { 0: item.name }));
+        else toast.success(`${item.name}: ${formatQty(after, item.unit, tt)}`);
         onDone();
       }}
     >
       <DialogHeader>
-        <DialogTitle>{ADJUST_TITLES[type]}</DialogTitle>
+        <DialogTitle>{tt(ADJUST_TITLES[type])}</DialogTitle>
         <DialogDescription>
-          {item.name} · сейчас {formatQty(item.quantity, item.unit)}
+          {item.name} {tt("· сейчас")}{" "}{formatQty(item.quantity, item.unit, tt)}
         </DialogDescription>
       </DialogHeader>
       <label className="block space-y-1 text-sm font-medium">
-        {type === "INVENTORY" ? "Фактически на складе" : "Количество"}, {UNIT_LABELS[item.unit]}
+        {type === "INVENTORY" ? tt("Фактически на складе") : tt("Количество")}, {tt(UNIT_LABELS[item.unit])}
         <Input autoFocus inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="h-12 text-lg" aria-invalid={!!error} />
-        {error && <span className="block text-xs text-destructive">{error}</span>}
+        {error && <span className="block text-xs text-destructive">{tt(error)}</span>}
       </label>
       {type === "RECEIPT" && (
         <div className="space-y-1 text-sm font-medium">
-          <label htmlFor="stock-supplier">Поставщик</label>
-          <SuggestInput id="stock-supplier" value={supplier} onChange={setSupplier} values={suppliers} placeholder="Начните вводить — подскажем из прошлых поставок" />
+          <label htmlFor="stock-supplier">{tt("Поставщик")}</label>
+          <SuggestInput id="stock-supplier" value={supplier} onChange={setSupplier} values={suppliers} placeholder={tt("Начните вводить — подскажем из прошлых поставок")} />
         </div>
       )}
       <label className="block space-y-1 text-sm font-medium">
-        Комментарий {type === "WRITE_OFF" ? "(причина)" : "(необязательно)"}
-        <Input value={comment} onChange={(e) => setComment(e.target.value)} placeholder={type === "RECEIPT" ? "Накладная №…" : type === "WRITE_OFF" ? "Испортилось, на персонал…" : ""} />
+        {tt("Комментарий")}{" "}{type === "WRITE_OFF" ? tt("(причина)") : tt("(необязательно)")}
+        <Input value={comment} onChange={(e) => setComment(e.target.value)} placeholder={type === "RECEIPT" ? tt("Накладная №…") : type === "WRITE_OFF" ? tt("Испортилось, на персонал…") : ""} />
       </label>
       <p className="text-sm">
-        Станет: <b className="tabular-nums">{formatQty(after, item.unit)}</b>
+        {tt("Станет:")}{" "}<b className="tabular-nums">{formatQty(after, item.unit, tt)}</b>
       </p>
       {needsApproval && (
         <p role="status" className="rounded-lg bg-accent/10 p-2.5 text-sm text-brick">
-          Остаток изменится после подтверждения ответственным за склад{responsibleNames.length ? ` (${responsibleNames.join(", ")})` : ""}.
+          {tt("Остаток изменится после подтверждения ответственным за склад")}{responsibleNames.length ? ` (${responsibleNames.join(", ")})` : ""}.
         </p>
       )}
       <Button type="submit" size="lg" className="w-full" disabled={pending || amount.trim() === ""}>
-        {pending && <Loader2 className="animate-spin" />} {needsApproval ? "Отправить на подтверждение" : "Записать"}
+        {pending && <Loader2 className="animate-spin" />} {needsApproval ? tt("Отправить на подтверждение") : tt("Записать")}
       </Button>
     </form>
   );
@@ -320,6 +323,7 @@ function ItemForm({
   onUseExisting: (item: StockRow) => void;
   onDone: () => void;
 }) {
+  const tt = useAdminT();
   const [v, setV] = React.useState({
     name: item?.name ?? "",
     section: item?.section ?? "",
@@ -348,18 +352,18 @@ function ItemForm({
         setPending(false);
         if (!result.ok) {
           setErrors(result.fieldErrors ?? {});
-          toast.error(result.error ?? "Ошибка");
+          toast.error(tt(result.error ?? "Ошибка"));
           return;
         }
-        toast.success("Позиция сохранена");
+        toast.success(tt("Позиция сохранена"));
         onDone();
       }}
     >
       <DialogHeader>
-        <DialogTitle>{item ? "Позиция склада" : "Новая позиция склада"}</DialogTitle>
+        <DialogTitle>{item ? tt("Позиция склада") : tt("Новая позиция склада")}</DialogTitle>
       </DialogHeader>
       <div className="relative space-y-1 text-sm font-medium">
-        <label htmlFor="stock-item-name">Название</label>
+        <label htmlFor="stock-item-name">{tt("Название")}</label>
         <Input
           id="stock-item-name"
           value={v.name}
@@ -367,20 +371,20 @@ function ItemForm({
           onFocus={() => setNameFocused(true)}
           // задержка — чтобы успел сработать клик по подсказке
           onBlur={() => setTimeout(() => setNameFocused(false), 150)}
-          placeholder="Моцарелла"
+          placeholder={tt("Моцарелла")}
           autoComplete="off"
           aria-invalid={!!errors.name || !!hints.exact}
           aria-autocomplete="list"
         />
         {hints.exact && !errors.name && (
           <span className="block text-xs text-destructive">
-            «{hints.exact.name}» уже есть на складе —{" "}
+            «{hints.exact.name}{tt("» уже есть на складе —")}{" "}
             <button type="button" className="font-semibold underline" onClick={() => onUseExisting(hints.exact!)}>
-              сделать приход
+              {tt("сделать приход")}
             </button>
           </span>
         )}
-        {errors.name && <span className="block text-xs text-destructive">{errors.name}</span>}
+        {errors.name && <span className="block text-xs text-destructive">{tt(errors.name)}</span>}
         {showHints && (
           <ul role="listbox" className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-lg border-2 border-border-strong bg-card py-1 font-normal shadow-lg">
             {hints.existing.map((h) => (
@@ -396,12 +400,12 @@ function ItemForm({
                   <span>
                     {h.name}
                     <span className="block text-xs text-muted-foreground">
-                      уже на складе: {formatQty(h.quantity, h.unit)}
+                      {tt("уже на складе:")}{" "}{formatQty(h.quantity, h.unit, tt)}
                       {h.section && ` · ${h.section}`}
-                      {!h.isActive && " · скрыта"}
+                      {!h.isActive && tt(" · скрыта")}
                     </span>
                   </span>
-                  {!item && <span className="shrink-0 text-xs font-semibold text-primary">Приход →</span>}
+                  {!item && <span className="shrink-0 text-xs font-semibold text-primary">{tt("Приход →")}</span>}
                 </button>
               </li>
             ))}
@@ -420,9 +424,9 @@ function ItemForm({
                 >
                   <span>
                     {name}
-                    <span className="block text-xs text-muted-foreground">из каталога товаров</span>
+                    <span className="block text-xs text-muted-foreground">{tt("из каталога товаров")}</span>
                   </span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{item ? "" : "шт"}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{item ? "" : tt("шт")}</span>
                 </button>
               </li>
             ))}
@@ -431,8 +435,8 @@ function ItemForm({
       </div>
       <div className="grid grid-cols-2 gap-3">
         <label className="block space-y-1 text-sm font-medium">
-          Раздел
-          <Input value={v.section} onChange={(e) => set("section", e.target.value)} list="stock-sections" placeholder="Сыры" />
+          {tt("Раздел")}
+          <Input value={v.section} onChange={(e) => set("section", e.target.value)} list="stock-sections" placeholder={tt("Сыры")} />
           <datalist id="stock-sections">
             {sections.map((s) => (
               <option key={s} value={s} />
@@ -440,46 +444,46 @@ function ItemForm({
           </datalist>
         </label>
         <label className="block space-y-1 text-sm font-medium">
-          Единица
+          {tt("Единица")}
           <NativeSelect value={v.unit} onChange={(e) => set("unit", e.target.value as StockUnitCode)} disabled={!!item}>
             {STOCK_UNITS.map((u) => (
               <option key={u} value={u}>
-                {UNIT_LABELS[u]}
+                {tt(UNIT_LABELS[u])}
               </option>
             ))}
           </NativeSelect>
         </label>
       </div>
-      {item && <p className="-mt-2 text-xs text-muted-foreground">Единицу после создания не меняют — от неё зависят рецепты и журнал.</p>}
+      {item && <p className="-mt-2 text-xs text-muted-foreground">{tt("Единицу после создания не меняют — от неё зависят рецепты и журнал.")}</p>}
       <div className="grid grid-cols-2 gap-3">
         <label className="block space-y-1 text-sm font-medium">
-          Минимальный остаток
-          <Input inputMode="decimal" value={v.minQuantity} onChange={(e) => set("minQuantity", e.target.value)} placeholder="напр. 3" aria-invalid={!!errors.minQuantity} />
-          <span className="block text-xs font-normal text-muted-foreground">Ниже — «Пора закупить»</span>
+          {tt("Минимальный остаток")}
+          <Input inputMode="decimal" value={v.minQuantity} onChange={(e) => set("minQuantity", e.target.value)} placeholder={tt("напр. 3")} aria-invalid={!!errors.minQuantity} />
+          <span className="block text-xs font-normal text-muted-foreground">{tt("Ниже — «Пора закупить»")}</span>
         </label>
         {!item && (
           <label className="block space-y-1 text-sm font-medium">
-            Сейчас на складе
+            {tt("Сейчас на складе")}
             <Input inputMode="decimal" value={v.initialQuantity} onChange={(e) => set("initialQuantity", e.target.value)} placeholder="0" />
           </label>
         )}
       </div>
       <div className="grid grid-cols-[1fr_auto] gap-3 sm:grid-cols-[1fr_10rem]">
         <label className="block space-y-1 text-sm font-medium">
-          Заметка (фасовка и т. п.)
+          {tt("Заметка (фасовка и т. п.)")}
           <Input value={v.note} onChange={(e) => set("note", e.target.value)} />
         </label>
         <label className="block space-y-1 text-sm font-medium">
-          Код в 1С
+          {tt("Код в 1С")}
           <Input value={v.externalCode} onChange={(e) => set("externalCode", e.target.value)} maxLength={60} placeholder="00-000123" />
         </label>
       </div>
       <label className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
-        Используется (выключите вместо удаления)
+        {tt("Используется (выключите вместо удаления)")}
         <Switch checked={v.isActive} onCheckedChange={(on) => set("isActive", on)} />
       </label>
       <Button type="submit" disabled={pending}>
-        {pending && <Loader2 className="animate-spin" />} Сохранить
+        {pending && <Loader2 className="animate-spin" />} {tt("Сохранить")}
       </Button>
     </form>
   );
@@ -487,6 +491,7 @@ function ItemForm({
 
 /** Переименовать раздел (или объединить с существующим) */
 function SectionForm({ section, sections, onDone }: { section: string; sections: string[]; onDone: () => void }) {
+  const tt = useAdminT();
   const [name, setName] = React.useState(section);
   const [pending, setPending] = React.useState(false);
   const merge = name.trim() !== section && sections.includes(name.trim());
@@ -495,24 +500,24 @@ function SectionForm({ section, sections, onDone }: { section: string; sections:
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!name.trim() && !(await askConfirm(`Убрать раздел «${section}»? Позиции останутся — «Без раздела».`))) return;
+        if (!name.trim() && !(await askConfirm(tt("Убрать раздел «{0}»? Позиции останутся — «Без раздела».", { 0: section })))) return;
         setPending(true);
         const result = await renameStockSection(section, name);
         setPending(false);
         if (!result.ok) {
-          toast.error(result.error ?? "Ошибка");
+          toast.error(tt(result.error ?? "Ошибка"));
           return;
         }
-        toast.success(result.count ? `Раздел изменён: позиций ${result.count}` : "Без изменений");
+        toast.success(tt(result.count ? `Раздел изменён: позиций ${result.count}` : "Без изменений"));
         onDone();
       }}
     >
       <DialogHeader>
-        <DialogTitle>Раздел «{section}»</DialogTitle>
-        <DialogDescription>Новое название применится ко всем позициям раздела. Пусто — позиции окажутся «Без раздела».</DialogDescription>
+        <DialogTitle>{tt("Раздел «")}{section}»</DialogTitle>
+        <DialogDescription>{tt("Новое название применится ко всем позициям раздела. Пусто — позиции окажутся «Без раздела».")}</DialogDescription>
       </DialogHeader>
       <label className="block space-y-1 text-sm font-medium">
-        Название раздела
+        {tt("Название раздела")}
         <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} list="stock-sections-rename" maxLength={60} />
         <datalist id="stock-sections-rename">
           {sections.filter((s) => s !== section).map((s) => (
@@ -520,9 +525,9 @@ function SectionForm({ section, sections, onDone }: { section: string; sections:
           ))}
         </datalist>
       </label>
-      {merge && <p className="text-sm text-muted-foreground">Раздел «{name.trim()}» уже есть — позиции будут объединены в нём.</p>}
+      {merge && <p className="text-sm text-muted-foreground">{tt("Раздел «")}{name.trim()}{tt("» уже есть — позиции будут объединены в нём.")}</p>}
       <Button type="submit" disabled={pending}>
-        {pending && <Loader2 className="animate-spin" />} Сохранить
+        {pending && <Loader2 className="animate-spin" />} {tt("Сохранить")}
       </Button>
     </form>
   );

@@ -8,6 +8,7 @@ import { deleteCustomer, updateCustomer } from "@/lib/actions/customers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { askConfirm } from "@/components/admin/confirm-dialog";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export function CustomerForm({
   phone,
@@ -18,6 +19,7 @@ export function CustomerForm({
   initial: { customerName: string; phone: string; email: string };
   activeOrders: number;
 }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [editing, setEditing] = React.useState(false);
   const [form, setForm] = React.useState(initial);
@@ -31,10 +33,10 @@ export function CustomerForm({
     setPending(false);
     if (!result.ok) {
       setErrors(result.fieldErrors ?? {});
-      toast.error(result.error ?? "Ошибка");
+      toast.error(tt(result.error ?? "Ошибка"));
       return;
     }
-    toast.success("Данные клиента обновлены во всех его заказах");
+    toast.success(tt("Данные клиента обновлены во всех его заказах"));
     setEditing(false);
     if (result.phone && result.phone !== phone) router.replace(`/admin/customers/${encodeURIComponent(result.phone)}`);
     else router.refresh();
@@ -43,16 +45,16 @@ export function CustomerForm({
   const remove = async () => {
     if (
       !(await askConfirm(
-        "Удалить персональные данные клиента? Имя, телефон, email и адреса будут стёрты из всех его заказов. Суммы заказов останутся в статистике. Отменить это нельзя."
+        tt("Удалить персональные данные клиента? Имя, телефон, email и адреса будут стёрты из всех его заказов. Суммы заказов останутся в статистике. Отменить это нельзя.")
       ))
     )
       return;
     const result = await deleteCustomer(phone);
     if (!result.ok) {
-      toast.error(result.error);
+      toast.error(tt(result.error));
       return;
     }
-    toast.success("Данные клиента удалены");
+    toast.success(tt("Данные клиента удалены"));
     router.push("/admin/customers");
   };
 
@@ -60,29 +62,29 @@ export function CustomerForm({
     return (
       <section className="space-y-4 rounded-xl border border-border bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Данные клиента</h2>
+          <h2 className="font-semibold">{tt("Данные клиента")}</h2>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setEditing(true)}>
-              <Pencil aria-hidden="true" /> Изменить данные
+              <Pencil aria-hidden="true" /> {tt("Изменить данные")}
             </Button>
             <Button
               variant="danger"
               onClick={remove}
               disabled={activeOrders > 0}
-              title={activeOrders > 0 ? "Сначала завершите или отмените заказы клиента" : undefined}
+              title={activeOrders > 0 ? tt("Сначала завершите или отмените заказы клиента") : undefined}
             >
-              <Trash2 aria-hidden="true" /> Удалить клиента
+              <Trash2 aria-hidden="true" /> {tt("Удалить клиента")}
             </Button>
           </div>
         </div>
         <dl className="grid gap-3 sm:grid-cols-3">
-          <Item label="Имя" value={initial.customerName} />
-          <Item label="Телефон" value={initial.phone} />
+          <Item label={tt("Имя")} value={initial.customerName} />
+          <Item label={tt("Телефон")} value={initial.phone} />
           <Item label="Email" value={initial.email || "—"} />
         </dl>
         {activeOrders > 0 && (
           <p className="text-xs text-muted-foreground">
-            Удалить клиента можно после завершения или отмены его заказов (сейчас в работе: {activeOrders}).
+            {tt("Удалить клиента можно после завершения или отмены его заказов (сейчас в работе:")}{" "}{activeOrders}).
           </p>
         )}
       </section>
@@ -91,28 +93,28 @@ export function CustomerForm({
 
   return (
     <form onSubmit={save} className="space-y-4 rounded-xl border-2 border-primary/50 bg-card p-5">
-      <h2 className="font-semibold">Изменение данных клиента</h2>
+      <h2 className="font-semibold">{tt("Изменение данных клиента")}</h2>
       <div className="grid gap-3 md:grid-cols-3">
         <label className="block space-y-1 text-sm font-medium">
-          Имя
+          {tt("Имя")}
           <Input value={form.customerName} onChange={(e) => setForm({ ...form, customerName: e.target.value })} autoFocus />
-          {errors.customerName && <span className="block text-xs text-destructive">{errors.customerName}</span>}
+          {errors.customerName && <span className="block text-xs text-destructive">{tt(errors.customerName)}</span>}
         </label>
         <label className="block space-y-1 text-sm font-medium">
-          Телефон
+          {tt("Телефон")}
           <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-          {errors.phone && <span className="block text-xs text-destructive">{errors.phone}</span>}
+          {errors.phone && <span className="block text-xs text-destructive">{tt(errors.phone)}</span>}
         </label>
         <label className="block space-y-1 text-sm font-medium">
           Email
           <Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          {errors.email && <span className="block text-xs text-destructive">{errors.email}</span>}
+          {errors.email && <span className="block text-xs text-destructive">{tt(errors.email)}</span>}
         </label>
       </div>
-      <p className="text-xs text-muted-foreground">Изменения применяются ко всем заказам этого клиента.</p>
+      <p className="text-xs text-muted-foreground">{tt("Изменения применяются ко всем заказам этого клиента.")}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending}>
-          <Save aria-hidden="true" /> {pending ? "Сохранение…" : "Сохранить"}
+          <Save aria-hidden="true" /> {pending ? tt("Сохранение…") : tt("Сохранить")}
         </Button>
         <Button
           type="button"
@@ -123,7 +125,7 @@ export function CustomerForm({
             setEditing(false);
           }}
         >
-          <X aria-hidden="true" /> Отмена
+          <X aria-hidden="true" /> {tt("Отмена")}
         </Button>
       </div>
     </form>

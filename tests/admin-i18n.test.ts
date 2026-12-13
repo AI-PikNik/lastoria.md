@@ -7,6 +7,8 @@ import { FULFILLMENT_LABELS, ORDER_SOURCE_LABELS, ORDER_STATUS_LABELS, PAYMENT_M
 import { ROLE_LABELS } from "@/lib/roles";
 import { guideAnchorFor, headingSlug } from "@/lib/guide";
 import { DEFAULT_EFFECTS, chisinauMonthDay, inSeason, parseEffects, snowflakeCount } from "@/lib/effects";
+import { discountBadge, showcaseBlockReason, showcaseWhere } from "@/lib/promo-showcase-calc";
+import { MEDIA_URL_RE, promoSchema } from "@/lib/validation";
 
 describe("язык админки", () => {
   it("у каждой строки tt(\"…\") есть английский перевод", () => {
@@ -104,5 +106,55 @@ describe("оформление: снежинки", () => {
     expect(snowflakeCount("heavy", 1280)).toBe(90);
     expect(snowflakeCount("light", 375)).toBe(Math.round(25 * 0.45));
     expect(snowflakeCount("normal", 4000)).toBe(75);
+  });
+});
+
+describe("раздел «Акции» на сайте", () => {
+  it("в витрину попадают только действующие акции сайта с флагом показа", () => {
+    const now = new Date("2026-12-14T10:00:00Z");
+    const where = showcaseWhere(now);
+    expect(where).toMatchObject({ showOnSite: true, isActive: true, linkOnly: false, channel: { not: "STAFF" } });
+    expect(where.startsAt).toEqual({ lte: now });
+    expect(where.endsAt).toEqual({ gt: now });
+  });
+
+  it("акции «только админка» и «только по ссылке» показать нельзя", () => {
+    expect(showcaseBlockReason({ channel: "ALL", linkOnly: false })).toBeNull();
+    expect(showcaseBlockReason({ channel: "SITE", linkOnly: false })).toBeNull();
+    expect(showcaseBlockReason({ channel: "STAFF", linkOnly: false })).toMatch(/только админка/);
+    expect(showcaseBlockReason({ channel: "SITE", linkOnly: true })).toMatch(/только по рекламной ссылке/);
+  });
+
+  it("бейдж скидки", () => {
+    const money = (v: number) => `${v} MDL`;
+    expect(discountBadge("PERCENT", 20, money)).toBe("−20%");
+    expect(discountBadge("PERCENT", 12.5, money)).toBe("−12.5%");
+    expect(discountBadge("FIXED", 50, money)).toBe("−50 MDL");
+    expect(discountBadge("PRODUCT_OVERRIDE", 99, money)).toBe("99 MDL");
+  });
+
+  it("форма акции: показ на сайте несовместим с «только по ссылке» и «только админка»", () => {
+    const base = {
+      name: "Тест",
+      publicNames: {},
+      type: "PERCENT",
+      value: 10,
+      scope: "CART",
+      startsAt: "2026-12-01",
+      endsAt: "2026-12-31",
+      descriptions: { ru: "Описание" },
+    };
+    expect(promoSchema.safeParse({ ...base, showOnSite: true }).success).toBe(true);
+    expect(promoSchema.safeParse({ ...base, showOnSite: true, channel: "STAFF" }).success).toBe(false);
+    expect(promoSchema.safeParse({ ...base, showOnSite: true, linkOnly: true, code: "X1" }).success).toBe(false);
+  });
+
+  it("картинки — только загруженные файлы или https", () => {
+    expect(MEDIA_URL_RE.test("/uploads/promos/a1.webp")).toBe(true);
+    expect(MEDIA_URL_RE.test("https://cdn.example.com/a.png")).toBe(true);
+    expect(MEDIA_URL_RE.test("javascript:alert(1)")).toBe(false);
+    expect(MEDIA_URL_RE.test("data:image/svg+xml;base64,AAAA")).toBe(false);
+    expect(MEDIA_URL_RE.test("http://example.com/a.png")).toBe(false);
+    expect(MEDIA_URL_RE.test('/uploads/a.png" onerror="x')).toBe(false);
   });
 });

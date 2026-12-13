@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { LocalizedFields, MissingBadge } from "./localized-fields";
 import { SortableList } from "./sortable-list";
 import { askConfirm } from "@/components/admin/confirm-dialog";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export interface FaqRow {
   id: string;
@@ -24,13 +25,14 @@ export interface FaqRow {
 const pick = (v: LocalizedValue) => v.ru || v.ro || v.en || v.it || "—";
 
 export function FaqManager({ items }: { items: FaqRow[] }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [editing, setEditing] = React.useState<FaqRow | "new" | null>(null);
 
   const run = async (promise: Promise<{ ok: boolean; error?: string; fieldErrors?: Record<string, string> }>, success: string) => {
     const result = await promise;
-    if (!result.ok) toast.error(result.error ?? "Ошибка");
-    else toast.success(success);
+    if (!result.ok) toast.error(tt(result.error ?? "Ошибка"));
+    else toast.success(tt(success));
     router.refresh();
     return result;
   };
@@ -38,12 +40,12 @@ export function FaqManager({ items }: { items: FaqRow[] }) {
   return (
     <div className="space-y-4">
       <Button onClick={() => setEditing("new")}>
-        <Plus /> Добавить вопрос
+        <Plus /> {tt("Добавить вопрос")}
       </Button>
 
       {items.length === 0 ? (
         <p className="rounded-xl border-2 border-dashed border-border-strong p-6 text-center text-sm text-muted-foreground">
-          Вопросов пока нет — блок «Частые вопросы» на странице «Доставка» не показывается.
+          {tt("Вопросов пока нет — блок «Частые вопросы» на странице «Доставка» не показывается.")}
         </p>
       ) : (
         <div className="rounded-xl border border-border bg-card">
@@ -55,7 +57,7 @@ export function FaqManager({ items }: { items: FaqRow[] }) {
                 <div className="min-w-48 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-medium">
                     {pick(item.question)}
-                    {!item.isActive && <Badge variant="outline">скрыт</Badge>}
+                    {!item.isActive && <Badge variant="outline">{tt("скрыт")}</Badge>}
                     {(["ro", "ru", "en", "it"] as const)
                       .filter((l) => !item.question[l] || !item.answer[l])
                       .map((l) => (
@@ -67,22 +69,22 @@ export function FaqManager({ items }: { items: FaqRow[] }) {
                 <label className="flex items-center gap-2 text-sm">
                   <Switch
                     checked={item.isActive}
-                    onCheckedChange={(on) => run(setFaqItemActive(item.id, on), on ? "Вопрос показан на сайте" : "Вопрос скрыт")}
-                    aria-label="Показывать на сайте"
+                    onCheckedChange={(on) => run(setFaqItemActive(item.id, on), on ? tt("Вопрос показан на сайте") : tt("Вопрос скрыт"))}
+                    aria-label={tt("Показывать на сайте")}
                   />
-                  На сайте
+                  {tt("На сайте")}
                 </label>
                 <Button variant="outline" size="sm" onClick={() => setEditing(item)}>
-                  <Pencil /> Изменить
+                  <Pencil /> {tt("Изменить")}
                 </Button>
                 <Button
                   variant="danger"
                   size="sm"
                   onClick={async () =>
-                    (await askConfirm(`Удалить вопрос «${pick(item.question)}»? Его можно просто скрыть.`)) &&
+                    (await askConfirm(tt("Удалить вопрос «{0}»? Его можно просто скрыть.", { 0: pick(item.question) }))) &&
                     run(deleteFaqItem(item.id), "Вопрос удалён")
                   }
-                  aria-label="Удалить вопрос"
+                  aria-label={tt("Удалить вопрос")}
                 >
                   <Trash2 />
                 </Button>
@@ -117,6 +119,7 @@ function FaqForm({
   item: FaqRow | null;
   onSave: (data: { question: LocalizedValue; answer: LocalizedValue; isActive: boolean }) => Promise<Record<string, string>>;
 }) {
+  const tt = useAdminT();
   const [question, setQuestion] = React.useState(item?.question ?? emptyLocalized());
   const [answer, setAnswer] = React.useState(item?.answer ?? emptyLocalized());
   const [isActive, setIsActive] = React.useState(item?.isActive ?? true);
@@ -125,21 +128,21 @@ function FaqForm({
   return (
     <div className="space-y-4">
       <DialogHeader>
-        <DialogTitle>{item ? "Вопрос и ответ" : "Новый вопрос"}</DialogTitle>
+        <DialogTitle>{item ? tt("Вопрос и ответ") : tt("Новый вопрос")}</DialogTitle>
       </DialogHeader>
-      <LocalizedFields id="faq-q" label="Вопрос" value={question} onChange={setQuestion} error={errors.question} />
+      <LocalizedFields id="faq-q" label={tt("Вопрос")} value={question} onChange={setQuestion} error={errors.question} />
       <LocalizedFields
         id="faq-a"
-        label="Ответ"
+        label={tt("Ответ")}
         value={answer}
         onChange={setAnswer}
         multiline
         rows={4}
         error={errors.answer}
-        hint="Можно вставить {min} — минимальный заказ, {address} — адрес, {hours} — часы работы: сайт подставит их из «Настроек»."
+        hint={tt("Можно вставить {min} — минимальный заказ, {address} — адрес, {hours} — часы работы: сайт подставит их из «Настроек».")}
       />
       <label className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
-        Показывать на сайте
+        {tt("Показывать на сайте")}
         <Switch checked={isActive} onCheckedChange={setIsActive} />
       </label>
       <div className="flex justify-end">
@@ -151,7 +154,7 @@ function FaqForm({
             setPending(false);
           }}
         >
-          Сохранить
+          {tt("Сохранить")}
         </Button>
       </div>
     </div>

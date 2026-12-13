@@ -14,6 +14,7 @@ import { StockManager, type StockRow } from "@/components/admin/stock-manager";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { StockMovementType } from "@/lib/generated/prisma/client";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Склад" };
 
@@ -35,6 +36,7 @@ const MOVE_LABELS: Record<StockMovementType, string> = {
 };
 
 export default async function StockPage({ searchParams }: PageProps<"/admin/stock">) {
+  const tt = await getAdminT();
   // Склад — администратор и менеджер зала; у оператора расход списывается автоматически по рецептам
   const me = await requireAdmin();
   const params = await searchParams;
@@ -121,10 +123,9 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold">Склад</h1>
+        <h1 className="font-display text-2xl font-bold">{tt("Склад")}</h1>
         <p className="text-sm text-muted-foreground">
-          Остатки ингредиентов и товаров. При подтверждении заказа расход списывается по рецептам (блок «Рецепт» в
-          карточке товара), при отмене — возвращается.
+          {tt("Остатки ингредиентов и товаров. При подтверждении заказа расход списывается по рецептам (блок «Рецепт» в карточке товара), при отмене — возвращается.")}
         </p>
       </div>
 
@@ -138,7 +139,7 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
               tab === t.key ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card hover:border-primary"
             )}
           >
-            {t.label}
+            {tt(t.label)}
             {t.key === "buy" && lowCount > 0 && <span className="ml-1.5 rounded-full bg-destructive px-1.5 text-xs text-white">{lowCount}</span>}
             {t.key === "requests" && pendingCount > 0 && <span className="ml-1.5 rounded-full bg-destructive px-1.5 text-xs text-white">{pendingCount}</span>}
           </Link>
@@ -172,7 +173,8 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
 }
 
 /** Что закупить: позиции ниже минимума */
-function BuyList({ items }: { items: StockRow[] }) {
+async function BuyList({ items }: { items: StockRow[] }) {
+  const tt = await getAdminT();
   const low = items
     .filter((i) => i.isActive && i.minQuantity != null && i.quantity < i.minQuantity)
     .sort((a, b) => a.quantity / (a.minQuantity || 1) - b.quantity / (b.minQuantity || 1));
@@ -181,18 +183,18 @@ function BuyList({ items }: { items: StockRow[] }) {
     <div className="space-y-3">
       {low.length === 0 ? (
         <p className="rounded-xl border-2 border-dashed border-border-strong p-6 text-center text-sm text-muted-foreground">
-          Всё в норме: ни одна позиция не ниже минимума.
+          {tt("Всё в норме: ни одна позиция не ниже минимума.")}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Позиция</TableHead>
-                <TableHead className="text-right">Осталось</TableHead>
-                <TableHead className="text-right">Минимум</TableHead>
-                <TableHead className="text-right">До минимума</TableHead>
-                <TableHead className="text-right">Запас ×2</TableHead>
+                <TableHead>{tt("Позиция")}</TableHead>
+                <TableHead className="text-right">{tt("Осталось")}</TableHead>
+                <TableHead className="text-right">{tt("Минимум")}</TableHead>
+                <TableHead className="text-right">{tt("До минимума")}</TableHead>
+                <TableHead className="text-right">{tt("Запас ×2")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -202,10 +204,10 @@ function BuyList({ items }: { items: StockRow[] }) {
                     {i.name}
                     {i.note && <span className="block text-xs text-muted-foreground">{i.note}</span>}
                   </TableCell>
-                  <TableCell className="text-right font-semibold text-destructive tabular-nums">{formatQty(i.quantity, i.unit)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatQty(i.minQuantity!, i.unit)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatQty(round3(i.minQuantity! - i.quantity), i.unit)}</TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums">{formatQty(round3(i.minQuantity! * 2 - i.quantity), i.unit)}</TableCell>
+                  <TableCell className="text-right font-semibold text-destructive tabular-nums">{formatQty(i.quantity, i.unit, tt)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(i.minQuantity!, i.unit, tt)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(round3(i.minQuantity! - i.quantity), i.unit, tt)}</TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">{formatQty(round3(i.minQuantity! * 2 - i.quantity), i.unit, tt)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -213,9 +215,8 @@ function BuyList({ items }: { items: StockRow[] }) {
         </div>
       )}
       <p className="text-xs text-muted-foreground">
-        «Запас ×2» — сколько докупить, чтобы остаток стал вдвое больше минимума.
-        {noMin > 0 && ` У ${noMin} позиций минимум не задан — они сюда не попадают.`} Оповещение «Пора закупить» приходит в
-        Telegram и на e-mail сотрудникам, включившим его в «Мои уведомления».
+        {tt("«Запас ×2» — сколько докупить, чтобы остаток стал вдвое больше минимума.")}
+        {noMin > 0 && tt(" У {0} позиций минимум не задан — они сюда не попадают.", { 0: noMin })} {tt("Оповещение «Пора закупить» приходит в Telegram и на e-mail сотрудникам, включившим его в «Мои уведомления».")}
       </p>
     </div>
   );
@@ -223,6 +224,7 @@ function BuyList({ items }: { items: StockRow[] }) {
 
 /** Сколько штук каждого товара можно приготовить из остатков */
 async function Portions({ stock }: { stock: Map<string, number> }) {
+  const tt = await getAdminT();
   const products = await prisma.product.findMany({
     where: { isActive: true },
     orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }],
@@ -245,8 +247,8 @@ async function Portions({ stock }: { stock: Map<string, number> }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Товар</TableHead>
-              <TableHead className="text-right">Можно приготовить</TableHead>
+              <TableHead>{tt("Товар")}</TableHead>
+              <TableHead className="text-right">{tt("Можно приготовить")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -262,7 +264,7 @@ async function Portions({ stock }: { stock: Map<string, number> }) {
                     {r.options.map((o) => (
                       <Badge key={o.label} variant={o.portions === 0 ? "destructive" : (o.portions ?? 0) < 5 ? "warning" : "outline"}>
                         {o.label && `${o.label}: `}
-                        {o.portions ?? "—"} шт.
+                        {o.portions ?? "—"} {tt("шт.")}
                       </Badge>
                     ))}
                   </span>
@@ -272,7 +274,7 @@ async function Portions({ stock }: { stock: Map<string, number> }) {
             {withRecipe.length === 0 && (
               <TableRow>
                 <TableCell colSpan={2} className="py-6 text-center text-muted-foreground">
-                  Ни у одного товара нет рецепта — откройте товар → блок «Рецепт».
+                  {tt("Ни у одного товара нет рецепта — откройте товар → блок «Рецепт».")}
                 </TableCell>
               </TableRow>
             )}
@@ -281,7 +283,7 @@ async function Portions({ stock }: { stock: Map<string, number> }) {
       </div>
       {without.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          Без рецепта (со склада не списываются):{" "}
+          {tt("Без рецепта (со склада не списываются):")}{" "}
           {without.map((r, i) => (
             <span key={r.id}>
               {i > 0 && ", "}
@@ -298,6 +300,7 @@ async function Portions({ stock }: { stock: Map<string, number> }) {
 
 /** Журнал движения (последние 300 записей) */
 async function Journal({ itemFilter, byId }: { itemFilter: string; byId: Map<string, StockRow> }) {
+  const tt = await getAdminT();
   const moves = await prisma.stockMovement.findMany({
     where: itemFilter ? { stockItemId: itemFilter } : {},
     orderBy: { createdAt: "desc" },
@@ -308,19 +311,19 @@ async function Journal({ itemFilter, byId }: { itemFilter: string; byId: Map<str
     <div className="space-y-3">
       {filtered && (
         <p className="text-sm">
-          Позиция: <b>{filtered.name}</b> · <Link href="/admin/stock?tab=journal" className="text-primary hover:underline">все позиции</Link>
+          {tt("Позиция:")}{" "}<b>{filtered.name}</b> · <Link href="/admin/stock?tab=journal" className="text-primary hover:underline">{tt("все позиции")}</Link>
         </p>
       )}
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Когда</TableHead>
-              <TableHead>Позиция</TableHead>
-              <TableHead>Операция</TableHead>
-              <TableHead className="text-right">Изменение</TableHead>
-              <TableHead className="text-right">Остаток</TableHead>
-              <TableHead>Кто / комментарий</TableHead>
+              <TableHead>{tt("Когда")}</TableHead>
+              <TableHead>{tt("Позиция")}</TableHead>
+              <TableHead>{tt("Операция")}</TableHead>
+              <TableHead className="text-right">{tt("Изменение")}</TableHead>
+              <TableHead className="text-right">{tt("Остаток")}</TableHead>
+              <TableHead>{tt("Кто / комментарий")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -333,16 +336,16 @@ async function Journal({ itemFilter, byId }: { itemFilter: string; byId: Map<str
                   <TableCell className="whitespace-nowrap text-sm">{formatDateTime(m.createdAt)}</TableCell>
                   <TableCell>{item?.name ?? "—"}</TableCell>
                   <TableCell>
-                    <Badge variant={m.type === "ORDER" || m.type === "WRITE_OFF" ? "outline" : "secondary"}>{MOVE_LABELS[m.type]}</Badge>
+                    <Badge variant={m.type === "ORDER" || m.type === "WRITE_OFF" ? "outline" : "secondary"}>{tt(MOVE_LABELS[m.type])}</Badge>
                   </TableCell>
                   <TableCell className={cn("text-right tabular-nums", delta < 0 ? "text-destructive" : "text-success")}>
                     {delta > 0 ? "+" : ""}
-                    {formatQty(delta, unit)}
+                    {formatQty(delta, unit, tt)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{formatQty(toNumber(m.balanceAfter), unit)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatQty(toNumber(m.balanceAfter), unit, tt)}</TableCell>
                   <TableCell className="text-sm">
                     {m.userName && <span className="font-medium">{m.userName}</span>}
-                    {m.supplier && <span className="text-muted-foreground"> · поставщик: {m.supplier}</span>}
+                    {m.supplier && <span className="text-muted-foreground"> {tt("· поставщик:")}{" "}{m.supplier}</span>}
                     {m.userName && m.comment && " · "}
                     {m.orderId ? (
                       <Link href={`/admin/orders/${m.orderId}`} className="text-primary hover:underline">
@@ -358,7 +361,7 @@ async function Journal({ itemFilter, byId }: { itemFilter: string; byId: Map<str
             {moves.length === 0 && (
               <TableRow>
                 <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
-                  Движений пока нет
+                  {tt("Движений пока нет")}
                 </TableCell>
               </TableRow>
             )}

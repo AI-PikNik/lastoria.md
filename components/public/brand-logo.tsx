@@ -21,7 +21,7 @@ export function BrandLogo({
         width={size === "sm" ? 120 : 160}
         height={size === "sm" ? 40 : 52}
         className={size === "sm" ? "h-10 w-auto" : "h-12 w-auto sm:h-[52px]"}
-        priority
+        loading="eager"
         unoptimized={logoUrl.endsWith(".svg")}
       />
     );

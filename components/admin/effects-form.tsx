@@ -92,7 +92,7 @@ export function EffectsForm({ initial }: { initial: EffectsConfig }) {
           </b>
         )}
       </p>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p className="text-sm text-destructive">{tt(error)}</p>}
       <Button onClick={save} disabled={pending || !fromMd || !toMd}>
         {pending && <Loader2 className="animate-spin" />} {tt("Сохранить")}
       </Button>

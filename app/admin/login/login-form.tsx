@@ -23,7 +23,7 @@ export function LoginForm() {
         <Label htmlFor="password">{tt("Пароль")}</Label>
         <Input id="password" name="password" type="password" required autoComplete="current-password" />
       </div>
-      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
+      {state.error && <p className="text-sm text-destructive">{tt(state.error)}</p>}
       <Button type="submit" className="w-full" disabled={pending}>
         {pending ? tt("Вход…") : tt("Войти")}
       </Button>

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 /**
  * Подтверждение действия внутри страницы — вместо window.confirm.
@@ -29,6 +30,7 @@ export function askConfirm(message: string, confirmLabel = "Да, выполни
 
 /** Подключается один раз в layout админки */
 export function ConfirmHost() {
+  const tt = useAdminT();
   const [request, setRequest] = React.useState<Request | null>(null);
 
   React.useEffect(() => {
@@ -51,15 +53,15 @@ export function ConfirmHost() {
     <Dialog open={request !== null} onOpenChange={(open) => !open && close(false)}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Подтвердите действие</DialogTitle>
-          <DialogDescription className="whitespace-pre-line text-base text-foreground">{request?.message}</DialogDescription>
+          <DialogTitle>{tt("Подтвердите действие")}</DialogTitle>
+          <DialogDescription className="whitespace-pre-line text-base text-foreground">{tt(request?.message)}</DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-2">
           <Button type="button" variant="outline" onClick={() => close(false)}>
-            Отмена
+            {tt("Отмена")}
           </Button>
           <Button type="button" variant="danger" onClick={() => close(true)} autoFocus>
-            {request?.confirmLabel}
+            {tt(request?.confirmLabel)}
           </Button>
         </DialogFooter>
       </DialogContent>

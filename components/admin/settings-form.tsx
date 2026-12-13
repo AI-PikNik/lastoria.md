@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { NativeSelect } from "@/components/ui/native-select";
 import { LocalizedFields, type LocalizedValue } from "./localized-fields";
 import { ConnectBotButton, GroupTestButton } from "./staff-notify-form";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export interface SettingsFormValues {
   restaurantName: string;
@@ -45,6 +46,7 @@ export interface SettingsFormValues {
 }
 
 export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [v, setV] = React.useState(initial);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -63,48 +65,48 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
     setPending(false);
     if (!result.ok) {
       setErrors(result.fieldErrors ?? {});
-      toast.error(result.error ?? "Проверьте форму");
+      toast.error(tt(result.error ?? "Проверьте форму"));
       return;
     }
     setErrors({});
-    toast.success("Настройки сохранены — сайт обновлён");
+    toast.success(tt("Настройки сохранены — сайт обновлён"));
     router.refresh();
   };
 
   return (
     <form onSubmit={submit} className="space-y-6">
-      <Section title="Ресторан" description="Название, телефон и адрес показываются в шапке, подвале, на странице «Контакты» и в разметке для поисковиков.">
+      <Section title={tt("Ресторан")} description={tt("Название, телефон и адрес показываются в шапке, подвале, на странице «Контакты» и в разметке для поисковиков.")}>
         <div className="grid gap-4 md:grid-cols-2">
-          <Text label="Название" value={v.restaurantName} onChange={(x) => set("restaurantName", x)} error={errors.restaurantName} />
-          <Text label="Телефон" value={v.restaurantPhone} onChange={(x) => set("restaurantPhone", x)} error={errors.restaurantPhone} placeholder="+373 22 000 000" />
-          <Text label="Адрес (для самовывоза и контактов)" value={v.restaurantAddress} onChange={(x) => set("restaurantAddress", x)} error={errors.restaurantAddress} />
-          <Text label="Email (необязательно)" value={v.restaurantEmail} onChange={(x) => set("restaurantEmail", x)} error={errors.restaurantEmail} />
-          <Text label="Минимальная сумма заказа, MDL" type="number" value={v.minOrderAmount} onChange={(x) => set("minOrderAmount", x)} />
+          <Text label={tt("Название")} value={v.restaurantName} onChange={(x) => set("restaurantName", x)} error={errors.restaurantName} />
+          <Text label={tt("Телефон")} value={v.restaurantPhone} onChange={(x) => set("restaurantPhone", x)} error={errors.restaurantPhone} placeholder="+373 22 000 000" />
+          <Text label={tt("Адрес (для самовывоза и контактов)")} value={v.restaurantAddress} onChange={(x) => set("restaurantAddress", x)} error={errors.restaurantAddress} />
+          <Text label={tt("Email (необязательно)")} value={v.restaurantEmail} onChange={(x) => set("restaurantEmail", x)} error={errors.restaurantEmail} />
+          <Text label={tt("Минимальная сумма заказа, MDL")} type="number" value={v.minOrderAmount} onChange={(x) => set("minOrderAmount", x)} />
           <div className="grid grid-cols-2 gap-3">
-            <Text label="Широта (карта)" value={v.geoLat} onChange={(x) => set("geoLat", x)} placeholder="47.0245" />
-            <Text label="Долгота (карта)" value={v.geoLng} onChange={(x) => set("geoLng", x)} placeholder="28.8322" />
+            <Text label={tt("Широта (карта)")} value={v.geoLat} onChange={(x) => set("geoLat", x)} placeholder="47.0245" />
+            <Text label={tt("Долгота (карта)")} value={v.geoLng} onChange={(x) => set("geoLng", x)} placeholder="28.8322" />
           </div>
         </div>
-        <LocalizedFields id="hours" label="Часы работы" value={v.workingHours} onChange={(x) => set("workingHours", x)} placeholder="Zilnic, 10:00–22:00" />
+        <LocalizedFields id="hours" label={tt("Часы работы")} value={v.workingHours} onChange={(x) => set("workingHours", x)} placeholder="Zilnic, 10:00–22:00" />
       </Section>
 
-      <Section title="Бренд: логотип, иконка, главная картинка" description="Если логотип не загружен — в шапке показывается текстовый логотип темы.">
+      <Section title={tt("Бренд: логотип, иконка, главная картинка")} description={tt("Если логотип не загружен — в шапке показывается текстовый логотип темы.")}>
         <div className="grid gap-4 md:grid-cols-3">
-          <BrandUpload label="Логотип (PNG/SVG, прозрачный фон)" kind="logo" value={v.logoUrl} onChange={(x) => set("logoUrl", x)} />
-          <BrandUpload label="Favicon (иконка во вкладке, квадрат 512×512)" kind="favicon" value={v.faviconUrl} onChange={(x) => set("faviconUrl", x)} />
-          <BrandUpload label="Картинка на главной (по умолчанию — постер)" kind="hero" value={v.heroImageUrl} onChange={(x) => set("heroImageUrl", x)} />
+          <BrandUpload label={tt("Логотип (PNG/SVG, прозрачный фон)")} kind="logo" value={v.logoUrl} onChange={(x) => set("logoUrl", x)} />
+          <BrandUpload label={tt("Favicon (иконка во вкладке, квадрат 512×512)")} kind="favicon" value={v.faviconUrl} onChange={(x) => set("faviconUrl", x)} />
+          <BrandUpload label={tt("Картинка на главной (по умолчанию — постер)")} kind="hero" value={v.heroImageUrl} onChange={(x) => set("heroImageUrl", x)} />
         </div>
       </Section>
 
-      <Section title="SEO по умолчанию" description="Заголовок и описание главной страницы на каждом языке. Пустой язык → румынский.">
-        <LocalizedFields id="seoTitles" label="SEO-заголовок главной (до 60 символов)" value={v.seoTitles} onChange={(x) => set("seoTitles", x)} maxLength={200} />
-        <LocalizedFields id="seoDescriptions" label="SEO-описание (70–160 символов)" value={v.seoDescriptions} onChange={(x) => set("seoDescriptions", x)} multiline rows={3} maxLength={500} />
+      <Section title={tt("SEO по умолчанию")} description={tt("Заголовок и описание главной страницы на каждом языке. Пустой язык → румынский.")}>
+        <LocalizedFields id="seoTitles" label={tt("SEO-заголовок главной (до 60 символов)")} value={v.seoTitles} onChange={(x) => set("seoTitles", x)} maxLength={200} />
+        <LocalizedFields id="seoDescriptions" label={tt("SEO-описание (70–160 символов)")} value={v.seoDescriptions} onChange={(x) => set("seoDescriptions", x)} multiline rows={3} maxLength={500} />
         <LocalizedFields
           id="shortAnswers"
-          label="«Короткий ответ» на главной (40–80 слов)"
-          hint={`Кто вы, что продаёте, где, часы, как заказать — без выдумок. Пусто — собирается автоматически из настроек. Сейчас: ${(["ro", "ru", "en", "it"] as const)
+          label={tt("«Короткий ответ» на главной (40–80 слов)")}
+          hint={tt("Кто вы, что продаёте, где, часы, как заказать — без выдумок. Пусто — собирается автоматически из настроек. Сейчас: {0}", { 0: (["ro", "ru", "en", "it"] as const)
             .map((l) => `${l.toUpperCase()} ${countWords(v.shortAnswers[l])} сл.`)
-            .join(" · ")}`}
+            .join(" · ") })}
           value={v.shortAnswers}
           onChange={(x) => set("shortAnswers", x)}
           multiline
@@ -114,12 +116,12 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
       </Section>
 
       <Section
-        title="Подвал: копирайт"
-        description="Строка в самом низу каждой страницы. {year} заменяется текущим годом, {name} — названием ресторана. Пустое поле — стандартный текст «© {year} {name}. Все права защищены.» на языке страницы."
+        title={tt("Подвал: копирайт")}
+        description={tt("Строка в самом низу каждой страницы. {year} заменяется текущим годом, {name} — названием ресторана. Пустое поле — стандартный текст «© {year} {name}. Все права защищены.» на языке страницы.")}
       >
         <LocalizedFields
           id="copyright"
-          label="Текст копирайта"
+          label={tt("Текст копирайта")}
           value={v.copyright}
           onChange={(x) => set("copyright", x)}
           maxLength={300}
@@ -128,20 +130,20 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
       </Section>
 
       <Section
-        title="Служебный чек"
-        description="Бланк для кухни и курьера (не фискальный чек). Автопечать после подтверждения включается на каждом устройстве отдельно: значок 🖨 в шапке админки."
+        title={tt("Служебный чек")}
+        description={tt("Бланк для кухни и курьера (не фискальный чек). Автопечать после подтверждения включается на каждом устройстве отдельно: значок 🖨 в шапке админки.")}
       >
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block space-y-1 text-sm font-medium">
-            Ширина ленты принтера
+            {tt("Ширина ленты принтера")}
             <NativeSelect value={String(v.receiptWidth)} onChange={(e) => set("receiptWidth", Number(e.target.value))}>
-              <option value="80">80 мм (стандарт)</option>
-              <option value="58">58 мм (узкая)</option>
+              <option value="80">{tt("80 мм (стандарт)")}</option>
+              <option value="58">{tt("58 мм (узкая)")}</option>
             </NativeSelect>
           </label>
-          <Text label="Строка внизу чека (необязательно)" value={v.receiptFooter} onChange={(x) => set("receiptFooter", x)} placeholder="Спасибо! Wi-Fi: LaStoria / пароль…" />
+          <Text label={tt("Строка внизу чека (необязательно)")} value={v.receiptFooter} onChange={(x) => set("receiptFooter", x)} placeholder={tt("Спасибо! Wi-Fi: LaStoria / пароль…")} />
           <Text
-            label="Сдвиг печати вправо, мм (0 — без сдвига)"
+            label={tt("Сдвиг печати вправо, мм (0 — без сдвига)")}
             type="number"
             value={v.receiptShiftMm}
             onChange={(x) => set("receiptShiftMm", x)}
@@ -150,37 +152,35 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
           />
         </div>
         <p className="text-xs text-muted-foreground">
-          Если справа на чеке поле заметно шире, чем слева, — головка принтера смещена: впишите половину разницы
-          (например, слева 2 мм, справа 7 мм → 2.5). Действует на всех устройствах.
+          {tt("Если справа на чеке поле заметно шире, чем слева, — головка принтера смещена: впишите половину разницы (например, слева 2 мм, справа 7 мм → 2.5). Действует на всех устройствах.")}
         </p>
       </Section>
 
       <Section
-        title="Уведомления"
-        description="Токен Telegram-бота и SMTP-почта задаются в файле .env (см. README). Здесь — общий чат для всех. Личные уведомления каждый сотрудник настраивает в «Мои уведомления»."
+        title={tt("Уведомления")}
+        description={tt("Токен Telegram-бота и SMTP-почта задаются в файле .env (см. README). Здесь — общий чат для всех. Личные уведомления каждый сотрудник настраивает в «Мои уведомления».")}
       >
         <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/50 p-3 text-sm">
           <ConnectBotButton />
-          <span className="text-muted-foreground">Один раз после установки токена: тогда сотрудники смогут подключать Telegram кнопкой.</span>
+          <span className="text-muted-foreground">{tt("Один раз после установки токена: тогда сотрудники смогут подключать Telegram кнопкой.")}</span>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          <Text label="Общий чат: chat ID (пусто — из .env)" value={v.telegramChatId} onChange={(x) => set("telegramChatId", x)} placeholder="-1001234567890" error={errors.telegramChatId} />
-          <Text label="Тема для заказов (номер)" value={v.telegramThreadId} onChange={(x) => set("telegramThreadId", x)} placeholder="пусто — общая лента" error={errors.telegramThreadId} />
-          <Text label="Тема для «Пора закупить» (номер)" value={v.telegramStockThreadId} onChange={(x) => set("telegramStockThreadId", x)} placeholder="пусто — как для заказов" error={errors.telegramStockThreadId} />
+          <Text label={tt("Общий чат: chat ID (пусто — из .env)")} value={v.telegramChatId} onChange={(x) => set("telegramChatId", x)} placeholder="-1001234567890" error={errors.telegramChatId} />
+          <Text label={tt("Тема для заказов (номер)")} value={v.telegramThreadId} onChange={(x) => set("telegramThreadId", x)} placeholder={tt("пусто — общая лента")} error={errors.telegramThreadId} />
+          <Text label={tt("Тема для «Пора закупить» (номер)")} value={v.telegramStockThreadId} onChange={(x) => set("telegramStockThreadId", x)} placeholder={tt("пусто — как для заказов")} error={errors.telegramStockThreadId} />
         </div>
         <div className="space-y-2 rounded-lg bg-muted/50 p-3 text-sm">
           <p>
-            <b>Группа с темами:</b> добавьте бота в группу, откройте нужную тему и отправьте команду <code>/chatid</code> — бот
-            ответит chat ID группы и номер темы. Впишите их сюда, сохраните и нажмите «Проверить общий чат».
+            <b>{tt("Группа с темами:")}</b> {tt("добавьте бота в группу, откройте нужную тему и отправьте команду")}{" "}<code>/chatid</code> {tt("— бот ответит chat ID группы и номер темы. Впишите их сюда, сохраните и нажмите «Проверить общий чат».")}
           </p>
           <GroupTestButton chatId={v.telegramChatId} threadId={v.telegramThreadId} stockThreadId={v.telegramStockThreadId} />
-          <p className="text-xs text-muted-foreground">Отправитель писем — <code>EMAIL_FROM</code> в .env (README, раздел 2).</p>
+          <p className="text-xs text-muted-foreground">{tt("Отправитель писем —")}{" "}<code>EMAIL_FROM</code> {tt("в .env (README, раздел 2).")}</p>
         </div>
       </Section>
 
       <Section
-        title="Главная страница: блоки"
-        description="Какие дополнительные блоки показывать на главной. Тексты блоков меняются в «Тексты страниц → Главная», группы меню — в «Группы товаров» (переключатель «На главной»)."
+        title={tt("Главная страница: блоки")}
+        description={tt("Какие дополнительные блоки показывать на главной. Тексты блоков меняются в «Тексты страниц → Главная», группы меню — в «Группы товаров» (переключатель «На главной»).")}
       >
         {(
           [
@@ -191,8 +191,8 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
         ).map(([key, title, hint]) => (
           <label key={key} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
             <span>
-              <span className="font-medium">{title}</span>
-              <span className="block text-xs text-muted-foreground">{hint}</span>
+              <span className="font-medium">{tt(title)}</span>
+              <span className="block text-xs text-muted-foreground">{tt(hint)}</span>
             </span>
             <Switch checked={v[key]} onCheckedChange={(x) => set(key, x)} />
           </label>
@@ -200,32 +200,32 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
       </Section>
 
       <Section
-        title="Алкоголь 18+"
-        description="При оформлении заказа с алкоголем покупатель всегда отмечает «Мне есть 18 лет» (без этого заказ не создаётся), а оператор видит пометку 18+ в заказе."
+        title={tt("Алкоголь 18+")}
+        description={tt("При оформлении заказа с алкоголем покупатель всегда отмечает «Мне есть 18 лет» (без этого заказ не создаётся), а оператор видит пометку 18+ в заказе.")}
       >
         <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
           <span>
-            <span className="font-medium">Дополнительно спрашивать возраст при входе в раздел «Алкоголь»</span>
-            <span className="block text-xs text-muted-foreground">Окно «Вам есть 18 лет?» на страницах группы и товаров 18+</span>
+            <span className="font-medium">{tt("Дополнительно спрашивать возраст при входе в раздел «Алкоголь»")}</span>
+            <span className="block text-xs text-muted-foreground">{tt("Окно «Вам есть 18 лет?» на страницах группы и товаров 18+")}</span>
           </span>
           <Switch checked={v.ageGateOnEnter} onCheckedChange={(x) => set("ageGateOnEnter", x)} />
         </label>
       </Section>
 
-      <Section title="Cookies и аналитика" description="Аналитика подключается только после того, как посетитель нажал «Принять» в cookie-баннере.">
+      <Section title={tt("Cookies и аналитика")} description={tt("Аналитика подключается только после того, как посетитель нажал «Принять» в cookie-баннере.")}>
         <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
           <span>
-            <span className="font-medium">Показывать cookie-баннер</span>
-            <span className="block text-xs text-muted-foreground">Без баннера аналитика не включится ни у кого</span>
+            <span className="font-medium">{tt("Показывать cookie-баннер")}</span>
+            <span className="block text-xs text-muted-foreground">{tt("Без баннера аналитика не включится ни у кого")}</span>
           </span>
           <Switch checked={v.cookieBannerEnabled} onCheckedChange={(x) => set("cookieBannerEnabled", x)} />
         </label>
-        <Text label="Google Analytics ID (необязательно)" value={v.analyticsId} onChange={(x) => set("analyticsId", x.toUpperCase())} error={errors.analyticsId} placeholder="G-XXXXXXXXXX" />
+        <Text label={tt("Google Analytics ID (необязательно)")} value={v.analyticsId} onChange={(x) => set("analyticsId", x.toUpperCase())} error={errors.analyticsId} placeholder="G-XXXXXXXXXX" />
       </Section>
 
       <div className="sticky bottom-0 z-10 flex justify-end border-t border-border bg-background/95 py-3 backdrop-blur">
         <Button type="submit" size="lg" disabled={pending}>
-          {pending ? "Сохранение…" : "Сохранить настройки"}
+          {pending ? tt("Сохранение…") : tt("Сохранить настройки")}
         </Button>
       </div>
     </form>
@@ -259,11 +259,12 @@ function Text({
   type?: string;
   placeholder?: string;
 }) {
+  const tt = useAdminT();
   return (
     <label className="block space-y-1 text-sm font-medium">
       {label}
       <Input type={type} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
-      {error && <span className="block text-xs text-destructive">{error}</span>}
+      {error && <span className="block text-xs text-destructive">{tt(error)}</span>}
     </label>
   );
 }
@@ -279,6 +280,7 @@ function BrandUpload({
   value: string | null;
   onChange: (value: string | null) => void;
 }) {
+  const tt = useAdminT();
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [pending, setPending] = React.useState(false);
 
@@ -290,11 +292,11 @@ function BrandUpload({
     const result = await uploadBrandAsset(formData);
     setPending(false);
     if (!result.ok || !result.url) {
-      toast.error(result.error ?? "Не удалось загрузить");
+      toast.error(tt(result.error ?? "Не удалось загрузить"));
       return;
     }
     onChange(result.url);
-    toast.success("Файл загружен. Нажмите «Сохранить настройки».");
+    toast.success(tt("Файл загружен. Нажмите «Сохранить настройки»."));
   };
 
   return (
@@ -304,17 +306,17 @@ function BrandUpload({
         {value ? (
           <Image src={value} alt="" fill sizes="300px" className={kind === "hero" ? "object-cover" : "object-contain p-2"} unoptimized={value.endsWith(".svg") || value.endsWith(".ico")} />
         ) : (
-          <span className="text-xs text-muted-foreground">не загружено</span>
+          <span className="text-xs text-muted-foreground">{tt("не загружено")}</span>
         )}
       </div>
       <div className="flex gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()} disabled={pending}>
           {pending ? <Loader2 className="animate-spin" /> : <ImagePlus />}
-          {value ? "Заменить" : "Загрузить"}
+          {value ? tt("Заменить") : tt("Загрузить")}
         </Button>
         {value && (
           <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
-            <X /> Сбросить
+            <X /> {tt("Сбросить")}
           </Button>
         )}
       </div>

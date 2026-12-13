@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { newOrderToken } from "@/lib/order-token";
 import { requireStaff } from "@/lib/auth-guard";
 import { resolveCartPricing } from "@/lib/cart-server";
 import { fetchActivePromos, staffSelectablePromos } from "@/lib/pricing-data";
@@ -225,6 +226,7 @@ export async function createStaffOrder(raw: StaffOrderInput): Promise<StaffOrder
   const sourceNote = input.source === "PHONE" ? "по телефону" : "в зале";
 
   const orderData = {
+    publicToken: newOrderToken(),
     status: confirmed ? "CONFIRMED" : "PENDING_CONFIRMATION",
     confirmedAt: confirmed ? now : null,
     fulfillment: input.fulfillment,

@@ -35,10 +35,10 @@ export function OrderActions({
     const result = await fn();
     setPending(null);
     if (!result.ok) {
-      toast.error(result.error ?? tt("Не удалось выполнить действие"));
+      toast.error(tt(result.error ?? tt("Не удалось выполнить действие")));
       return;
     }
-    toast.success(success);
+    toast.success(tt(success));
     // После подтверждения — служебный чек, если на этом устройстве включена автопечать
     if (key === "confirm" && isAutoPrintEnabled()) await printReceipt(id, { auto: true });
     router.refresh();

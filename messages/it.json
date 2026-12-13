@@ -23,7 +23,8 @@
     "closeMenu": "Chiudi il menù",
     "language": "Lingua",
     "mainNav": "Navigazione principale",
-    "breadcrumbs": "Percorso"
+    "breadcrumbs": "Percorso",
+    "promotions": "Promozioni"
   },
   "header": {
     "call": "Chiamaci",
@@ -418,5 +419,25 @@
     "ended": "L’offerta «{name}» è terminata",
     "close": "Chiudi",
     "used": "Questo link è già stato usato per un ordine — l’offerta non è più valida"
+  },
+  "promotions": {
+    "title": "Promozioni",
+    "description": "Promozioni e sconti attivi di {brand}: condizioni, scadenze e codici promozionali. Pizza a domicilio a Chișinău.",
+    "subtitle": "Sconti e offerte speciali",
+    "empty": "Al momento non ci sono promozioni — torna più tardi.",
+    "toMenu": "Vedi il menù",
+    "until": "Fino al {date}",
+    "minOrder": "Per ordini da {amount}",
+    "code": "Codice promozionale",
+    "codeHint": "Inseriscilo nel carrello",
+    "copy": "Copia",
+    "copied": "Copiato",
+    "auto": "Lo sconto si applica automaticamente — nel carrello",
+    "remaining": "Posti rimasti: {count}",
+    "onePerPhone": "Una sola volta per numero di telefono",
+    "wholeOrder": "Su tutto l'ordine",
+    "groups": "Sconto sulle sezioni del menù:",
+    "specialPrice": "prezzo speciale",
+    "products": "Prodotti in promozione"
   }
 }

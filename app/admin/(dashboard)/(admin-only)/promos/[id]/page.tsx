@@ -3,12 +3,14 @@ import { prisma } from "@/lib/prisma";
 import { getCategoryOptions, getProductOptions } from "@/lib/admin-data";
 import { toNumber } from "@/lib/format";
 import { PromoForm } from "@/components/admin/promo-form";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export default async function EditPromoPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const tt = await getAdminT();
   const { id } = await params;
   const [promo, products, categories] = await Promise.all([
     prisma.promo.findUnique({ where: { id } }),
@@ -20,7 +22,7 @@ export default async function EditPromoPage({
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-2xl font-bold">Редактирование промо</h1>
+      <h1 className="font-display text-2xl font-bold">{tt("Редактирование промо")}</h1>
       <PromoForm
         products={products}
         categories={categories}
@@ -43,6 +45,9 @@ export default async function EditPromoPage({
           maxUses: promo.maxUses,
           onePerPhone: promo.onePerPhone,
           linkOnly: promo.linkOnly,
+          showOnSite: promo.showOnSite,
+          descriptions: promo.descriptions,
+          imageUrl: promo.imageUrl,
         }}
       />
     </div>

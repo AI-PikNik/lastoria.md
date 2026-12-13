@@ -129,7 +129,7 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
     setPending(false);
     if (!result.ok) {
       setErrors(result.fieldErrors ?? {});
-      toast.error(result.error ?? tt("Не удалось сохранить"));
+      toast.error(tt(result.error ?? tt("Не удалось сохранить")));
       return;
     }
     toast.success(tt("Заказ изменён"));
@@ -271,11 +271,12 @@ export function OrderEditor({ order, products }: { order: EditableOrder; product
 }
 
 function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+  const tt = useAdminT();
   return (
     <label className="block space-y-1 text-sm font-medium">
       {label}
       {children}
-      {error && <span className="block text-xs text-destructive">{error}</span>}
+      {error && <span className="block text-xs text-destructive">{tt(error)}</span>}
     </label>
   );
 }

@@ -48,9 +48,11 @@ export async function getLinkPromoOptions(): Promise<PromoOption[]> {
           : p.maxUses != null && used >= p.maxUses
             ? "лимит исчерпан"
             : p.maxUses != null
-              ? `действует, осталось ${p.maxUses - used} из ${p.maxUses}`
+              ? "действует, осталось {0} из {1}"
               : "действует";
-    return { id: p.id, name: p.name, code: p.code!, status };
+    // Текст статуса — ключ перевода админки, числа подставляются при выводе
+    const statusValues = p.maxUses != null ? { 0: p.maxUses - used, 1: p.maxUses } : undefined;
+    return { id: p.id, name: p.name, code: p.code!, status, statusValues };
   });
 }
 

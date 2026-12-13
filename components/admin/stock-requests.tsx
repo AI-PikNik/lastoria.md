@@ -9,6 +9,8 @@ import { formatQty, type ManualStockOp, type StockUnitCode } from "@/lib/stock-c
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useAdminT } from "@/components/admin/admin-i18n";
+import type { AdminT } from "@/lib/admin-i18n/core";
 
 export interface StockRequestRow {
   id: string;
@@ -36,16 +38,20 @@ function when(iso: string) {
   return new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Chisinau", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 }
 
-function describe(r: StockRequestRow) {
+function describe(r: StockRequestRow, tt: AdminT) {
   // Рассмотренная заявка: остаток уже другой — показываем, что просили и сколько было тогда
   if (r.status !== "PENDING") {
-    const what = r.type === "RECEIPT" ? `+${formatQty(r.amount, r.unit)}` : r.type === "WRITE_OFF" ? `−${formatQty(r.amount, r.unit)}` : `факт ${formatQty(r.amount, r.unit)}`;
-    return `${what} (на момент заявки было ${formatQty(r.quantityAtRequest, r.unit)})`;
+    const what = r.type === "RECEIPT" ? `+${formatQty(r.amount, r.unit, tt)}` : r.type === "WRITE_OFF" ? `−${formatQty(r.amount, r.unit, tt)}` : tt("факт {0}", { 0: formatQty(r.amount, r.unit, tt) });
+    return tt("{0} (на момент заявки было {1})", { 0: what, 1: formatQty(r.quantityAtRequest, r.unit, tt) });
   }
-  if (r.type === "RECEIPT") return `+${formatQty(r.amount, r.unit)} → станет ${formatQty(r.quantityNow + r.amount, r.unit)}`;
-  if (r.type === "WRITE_OFF") return `−${formatQty(r.amount, r.unit)} → станет ${formatQty(r.quantityNow - r.amount, r.unit)}`;
+  if (r.type === "RECEIPT") return tt("+{0} → станет {1}", { 0: formatQty(r.amount, r.unit, tt), 1: formatQty(r.quantityNow + r.amount, r.unit, tt) });
+  if (r.type === "WRITE_OFF") return tt("−{0} → станет {1}", { 0: formatQty(r.amount, r.unit, tt), 1: formatQty(r.quantityNow - r.amount, r.unit, tt) });
   const delta = r.amount - r.quantityNow;
-  return `факт ${formatQty(r.amount, r.unit)} (сейчас ${formatQty(r.quantityNow, r.unit)}, ${delta >= 0 ? "+" : "−"}${formatQty(Math.abs(delta), r.unit)})`;
+  return tt("факт {0} (сейчас {1}, {2})", {
+    0: formatQty(r.amount, r.unit, tt),
+    1: formatQty(r.quantityNow, r.unit, tt),
+    2: `${delta >= 0 ? "+" : "−"}${formatQty(Math.abs(delta), r.unit, tt)}`,
+  });
 }
 
 /** Заявки на подтверждение: ответственный подтверждает или отклоняет, автор может отозвать */
@@ -61,6 +67,7 @@ export function StockRequests({
   /** Над остатками — только ожидающие, без истории */
   compact?: boolean;
 }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [busy, setBusy] = React.useState<string | null>(null);
   const [rejecting, setRejecting] = React.useState<string | null>(null);
@@ -74,10 +81,10 @@ export function StockRequests({
     const result = await action();
     setBusy(null);
     if (!result.ok) {
-      toast.error(result.error ?? "Ошибка");
+      toast.error(tt(result.error ?? "Ошибка"));
       return;
     }
-    toast.success(success);
+    toast.success(tt(success));
     setRejecting(null);
     setReason("");
     router.refresh();
@@ -86,29 +93,29 @@ export function StockRequests({
   return (
     <section className={compact ? "rounded-xl border-2 border-primary/40 bg-card" : "rounded-xl border border-border bg-card"}>
       <h2 className="border-b border-border px-4 py-2 font-semibold">
-        {compact ? `Ждут подтверждения: ${pending.length}` : "Заявки"}
-        {compact && !isResponsible && <span className="ml-2 text-xs font-normal text-muted-foreground">подтверждает ответственный за склад</span>}
+        {compact ? tt("Ждут подтверждения: {0}", { 0: pending.length }) : tt("Заявки")}
+        {compact && !isResponsible && <span className="ml-2 text-xs font-normal text-muted-foreground">{tt("подтверждает ответственный за склад")}</span>}
       </h2>
       {shown.length === 0 ? (
-        <p className="px-4 py-6 text-center text-sm text-muted-foreground">Заявок нет</p>
+        <p className="px-4 py-6 text-center text-sm text-muted-foreground">{tt("Заявок нет")}</p>
       ) : (
         <ul className="divide-y divide-border">
           {shown.map((r) => (
             <li key={r.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
               <div className="min-w-56 flex-1 space-y-0.5 text-sm">
                 <p className="flex flex-wrap items-center gap-2">
-                  <Badge variant={r.type === "RECEIPT" ? "success" : r.type === "WRITE_OFF" ? "destructive" : "secondary"}>{OP_LABELS[r.type]}</Badge>
+                  <Badge variant={r.type === "RECEIPT" ? "success" : r.type === "WRITE_OFF" ? "destructive" : "secondary"}>{tt(OP_LABELS[r.type])}</Badge>
                   <b>{r.itemName}</b>
-                  <span className="tabular-nums">{describe(r)}</span>
+                  <span className="tabular-nums">{describe(r, tt)}</span>
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {r.requestedByName} · {when(r.createdAt)}
-                  {r.supplier && ` · поставщик: ${r.supplier}`}
+                  {r.supplier && tt(" · поставщик: {0}", { 0: r.supplier })}
                   {r.comment && ` · ${r.comment}`}
                 </p>
                 {r.status !== "PENDING" && (
                   <p className={r.status === "APPROVED" ? "text-xs text-success" : "text-xs text-destructive"}>
-                    {r.status === "APPROVED" ? "Подтверждено" : "Отклонено"}: {r.decidedByName}
+                    {r.status === "APPROVED" ? tt("Подтверждено") : tt("Отклонено")}: {r.decidedByName}
                     {r.decidedAt && `, ${when(r.decidedAt)}`}
                     {r.decisionNote && ` — ${r.decisionNote}`}
                   </p>
@@ -119,10 +126,10 @@ export function StockRequests({
                   {isResponsible && rejecting !== r.id && (
                     <>
                       <Button size="sm" variant="success" disabled={busy === r.id} onClick={() => run(r.id, () => approveStockRequest(r.id), "Заявка подтверждена — остаток изменён")}>
-                        {busy === r.id ? <Loader2 className="animate-spin" /> : <Check />} Подтвердить
+                        {busy === r.id ? <Loader2 className="animate-spin" /> : <Check />} {tt("Подтвердить")}
                       </Button>
                       <Button size="sm" variant="outline" disabled={busy === r.id} onClick={() => setRejecting(r.id)}>
-                        <X /> Отклонить
+                        <X /> {tt("Отклонить")}
                       </Button>
                     </>
                   )}
@@ -134,18 +141,18 @@ export function StockRequests({
                         void run(r.id, () => rejectStockRequest(r.id, reason), "Заявка отклонена");
                       }}
                     >
-                      <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Причина отказа" className="h-9 w-52" maxLength={300} aria-label="Причина отказа" />
+                      <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tt("Причина отказа")} className="h-9 w-52" maxLength={300} aria-label={tt("Причина отказа")} />
                       <Button size="sm" type="submit" variant="danger" disabled={busy === r.id || reason.trim().length < 2}>
-                        Отклонить
+                        {tt("Отклонить")}
                       </Button>
                       <Button size="sm" type="button" variant="ghost" onClick={() => setRejecting(null)}>
-                        Отмена
+                        {tt("Отмена")}
                       </Button>
                     </form>
                   )}
                   {!isResponsible && r.requestedById === currentUserId && (
                     <Button size="sm" variant="ghost" disabled={busy === r.id} onClick={() => run(r.id, () => cancelStockRequest(r.id), "Заявка отозвана")}>
-                      <Undo2 /> Отозвать
+                      <Undo2 /> {tt("Отозвать")}
                     </Button>
                   )}
                 </div>
@@ -168,24 +175,25 @@ export function ApprovalSettings({
   responsibleNames: string[];
   canEdit: boolean;
 }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [value, setValue] = React.useState<ManualStockOp[]>(types);
   const [pending, setPending] = React.useState(false);
   const toggle = (op: ManualStockOp) => setValue((v) => (v.includes(op) ? v.filter((x) => x !== op) : [...v, op]));
   return (
     <section className="space-y-3 rounded-xl border border-border bg-card p-4 text-sm">
-      <h2 className="font-semibold">Правила учёта</h2>
+      <h2 className="font-semibold">{tt("Правила учёта")}</h2>
       <p>
-        Ответственный за склад:{" "}
-        {responsibleNames.length ? <b>{responsibleNames.join(", ")}</b> : <span className="text-destructive">не назначен — все операции проводятся сразу</span>}
-        <span className="block text-xs text-muted-foreground">Назначает администратор: «Сотрудники» → переключатель «Склад».</span>
+        {tt("Ответственный за склад:")}{" "}
+        {responsibleNames.length ? <b>{responsibleNames.join(", ")}</b> : <span className="text-destructive">{tt("не назначен — все операции проводятся сразу")}</span>}
+        <span className="block text-xs text-muted-foreground">{tt("Назначает администратор: «Сотрудники» → переключатель «Склад».")}</span>
       </p>
       <fieldset className="space-y-1.5" disabled={!canEdit}>
-        <legend className="mb-1 font-medium">От остальных сотрудников требуют подтверждения:</legend>
+        <legend className="mb-1 font-medium">{tt("От остальных сотрудников требуют подтверждения:")}</legend>
         {(Object.keys(OP_LABELS) as ManualStockOp[]).map((op) => (
           <label key={op} className="flex items-center gap-2">
             <input type="checkbox" checked={value.includes(op)} onChange={() => toggle(op)} className="size-4 accent-[var(--color-primary)]" />
-            {OP_LABELS[op]}
+            {tt(OP_LABELS[op])}
           </label>
         ))}
       </fieldset>
@@ -197,17 +205,17 @@ export function ApprovalSettings({
             setPending(true);
             const result = await saveStockApprovalTypes(value);
             setPending(false);
-            if (!result.ok) toast.error(result.error ?? "Ошибка");
+            if (!result.ok) toast.error(tt(result.error ?? "Ошибка"));
             else {
-              toast.success("Правила сохранены");
+              toast.success(tt("Правила сохранены"));
               router.refresh();
             }
           }}
         >
-          {pending && <Loader2 className="animate-spin" />} Сохранить
+          {pending && <Loader2 className="animate-spin" />} {tt("Сохранить")}
         </Button>
       ) : (
-        <p className="text-xs text-muted-foreground">Правила меняет администратор.</p>
+        <p className="text-xs text-muted-foreground">{tt("Правила меняет администратор.")}</p>
       )}
     </section>
   );

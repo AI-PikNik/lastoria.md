@@ -13,10 +13,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Клиенты" };
 
 export default async function AdminCustomersPage() {
+  const tt = await getAdminT();
   const orders = await prisma.order.findMany({
     select: {
       phone: true,
@@ -57,23 +59,22 @@ export default async function AdminCustomersPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-2xl font-bold">Клиенты</h1>
+      <h1 className="font-display text-2xl font-bold">{tt("Клиенты")}</h1>
       <p className="text-sm text-muted-foreground">
-        Список формируется автоматически из заказов (клиент = номер телефона). Нажмите на клиента, чтобы
-        увидеть его заказы, исправить имя/телефон/email или удалить его персональные данные.
+        {tt("Список формируется автоматически из заказов (клиент = номер телефона). Нажмите на клиента, чтобы увидеть его заказы, исправить имя/телефон/email или удалить его персональные данные.")}
       </p>
 
       <div className="rounded-xl border border-border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Имя</TableHead>
-              <TableHead>Телефон</TableHead>
+              <TableHead>{tt("Имя")}</TableHead>
+              <TableHead>{tt("Телефон")}</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead className="text-right">Заказов</TableHead>
-              <TableHead className="text-right">Сумма покупок</TableHead>
-              <TableHead>Последний заказ</TableHead>
-              <TableHead className="text-right">Действия</TableHead>
+              <TableHead className="text-right">{tt("Заказов")}</TableHead>
+              <TableHead className="text-right">{tt("Сумма покупок")}</TableHead>
+              <TableHead>{tt("Последний заказ")}</TableHead>
+              <TableHead className="text-right">{tt("Действия")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -94,7 +95,7 @@ export default async function AdminCustomersPage() {
                     href={`/admin/customers/${encodeURIComponent(c.phone)}`}
                     className={buttonVariants({ variant: "outline", size: "sm" })}
                   >
-                    <Pencil aria-hidden="true" /> Открыть / изменить
+                    <Pencil aria-hidden="true" /> {tt("Открыть / изменить")}
                   </Link>
                 </TableCell>
               </TableRow>

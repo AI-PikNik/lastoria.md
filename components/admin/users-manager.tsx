@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { askConfirm } from "@/components/admin/confirm-dialog";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 type Role = StaffRole;
 
@@ -41,22 +42,23 @@ export function UsersManager({
   currentRole: Role;
   telegramReady: boolean;
 }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [editing, setEditing] = React.useState<StaffRow | "new" | null>(null);
   const [notifyFor, setNotifyFor] = React.useState<StaffRow | null>(null);
 
   const remove = async (user: StaffRow) => {
-    if (!(await askConfirm(`Удалить сотрудника ${user.name} (${user.email})?`))) return;
+    if (!(await askConfirm(tt("Удалить сотрудника {0} ({1})?", { 0: user.name, 1: user.email })))) return;
     const result = await deleteUser(user.id);
-    if (!result.ok) toast.error(result.error);
-    else toast.success("Сотрудник удалён");
+    if (!result.ok) toast.error(tt(result.error));
+    else toast.success(tt("Сотрудник удалён"));
     router.refresh();
   };
 
   return (
     <div className="space-y-4">
       <Button onClick={() => setEditing("new")}>
-        <Plus /> Добавить сотрудника
+        <Plus /> {tt("Добавить сотрудника")}
       </Button>
 
       <ul className="divide-y divide-border rounded-xl border border-border bg-card">
@@ -65,51 +67,51 @@ export function UsersManager({
             <div className="min-w-48 flex-1">
               <p className="flex flex-wrap items-center gap-2 font-medium">
                 {user.name}
-                {user.id === currentUserId && <Badge variant="secondary">это вы</Badge>}
-                <Badge variant={user.role === "ADMIN" ? "default" : user.role === "HALL_MANAGER" ? "secondary" : "outline"}>{ROLE_LABELS[user.role]}</Badge>
-                {!user.isActive && <Badge variant="warning">отключён</Badge>}
-                {user.stockResponsible && <Badge variant="success">отвечает за склад</Badge>}
+                {user.id === currentUserId && <Badge variant="secondary">{tt("это вы")}</Badge>}
+                <Badge variant={user.role === "ADMIN" ? "default" : user.role === "HALL_MANAGER" ? "secondary" : "outline"}>{tt(ROLE_LABELS[user.role])}</Badge>
+                {!user.isActive && <Badge variant="warning">{tt("отключён")}</Badge>}
+                {user.stockResponsible && <Badge variant="success">{tt("отвечает за склад")}</Badge>}
               </p>
               <p className="text-xs text-muted-foreground">
-                {user.email} · последний вход: {user.lastLoginAt ? formatDateTime(user.lastLoginAt) : "ещё не входил"}
+                {user.email} {tt("· последний вход:")}{" "}{user.lastLoginAt ? formatDateTime(user.lastLoginAt) : tt("ещё не входил")}
               </p>
               <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
                 {user.notify.telegramChatId && <Badge variant="outline">Telegram</Badge>}
                 {user.notify.notifyEmail && <Badge variant="outline">e-mail</Badge>}
-                {user.notify.notifyNewOrders && <Badge variant="outline">новые заказы</Badge>}
-                {user.notify.notifyCancelled && <Badge variant="outline">отмены</Badge>}
-                {user.notify.notifyLowStock && canManage(user.role) && <Badge variant="outline">закупка</Badge>}
+                {user.notify.notifyNewOrders && <Badge variant="outline">{tt("новые заказы")}</Badge>}
+                {user.notify.notifyCancelled && <Badge variant="outline">{tt("отмены")}</Badge>}
+                {user.notify.notifyLowStock && canManage(user.role) && <Badge variant="outline">{tt("закупка")}</Badge>}
               </p>
             </div>
             {!canManageStaff(currentRole, user.role) && user.id !== currentUserId ? (
-              <span className="text-xs text-muted-foreground">меняет только администратор</span>
+              <span className="text-xs text-muted-foreground">{tt("меняет только администратор")}</span>
             ) : (
               <>
                 <Button variant="outline" size="sm" onClick={() => setNotifyFor(user)}>
-                  <BellRing /> Уведомления
+                  <BellRing /> {tt("Уведомления")}
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => setEditing(user)}>
-                  <Pencil /> Изменить
+                  <Pencil /> {tt("Изменить")}
                 </Button>
               </>
             )}
             {isSuperAdmin(currentRole) && canManage(user.role) && (
-              <label className="flex items-center gap-2 text-xs" title="Проводит списания и инвентаризацию сам и подтверждает заявки остальных">
+              <label className="flex items-center gap-2 text-xs" title={tt("Проводит списания и инвентаризацию сам и подтверждает заявки остальных")}>
                 <Switch
                   checked={user.stockResponsible}
                   onCheckedChange={async (on) => {
                     const result = await setStockResponsible(user.id, on);
-                    if (!result.ok) toast.error(result.error);
-                    else toast.success(on ? `${user.name} отвечает за склад` : `${user.name} больше не отвечает за склад`);
+                    if (!result.ok) toast.error(tt(result.error));
+                    else toast.success(tt(on ? `${user.name} отвечает за склад` : `${user.name} больше не отвечает за склад`));
                     router.refresh();
                   }}
-                  aria-label={`${user.name}: ответственный за склад`}
+                  aria-label={tt("{0}: ответственный за склад", { 0: user.name })}
                 />
-                Склад
+                {tt("Склад")}
               </label>
             )}
             {user.id !== currentUserId && canManageStaff(currentRole, user.role) && (
-              <Button variant="ghost" size="sm" onClick={() => remove(user)} title="Удалить">
+              <Button variant="ghost" size="sm" onClick={() => remove(user)} title={tt("Удалить")}>
                 <Trash2 className="text-destructive" />
               </Button>
             )}
@@ -122,7 +124,7 @@ export function UsersManager({
           {notifyFor && (
             <>
               <DialogHeader>
-                <DialogTitle>Уведомления: {notifyFor.name}</DialogTitle>
+                <DialogTitle>{tt("Уведомления:")}{" "}{notifyFor.name}</DialogTitle>
               </DialogHeader>
               <StaffNotifyForm
                 userId={notifyFor.id}
@@ -156,6 +158,7 @@ export function UsersManager({
 }
 
 function UserForm({ user, isSelf, roles, onDone }: { user: StaffRow | null; isSelf: boolean; roles: Role[]; onDone: () => void }) {
+  const tt = useAdminT();
   const [name, setName] = React.useState(user?.name ?? "");
   const [email, setEmail] = React.useState(user?.email ?? "");
   const [role, setRole] = React.useState<Role>(user?.role ?? "MANAGER");
@@ -170,7 +173,7 @@ function UserForm({ user, isSelf, roles, onDone }: { user: StaffRow | null; isSe
     event.preventDefault();
     if (password && password !== passwordConfirm) {
       setErrors({ passwordConfirm: "Пароли не совпадают" });
-      toast.error("Пароли не совпадают");
+      toast.error(tt("Пароли не совпадают"));
       return;
     }
     setPending(true);
@@ -180,43 +183,43 @@ function UserForm({ user, isSelf, roles, onDone }: { user: StaffRow | null; isSe
     setPending(false);
     if (!result.ok) {
       setErrors(result.fieldErrors ?? {});
-      toast.error(result.error ?? Object.values(result.fieldErrors ?? {})[0] ?? "Ошибка");
+      toast.error(tt(result.error ?? Object.values(result.fieldErrors ?? {})[0] ?? "Ошибка"));
       return;
     }
-    toast.success(user ? "Сохранено" : "Сотрудник добавлен");
+    toast.success(tt(user ? "Сохранено" : "Сотрудник добавлен"));
     onDone();
   };
 
   return (
     <form onSubmit={submit} className="space-y-4">
       <DialogHeader>
-        <DialogTitle>{user ? "Сотрудник" : "Новый сотрудник"}</DialogTitle>
+        <DialogTitle>{user ? tt("Сотрудник") : tt("Новый сотрудник")}</DialogTitle>
       </DialogHeader>
       <label className="block space-y-1 text-sm font-medium">
-        Имя
+        {tt("Имя")}
         <Input value={name} onChange={(e) => setName(e.target.value)} required />
-        {errors.name && <span className="block text-xs text-destructive">{errors.name}</span>}
+        {errors.name && <span className="block text-xs text-destructive">{tt(errors.name)}</span>}
       </label>
       <label className="block space-y-1 text-sm font-medium">
-        Email (логин для входа)
+        {tt("Email (логин для входа)")}
         <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        {errors.email && <span className="block text-xs text-destructive">{errors.email}</span>}
+        {errors.email && <span className="block text-xs text-destructive">{tt(errors.email)}</span>}
       </label>
       <label className="block space-y-1 text-sm font-medium">
-        Роль
+        {tt("Роль")}
         <NativeSelect value={role} onChange={(e) => setRole(e.target.value as Role)} disabled={isSelf}>
           {/* Своя роль видна всегда, даже если назначать её нельзя */}
           {[...new Set([...roles, role])].map((r) => (
             <option key={r} value={r}>
-              {ROLE_LABELS[r]} — {ROLE_HINTS[r]}
+              {tt(ROLE_LABELS[r])} — {tt(ROLE_HINTS[r])}
             </option>
           ))}
         </NativeSelect>
-        {errors.role && <span className="block text-xs text-destructive">{errors.role}</span>}
+        {errors.role && <span className="block text-xs text-destructive">{tt(errors.role)}</span>}
       </label>
       <label className="block space-y-1 text-sm font-medium">
         <span className="flex items-center gap-1">
-          <KeyRound className="size-4" /> {user ? "Новый пароль (пусто — не менять)" : "Пароль"}
+          <KeyRound className="size-4" /> {user ? tt("Новый пароль (пусто — не менять)") : tt("Пароль")}
         </span>
         <Input
           type="password"
@@ -225,13 +228,13 @@ function UserForm({ user, isSelf, roles, onDone }: { user: StaffRow | null; isSe
           onChange={(e) => setPassword(e.target.value)}
           minLength={user ? undefined : 8}
           required={!user}
-          placeholder="минимум 8 символов"
+          placeholder={tt("минимум 8 символов")}
         />
-        {errors.password && <span className="block text-xs text-destructive">{errors.password}</span>}
+        {errors.password && <span className="block text-xs text-destructive">{tt(errors.password)}</span>}
       </label>
       {(!user || password !== "") && (
         <label className="block space-y-1 text-sm font-medium">
-          Повторите пароль
+          {tt("Повторите пароль")}
           <Input
             type="password"
             autoComplete="new-password"
@@ -241,22 +244,22 @@ function UserForm({ user, isSelf, roles, onDone }: { user: StaffRow | null; isSe
             aria-invalid={mismatch || !!errors.passwordConfirm}
           />
           {(mismatch || errors.passwordConfirm) && (
-            <span className="block text-xs text-destructive">{mismatch ? "Пароли не совпадают" : errors.passwordConfirm}</span>
+            <span className="block text-xs text-destructive">{mismatch ? tt("Пароли не совпадают") : tt(errors.passwordConfirm)}</span>
           )}
         </label>
       )}
       {user && (
         <label className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
           <span>
-            <span className="font-medium">Может входить в админку</span>
-            <span className="block text-xs text-muted-foreground">Отключите вместо удаления, если сотрудник временно не работает</span>
+            <span className="font-medium">{tt("Может входить в админку")}</span>
+            <span className="block text-xs text-muted-foreground">{tt("Отключите вместо удаления, если сотрудник временно не работает")}</span>
           </span>
           <Switch checked={isActive} onCheckedChange={setIsActive} disabled={isSelf} />
         </label>
       )}
       <div className="flex justify-end">
         <Button type="submit" disabled={pending}>
-          {pending ? "Сохранение…" : "Сохранить"}
+          {pending ? tt("Сохранение…") : tt("Сохранить")}
         </Button>
       </div>
     </form>

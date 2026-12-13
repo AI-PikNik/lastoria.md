@@ -4,6 +4,7 @@ import * as React from "react";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export interface PickerOption {
   id: string;
@@ -29,6 +30,7 @@ export function PromoTargetPicker({
   onChange: (ids: string[]) => void;
   searchPlaceholder?: string;
 }) {
+  const tt = useAdminT();
   const [query, setQuery] = React.useState("");
   const q = query.trim().toLowerCase();
   const selected = new Set(value);
@@ -47,28 +49,28 @@ export function PromoTargetPicker({
     <div className="space-y-2">
       {value.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-medium text-muted-foreground">Выбрано: {value.length}</span>
+          <span className="text-xs font-medium text-muted-foreground">{tt("Выбрано:")}{" "}{value.length}</span>
           {value.map((id) => (
             <button
               key={id}
               type="button"
               onClick={() => toggle(id)}
               className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs hover:bg-primary/20"
-              aria-label={`Убрать: ${byId.get(id)?.name ?? id}`}
+              aria-label={tt("Убрать: {0}", { 0: byId.get(id)?.name ?? id })}
             >
-              {byId.get(id)?.name ?? "удалён"}
+              {byId.get(id)?.name ?? tt("удалён")}
               <X className="size-3" aria-hidden="true" />
             </button>
           ))}
           <button type="button" onClick={() => onChange([])} className="text-xs text-muted-foreground underline">
-            снять все
+            {tt("снять все")}
           </button>
         </div>
       )}
       {options.length > 8 && (
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchPlaceholder} className="pl-9" aria-label={searchPlaceholder} />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tt(searchPlaceholder)} className="pl-9" aria-label={tt(searchPlaceholder)} />
         </div>
       )}
       <div className="max-h-80 overflow-y-auto rounded-md border border-border">
@@ -80,7 +82,7 @@ export function PromoTargetPicker({
                 <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 py-1.5 text-xs font-semibold">
                   {group}
                   <button type="button" onClick={() => setGroup(items, !all)} className="font-normal text-primary hover:underline">
-                    {all ? "снять группу" : `выбрать все (${items.length})`}
+                    {all ? tt("снять группу") : tt("выбрать все ({0})", { 0: items.length })}
                   </button>
                 </div>
               )}
@@ -99,7 +101,7 @@ export function PromoTargetPicker({
             </div>
           );
         })}
-        {visible.length === 0 && <p className="px-3 py-4 text-center text-sm text-muted-foreground">Ничего не найдено</p>}
+        {visible.length === 0 && <p className="px-3 py-4 text-center text-sm text-muted-foreground">{tt("Ничего не найдено")}</p>}
       </div>
     </div>
   );

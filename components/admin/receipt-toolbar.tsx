@@ -6,9 +6,11 @@ import { Printer, X } from "lucide-react";
 import { isReceiptFitEnabled, isSilentPrintEnabled, printReceipt } from "./receipt-print";
 import { recordReceiptPrint } from "@/lib/actions/receipt";
 import { Button } from "@/components/ui/button";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 /** Панель над чеком, открытым в отдельной вкладке (при печати не видна) */
 export function ReceiptToolbar({ orderId, width, fit }: { orderId: string; width: number; fit: boolean }) {
+  const tt = useAdminT();
   const router = useRouter();
   const pathname = usePathname();
   // Устройство с режимом «по ширине бумаги» (Android) — открываем чек в этом режиме
@@ -18,7 +20,7 @@ export function ReceiptToolbar({ orderId, width, fit }: { orderId: string; width
 
   return (
     <div className="no-print mx-auto mb-3 flex w-[min(100%,24rem)] items-center justify-between gap-2 px-2">
-      <span className="text-sm text-muted-foreground">{fit ? "По ширине бумаги принтера" : `Лента ${width} мм`}</span>
+      <span className="text-sm text-muted-foreground">{fit ? tt("По ширине бумаги принтера") : tt("Лента {0} мм", { 0: width })}</span>
       <div className="flex gap-2">
         <Button
           onClick={() => {
@@ -31,9 +33,9 @@ export function ReceiptToolbar({ orderId, width, fit }: { orderId: string; width
             void recordReceiptPrint(orderId);
           }}
         >
-          <Printer /> Печать
+          <Printer /> {tt("Печать")}
         </Button>
-        <Button variant="outline" onClick={() => window.close()} aria-label="Закрыть">
+        <Button variant="outline" onClick={() => window.close()} aria-label={tt("Закрыть")}>
           <X />
         </Button>
       </div>

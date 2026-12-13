@@ -53,8 +53,8 @@ export function StaffNotifyForm({
     const result = await fn();
     setBusy(null);
     setErrors(result.fieldErrors ?? {});
-    if (!result.ok) toast.error(result.error ?? tt("Ошибка"));
-    else if (result.error || success) toast.success(result.error ?? success!);
+    if (!result.ok) toast.error(tt(result.error ?? tt("Ошибка")));
+    else if (result.error || success) toast.success(tt(result.error ?? success!));
     return result;
   };
 
@@ -117,14 +117,14 @@ export function StaffNotifyForm({
             inputMode="numeric"
             aria-invalid={!!errors.telegramChatId}
           />
-          {errors.telegramChatId && <span className="block text-xs text-destructive">{errors.telegramChatId}</span>}
+          {errors.telegramChatId && <span className="block text-xs text-destructive">{tt(errors.telegramChatId)}</span>}
         </details>
       </section>
 
       <label className="block space-y-1 text-sm font-medium">
         {tt("E-mail для уведомлений")}
         <Input type="email" value={v.notifyEmail} onChange={(e) => set("notifyEmail", e.target.value)} placeholder="name@example.com" aria-invalid={!!errors.notifyEmail} />
-        {errors.notifyEmail && <span className="block text-xs text-destructive">{errors.notifyEmail}</span>}
+        {errors.notifyEmail && <span className="block text-xs text-destructive">{tt(errors.notifyEmail)}</span>}
       </label>
 
       <div className="space-y-2">
@@ -174,8 +174,8 @@ export function ConnectBotButton() {
         setBusy(true);
         const result = await connectTelegramBot();
         setBusy(false);
-        if (result.ok) toast.success(result.error ?? tt("Бот подключён"));
-        else toast.error(result.error ?? tt("Не удалось подключить бота"));
+        if (result.ok) toast.success(tt(result.error ?? tt("Бот подключён")));
+        else toast.error(tt(result.error ?? tt("Не удалось подключить бота")));
       }}
     >
       {busy ? <Loader2 className="animate-spin" /> : <Link2 />} {tt("Подключить бота к сайту")}
@@ -196,8 +196,8 @@ export function GroupTestButton({ chatId, threadId, stockThreadId }: { chatId: s
         setBusy(true);
         try {
           const result = await sendGroupTest({ chatId, threadId, stockThreadId });
-          if (result.ok) toast.success(result.error ?? tt("Отправлено"));
-          else toast.error(result.error ?? tt("Не удалось отправить"), { duration: 15_000 });
+          if (result.ok) toast.success(tt(result.error ?? tt("Отправлено")));
+          else toast.error(tt(result.error ?? tt("Не удалось отправить")), { duration: 15_000 });
         } catch {
           toast.error(tt("Сервер не ответил — обновите страницу и повторите"));
         } finally {

@@ -7,6 +7,7 @@ import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/action-result";
 import { askConfirm } from "@/components/admin/confirm-dialog";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export function DeleteButton({
   action,
@@ -15,19 +16,20 @@ export function DeleteButton({
   action: () => Promise<ActionResult>;
   confirmText?: string;
 }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [pending, setPending] = React.useState(false);
 
   const handleClick = async () => {
-    if (!(await askConfirm(confirmText))) return;
+    if (!(await askConfirm(tt(confirmText)))) return;
     setPending(true);
     const result = await action();
     setPending(false);
     if (!result.ok) {
-      toast.error(result.error ?? "Не удалось удалить");
+      toast.error(tt(result.error ?? "Не удалось удалить"));
       return;
     }
-    toast.success("Удалено");
+    toast.success(tt("Удалено"));
     router.refresh();
   };
 
@@ -38,7 +40,7 @@ export function DeleteButton({
       size="icon"
       disabled={pending}
       onClick={handleClick}
-      aria-label="Удалить"
+      aria-label={tt("Удалить")}
     >
       <Trash2 className="h-4 w-4 text-destructive" />
     </Button>

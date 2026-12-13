@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 /**
  * Список с перетаскиванием (мышью) и кнопками ↑/↓ (клавиатура, тач).
@@ -19,6 +20,7 @@ export function SortableList<T extends { id: string }>({
   renderItem: (item: T, index: number) => React.ReactNode;
   className?: string;
 }) {
+  const tt = useAdminT();
   const [dragId, setDragId] = React.useState<string | null>(null);
   const [overId, setOverId] = React.useState<string | null>(null);
 
@@ -69,7 +71,7 @@ export function SortableList<T extends { id: string }>({
               className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-30"
               onClick={() => move(index, index - 1)}
               disabled={index === 0}
-              aria-label="Выше"
+              aria-label={tt("Выше")}
             >
               <ArrowUp className="size-3.5" />
             </button>
@@ -78,7 +80,7 @@ export function SortableList<T extends { id: string }>({
               className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-30"
               onClick={() => move(index, index + 1)}
               disabled={index === items.length - 1}
-              aria-label="Ниже"
+              aria-label={tt("Ниже")}
             >
               <ArrowDown className="size-3.5" />
             </button>

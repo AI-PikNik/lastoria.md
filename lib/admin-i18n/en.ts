@@ -3,7 +3,10 @@
  * значение — перевод. Нет ключа → показывается русский текст.
  * Недостающие ключи: `node scripts/i18n-keys.mjs --missing`.
  */
+import { EN_SECTIONS } from "./en-sections";
+
 export const EN: Record<string, string> = {
+  ...EN_SECTIONS,
   // ── Меню ──
   "Дашборд": "Dashboard",
   "Заказы": "Orders",

@@ -15,6 +15,7 @@ import { CategoryEditor, type CategoryEditorData } from "./category-editor";
 import { MissingBadge } from "./localized-fields";
 import { SortableList } from "./sortable-list";
 import { askConfirm } from "@/components/admin/confirm-dialog";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export interface CategoryRow extends CategoryEditorData {
   name: string;
@@ -23,6 +24,7 @@ export interface CategoryRow extends CategoryEditorData {
 }
 
 export function CategoryList({ categories, labelSuggestions }: { categories: CategoryRow[]; labelSuggestions: string[] }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [items, setItems] = React.useState(categories);
   const [source, setSource] = React.useState(categories);
@@ -38,23 +40,23 @@ export function CategoryList({ categories, labelSuggestions }: { categories: Cat
     const result = await reorderCategories(ids);
     if (!result.ok) {
       setItems(previous);
-      toast.error(result.error ?? "Не удалось сохранить порядок");
+      toast.error(tt(result.error ?? "Не удалось сохранить порядок"));
     } else {
-      toast.success("Порядок групп сохранён");
+      toast.success(tt("Порядок групп сохранён"));
     }
   };
 
   const toggle = async (category: CategoryRow) => {
     const result = await setCategoryActive(category.id, !category.isActive);
-    if (!result.ok) toast.error(result.error);
+    if (!result.ok) toast.error(tt(result.error));
     router.refresh();
   };
 
   const remove = async (category: CategoryRow) => {
-    if (!(await askConfirm(`Удалить группу «${category.name}»?`))) return;
+    if (!(await askConfirm(tt("Удалить группу «{0}»?", { 0: category.name })))) return;
     const result = await deleteCategory(category.id);
-    if (!result.ok) toast.error(result.error);
-    else toast.success("Группа удалена");
+    if (!result.ok) toast.error(tt(result.error));
+    else toast.success(tt("Группа удалена"));
     router.refresh();
   };
 
@@ -71,13 +73,13 @@ export function CategoryList({ categories, labelSuggestions }: { categories: Cat
           <div className="min-w-40 flex-1">
             <p className="flex flex-wrap items-center gap-2 font-semibold">
               {category.name}
-              {!category.isActive && <Badge variant="outline">скрыта</Badge>}
-              {category.isSystem && <Badge variant="secondary">стартовая</Badge>}
-              {category.showOnHome && category.isActive && <Badge variant="success">на главной</Badge>}
+              {!category.isActive && <Badge variant="outline">{tt("скрыта")}</Badge>}
+              {category.isSystem && <Badge variant="secondary">{tt("стартовая")}</Badge>}
+              {category.showOnHome && category.isActive && <Badge variant="success">{tt("на главной")}</Badge>}
               {category.requiresAgeConfirm && <Badge variant="dark">18+</Badge>}
             </p>
             <p className="text-xs text-muted-foreground">
-              /menu/group/{category.slug} · аналитика: {category.kind === "CUSTOM" ? category.analyticsLabel || category.name : CATEGORY_KIND_LABELS[category.kind]} · товаров: {category.productCount}
+              /menu/group/{category.slug} {tt("· аналитика:")}{" "}{category.kind === "CUSTOM" ? category.analyticsLabel || category.name : CATEGORY_KIND_LABELS[category.kind]} {tt("· товаров:")}{" "}{category.productCount}
             </p>
             {category.missing.length > 0 && (
               <div className="mt-1 flex flex-wrap gap-1">
@@ -87,17 +89,17 @@ export function CategoryList({ categories, labelSuggestions }: { categories: Cat
               </div>
             )}
           </div>
-          <label className="flex items-center gap-2 text-xs font-medium" title="Показывать плитку группы на главной странице">
+          <label className="flex items-center gap-2 text-xs font-medium" title={tt("Показывать плитку группы на главной странице")}>
             <Switch
               checked={category.showOnHome}
               onCheckedChange={async (value) => {
                 const result = await setCategoryOnHome(category.id, value);
-                if (!result.ok) toast.error(result.error);
-                else toast.success(value ? "Группа показана на главной" : "Группа убрана с главной");
+                if (!result.ok) toast.error(tt(result.error));
+                else toast.success(tt(value ? "Группа показана на главной" : "Группа убрана с главной"));
                 router.refresh();
               }}
             />
-            На главной
+            {tt("На главной")}
           </label>
           <div className="flex gap-1">
             <Button
@@ -105,22 +107,22 @@ export function CategoryList({ categories, labelSuggestions }: { categories: Cat
               variant="ghost"
               size="sm"
               onClick={() => toggle(category)}
-              title={category.isActive ? "Скрыть с сайта" : "Показать на сайте"}
+              title={category.isActive ? tt("Скрыть с сайта") : tt("Показать на сайте")}
             >
               {category.isActive ? <EyeOff /> : <Eye />}
-              <span className="hidden sm:inline">{category.isActive ? "Скрыть" : "Показать"}</span>
+              <span className="hidden sm:inline">{category.isActive ? tt("Скрыть") : tt("Показать")}</span>
             </Button>
             <CategoryEditor
               category={category}
               labelSuggestions={labelSuggestions}
               trigger={
                 <Button type="button" variant="outline" size="sm">
-                  <Pencil /> Изменить
+                  <Pencil /> {tt("Изменить")}
                 </Button>
               }
             />
             {!category.isSystem && category.productCount === 0 && (
-              <Button type="button" variant="ghost" size="sm" onClick={() => remove(category)} title="Удалить">
+              <Button type="button" variant="ghost" size="sm" onClick={() => remove(category)} title={tt("Удалить")}>
                 <Trash2 className="text-destructive" />
               </Button>
             )}

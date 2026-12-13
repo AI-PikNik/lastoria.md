@@ -23,8 +23,11 @@ export function ProductPhoto({
   priority?: boolean;
   className?: string;
 }) {
+  // Главное фото на экране (LCP): грузится сразу и в первую очередь. В Next 16
+  // «priority» устарел и не ставит fetchpriority — задаём явно
+  const load = priority ? ({ loading: "eager", fetchPriority: "high" } as const) : ({ loading: "lazy" } as const);
   if (fit === "cover") {
-    return <Image src={src} alt={alt} fill sizes={sizes} priority={priority} className={cn("object-cover", className)} />;
+    return <Image src={src} alt={alt} fill sizes={sizes} {...load} className={cn("object-cover", className)} />;
   }
   // Фото — в квадрате по центру (фото товаров обычно квадратные); края квадрата
   // плавно растворяются в подложке, чтобы не было видно шва
@@ -36,7 +39,7 @@ export function ProductPhoto({
         className="absolute inset-y-0 left-1/2 aspect-square h-full max-w-full -translate-x-1/2"
         style={{ maskImage: fade, WebkitMaskImage: fade }}
       >
-        <Image src={src} alt={alt} fill sizes={sizes} priority={priority} className={cn("object-contain", className)} />
+        <Image src={src} alt={alt} fill sizes={sizes} {...load} className={cn("object-contain", className)} />
       </div>
     </>
   );

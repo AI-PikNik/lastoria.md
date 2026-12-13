@@ -28,6 +28,14 @@ const slugSchema = z
 
 const text = (max: number) => z.string().trim().max(max).optional().default("");
 
+/**
+ * Ссылка на картинку: загруженный файл (/uploads/…) или https-адрес
+ * (хранилище S3/CDN). Другие схемы (javascript:, data: и т. п.) не принимаются.
+ */
+export const MEDIA_URL_RE = /^(\/uploads\/[A-Za-z0-9._\/-]+|https:\/\/[^\s"'<>\\]+)$/;
+const mediaUrl = z.string().trim().max(500).regex(MEDIA_URL_RE, "Ссылка на картинку: загруженный файл или адрес https://");
+const optionalMediaUrl = z.preprocess((v) => (v === "" ? null : v), mediaUrl.nullable().optional());
+
 /** Карта значений на 4 языках: { ro, ru, en, it } */
 export const localizedTextSchema = (max = 300) =>
   z.object({ ro: text(max), ru: text(max), en: text(max), it: text(max) });
@@ -85,8 +93,8 @@ export const productSchema = z
     sku: text(100),
     sortOrder: z.coerce.number().int().default(0),
     /** Фото по порядку: первое — главное */
-    images: z.array(z.string().max(500)).max(20).default([]),
-    ogImageUrl: z.string().max(500).nullable().optional(),
+    images: z.array(mediaUrl).max(20).default([]),
+    ogImageUrl: optionalMediaUrl,
     variants: z.array(variantSchema).max(20).default([]),
     translations: z.object({
       ro: productTranslationSchema,
@@ -133,7 +141,7 @@ export const categorySchema = z
     requiresAgeConfirm: z.boolean().default(false),
     isActive: z.boolean().default(true),
     showOnHome: z.boolean().default(true),
-    imageUrl: z.string().max(500).nullable().optional(),
+    imageUrl: optionalMediaUrl,
     translations: z.object({
       ro: categoryTranslationSchema,
       ru: categoryTranslationSchema,
@@ -175,6 +183,10 @@ export const promoSchema = z
     maxUses: z.coerce.number().int("Лимит — целое число").min(1, "Лимит — от 1").max(1_000_000).nullable().optional(),
     onePerPhone: z.boolean().default(false),
     linkOnly: z.boolean().default(false),
+    /** Раздел «Акции» на сайте: показ не влияет на работу скидки */
+    showOnSite: z.boolean().default(false),
+    descriptions: localizedTextSchema(1000).default({ ro: "", ru: "", en: "", it: "" }),
+    imageUrl: optionalMediaUrl,
   })
   .refine((data) => data.endsAt > data.startsAt, {
     message: "Дата окончания должна быть позже даты начала",
@@ -195,6 +207,10 @@ export const promoSchema = z
   .refine((data) => !data.linkOnly || data.channel !== "STAFF", {
     message: "Акция «только по ссылке» должна действовать на сайте",
     path: ["linkOnly"],
+  })
+  .refine((data) => !data.showOnSite || (data.channel !== "STAFF" && !data.linkOnly), {
+    message: "В разделе «Акции» можно показать только акцию, которая действует на сайте и не только по ссылке",
+    path: ["showOnSite"],
   });
 
 export type PromoInput = z.infer<typeof promoSchema>;
@@ -280,9 +296,9 @@ export const settingsSchema = z.object({
     .or(z.literal("")),
   telegramThreadId: telegramThreadSchema,
   telegramStockThreadId: telegramThreadSchema,
-  logoUrl: z.string().max(500).nullable().optional(),
-  faviconUrl: z.string().max(500).nullable().optional(),
-  heroImageUrl: z.string().max(500).nullable().optional(),
+  logoUrl: optionalMediaUrl,
+  faviconUrl: optionalMediaUrl,
+  heroImageUrl: optionalMediaUrl,
   geoLat: z.coerce.number().min(-90).max(90).nullable().optional(),
   geoLng: z.coerce.number().min(-180).max(180).nullable().optional(),
   cookieBannerEnabled: z.boolean().default(true),

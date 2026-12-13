@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { PeriodKey } from "@/lib/analytics";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 const OPTIONS: { key: PeriodKey; label: string }[] = [
   { key: "today", label: "Сегодня" },
@@ -18,6 +19,7 @@ const OPTIONS: { key: PeriodKey; label: string }[] = [
 ];
 
 export function PeriodSelector({ current }: { current: PeriodKey }) {
+  const tt = useAdminT();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -55,7 +57,7 @@ export function PeriodSelector({ current }: { current: PeriodKey }) {
               : "border-border-strong bg-card hover:border-primary hover:bg-surface"
           )}
         >
-          {option.label}
+          {tt(option.label)}
         </button>
       ))}
       {current === "custom" && (
@@ -63,7 +65,7 @@ export function PeriodSelector({ current }: { current: PeriodKey }) {
           <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
           <span>—</span>
           <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-          <Button size="sm" onClick={applyCustom}>Применить</Button>
+          <Button size="sm" onClick={applyCustom}>{tt("Применить")}</Button>
         </div>
       )}
     </div>

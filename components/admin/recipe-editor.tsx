@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 interface StockOption {
   id: string;
@@ -48,6 +49,7 @@ export function RecipeEditor({
   lines: RecipeLineRow[];
   slice: { count: number } | null;
 }) {
+  const tt = useAdminT();
   const router = useRouter();
   const tabs = [{ key: null as string | null, name: variants.length ? "Для всех вариантов" : "Рецепт" }, ...variants];
   const [tab, setTab] = React.useState<string | null>(null);
@@ -72,21 +74,21 @@ export function RecipeEditor({
     });
     setPending(false);
     if (!result.ok) {
-      toast.error(result.error ?? "Не удалось сохранить рецепт");
+      toast.error(tt(result.error ?? "Не удалось сохранить рецепт"));
       return;
     }
-    toast.success("Рецепт сохранён");
+    toast.success(tt("Рецепт сохранён"));
     router.refresh();
   };
 
   if (stockItems.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        На складе ещё нет позиций.{" "}
+        {tt("На складе ещё нет позиций.")}{" "}
         <Link href="/admin/stock" className="text-primary hover:underline">
-          Добавьте ингредиенты на «Складе»
+          {tt("Добавьте ингредиенты на «Складе»")}
         </Link>
-        , затем укажите здесь расход на одну штуку.
+        {tt(", затем укажите здесь расход на одну штуку.")}
       </p>
     );
   }
@@ -110,7 +112,7 @@ export function RecipeEditor({
                   tab === t.key ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card"
                 )}
               >
-                {t.name}
+                {t.key === null ? tt(t.name) : t.name}
                 {count > 0 && ` · ${count}`}
               </button>
             );
@@ -118,7 +120,7 @@ export function RecipeEditor({
         </div>
       )}
       {tab !== null && current.length === 0 && (
-        <p className="text-sm text-muted-foreground">Своего рецепта у варианта нет — списывается рецепт «Для всех вариантов».</p>
+        <p className="text-sm text-muted-foreground">{tt("Своего рецепта у варианта нет — списывается рецепт «Для всех вариантов».")}</p>
       )}
 
       <ul className="space-y-2">
@@ -129,12 +131,12 @@ export function RecipeEditor({
               value={line.stockItemId}
               onChange={(e) => setCurrent(current.map((l, i) => (i === index ? { ...l, stockItemId: e.target.value } : l)))}
             >
-              <option value="">— позиция склада —</option>
+              <option value="">{tt("— позиция склада —")}</option>
               {[...sections.entries()].map(([section, options]) => (
                 <optgroup key={section} label={section}>
                   {options.map((o) => (
                     <option key={o.id} value={o.id}>
-                      {o.name} ({UNIT_LABELS[o.unit]})
+                      {o.name} ({tt(UNIT_LABELS[o.unit])})
                     </option>
                   ))}
                 </optgroup>
@@ -147,11 +149,11 @@ export function RecipeEditor({
                 value={line.quantity}
                 onChange={(e) => setCurrent(current.map((l, i) => (i === index ? { ...l, quantity: e.target.value } : l)))}
                 placeholder="0,150"
-                aria-label="Расход на 1 шт."
+                aria-label={tt("Расход на 1 шт.")}
               />
-              <span className="w-8 text-sm text-muted-foreground">{line.stockItemId ? UNIT_LABELS[unitOf(line.stockItemId)!] : ""}</span>
+              <span className="w-8 text-sm text-muted-foreground">{line.stockItemId ? tt(UNIT_LABELS[unitOf(line.stockItemId)!]) : ""}</span>
             </div>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setCurrent(current.filter((_, i) => i !== index))} aria-label="Убрать строку">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setCurrent(current.filter((_, i) => i !== index))} aria-label={tt("Убрать строку")}>
               <Trash2 className="text-destructive" />
             </Button>
           </li>
@@ -160,15 +162,15 @@ export function RecipeEditor({
 
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => setCurrent([...current, { key: `new-${Date.now()}`, stockItemId: "", quantity: "" }])}>
-          <Plus /> Добавить ингредиент
+          <Plus /> {tt("Добавить ингредиент")}
         </Button>
         <Button type="button" onClick={save} disabled={pending}>
-          {pending ? <Loader2 className="animate-spin" /> : <Save />} Сохранить рецепт
+          {pending ? <Loader2 className="animate-spin" /> : <Save />} {tt("Сохранить рецепт")}
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        Расход — на одну штуку в единицах склада (0,150 кг = 150 г). Напиток для перепродажи: одна строка «1 шт».
-        {slice && ` Кусок пиццы списывает 1/${slice.count} рецепта «${tabs[0].name}».`}
+        {tt("Расход — на одну штуку в единицах склада (0,150 кг = 150 г). Напиток для перепродажи: одна строка «1 шт».")}
+        {slice && tt(" Кусок пиццы списывает 1/{0} рецепта «{1}».", { 0: slice.count, 1: tabs[0].name })}
       </p>
     </div>
   );

@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Журнал действий" };
 
@@ -17,6 +18,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const str = (v: string | string[] | undefined) => (typeof v === "string" ? v.trim() : "");
 
 export default async function AuditLogPage({ searchParams }: PageProps<"/admin/log">) {
+  const tt = await getAdminT();
   const params = await searchParams;
   const section = isAuditSection(str(params.section)) ? str(params.section) : "";
   const userId = str(params.user);
@@ -59,41 +61,40 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/admin/l
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold">Журнал действий</h1>
+        <h1 className="font-display text-2xl font-bold">{tt("Журнал действий")}</h1>
         <p className="text-sm text-muted-foreground">
-          Кто и когда что менял в админке: заказы, товары и группы, склад, промо, доставка, тексты, настройки,
-          сотрудники и входы. Записи хранятся 400 дней.
+          {tt("Кто и когда что менял в админке: заказы, товары и группы, склад, промо, доставка, тексты, настройки, сотрудники и входы. Записи хранятся 400 дней.")}
         </p>
       </div>
 
       <form method="get" action="/admin/log" className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-3 lg:grid-cols-6">
-        <Input name="q" defaultValue={q} placeholder="Поиск по описанию" className="col-span-2" aria-label="Поиск по описанию" />
-        <NativeSelect name="section" defaultValue={section} aria-label="Раздел">
-          <option value="">Все разделы</option>
+        <Input name="q" defaultValue={q} placeholder={tt("Поиск по описанию")} className="col-span-2" aria-label={tt("Поиск по описанию")} />
+        <NativeSelect name="section" defaultValue={section} aria-label={tt("Раздел")}>
+          <option value="">{tt("Все разделы")}</option>
           {Object.entries(AUDIT_SECTIONS).map(([key, label]) => (
             <option key={key} value={key}>
-              {label}
+              {tt(label)}
             </option>
           ))}
         </NativeSelect>
-        <NativeSelect name="user" defaultValue={userId} aria-label="Сотрудник">
-          <option value="">Все сотрудники</option>
+        <NativeSelect name="user" defaultValue={userId} aria-label={tt("Сотрудник")}>
+          <option value="">{tt("Все сотрудники")}</option>
           {users.map((u) => (
             <option key={u.id} value={u.id}>
               {u.name}
             </option>
           ))}
         </NativeSelect>
-        <Input type="date" name="from" defaultValue={from} aria-label="Дата с" />
-        <Input type="date" name="to" defaultValue={to} aria-label="Дата по" />
+        <Input type="date" name="from" defaultValue={from} aria-label={tt("Дата с")} />
+        <Input type="date" name="to" defaultValue={to} aria-label={tt("Дата по")} />
         <div className="col-span-2 flex gap-2 md:col-span-3 lg:col-span-6">
-          <Button type="submit">Показать</Button>
+          <Button type="submit">{tt("Показать")}</Button>
           {filtered && (
             <Link href="/admin/log" className={buttonVariants({ variant: "outline" })}>
-              Сбросить
+              {tt("Сбросить")}
             </Link>
           )}
-          <span className="ml-auto self-center text-sm text-muted-foreground">Записей: {total}</span>
+          <span className="ml-auto self-center text-sm text-muted-foreground">{tt("Записей:")}{" "}{total}</span>
         </div>
       </form>
 
@@ -105,10 +106,10 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/admin/l
             <li key={r.id} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-start sm:gap-4">
               <div className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground sm:w-44 sm:flex-col sm:items-start sm:gap-0.5">
                 <span className="tabular-nums">{formatDateTime(r.createdAt)}</span>
-                <span className="font-medium text-foreground">{r.userName ?? "Система"}</span>
+                <span className="font-medium text-foreground">{r.userName ?? tt("Система")}</span>
               </div>
               <div className="min-w-0 flex-1 space-y-1">
-                <Badge variant={r.action === "delete" || r.action === "login_failed" ? "destructive" : "outline"}>{label}</Badge>
+                <Badge variant={r.action === "delete" || r.action === "login_failed" ? "destructive" : "outline"}>{tt(label)}</Badge>
                 <p className={cn("break-words text-sm", r.action === "login_failed" && "text-destructive")}>
                   {href ? (
                     <Link href={href} className="hover:text-primary hover:underline">
@@ -124,24 +125,24 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/admin/l
         })}
         {rows.length === 0 && (
           <li className="px-4 py-8 text-center text-sm text-muted-foreground">
-            {filtered ? "По этим условиям записей нет" : "Записей пока нет — они появятся после первых изменений в админке"}
+            {filtered ? tt("По этим условиям записей нет") : tt("Записей пока нет — они появятся после первых изменений в админке")}
           </li>
         )}
       </ul>
 
       {pages > 1 && (
-        <nav className="flex items-center justify-center gap-2" aria-label="Страницы журнала">
+        <nav className="flex items-center justify-center gap-2" aria-label={tt("Страницы журнала")}>
           {page > 1 ? (
             <Link href={pageHref(page - 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              ← Новее
+              {tt("← Новее")}
             </Link>
           ) : null}
           <span className="text-sm text-muted-foreground">
-            Стр. {page} из {pages}
+            {tt("Стр.")}{" "}{page} {tt("из")}{" "}{pages}
           </span>
           {page < pages ? (
             <Link href={pageHref(page + 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Старее →
+              {tt("Старее →")}
             </Link>
           ) : null}
         </nav>

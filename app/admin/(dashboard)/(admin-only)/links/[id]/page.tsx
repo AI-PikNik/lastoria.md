@@ -10,10 +10,12 @@ import { PromoLinkForm } from "@/components/admin/promo-link-form";
 import { CopyLinkButton, LinkQr } from "@/components/admin/link-qr";
 import { LinkAnalyticsView } from "@/components/admin/link-analytics";
 import { linkAnalytics } from "@/lib/link-visits";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Ссылка и QR-код" };
 
 export default async function PromoLinkPage({ params, searchParams }: PageProps<"/admin/links/[id]">) {
+  const tt = await getAdminT();
   const { id } = await params;
   const query = await searchParams;
   const range = ["7", "30", "90", "all"].includes(String(query.period)) ? String(query.period) : "30";
@@ -40,7 +42,7 @@ export default async function PromoLinkPage({ params, searchParams }: PageProps<
   return (
     <div className="space-y-6">
       <Link href="/admin/links" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Все ссылки
+        <ArrowLeft className="size-4" /> {tt("Все ссылки")}
       </Link>
       <div>
         <h1 className="font-display text-2xl font-bold">{link.name}</h1>
@@ -48,7 +50,7 @@ export default async function PromoLinkPage({ params, searchParams }: PageProps<
           <code className="break-all rounded bg-muted px-2 py-1 text-sm">{url}</code>
           <CopyLinkButton url={url} />
           <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
-            Проверить <ExternalLink className="size-3.5" />
+            {tt("Проверить")}{" "}<ExternalLink className="size-3.5" />
           </a>
         </div>
       </div>
@@ -76,12 +78,12 @@ export default async function PromoLinkPage({ params, searchParams }: PageProps<
 
         <aside className="space-y-4 lg:sticky lg:top-4">
           <section className="rounded-xl border border-border bg-card p-4">
-            <h2 className="mb-3 font-semibold">QR-код</h2>
+            <h2 className="mb-3 font-semibold">{tt("QR-код")}</h2>
             <LinkQr url={url} filename={`lastoria-qr-${link.slug}`} />
           </section>
 
           <section className="space-y-3 rounded-xl border border-border bg-card p-4">
-            <h2 className="font-semibold">Открытия ссылки</h2>
+            <h2 className="font-semibold">{tt("Открытия ссылки")}</h2>
             <dl className="grid grid-cols-3 gap-2 text-center">
               {[
                 ["Всего", link.clicks],
@@ -90,13 +92,13 @@ export default async function PromoLinkPage({ params, searchParams }: PageProps<
               ].map(([label, value]) => (
                 <div key={label} className="rounded-lg bg-muted/60 p-2">
                   <dd className="text-xl font-bold">{value}</dd>
-                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dt className="text-xs text-muted-foreground">{tt(String(label))}</dt>
                 </div>
               ))}
             </dl>
-            {link.lastClickAt && <p className="text-xs text-muted-foreground">Последний: {formatDateTime(link.lastClickAt)}</p>}
+            {link.lastClickAt && <p className="text-xs text-muted-foreground">{tt("Последний:")}{" "}{formatDateTime(link.lastClickAt)}</p>}
             {days.length > 0 && (
-              <ul className="space-y-1 text-xs" aria-label="Переходы по дням">
+              <ul className="space-y-1 text-xs" aria-label={tt("Переходы по дням")}>
                 {days.map((d) => (
                   <li key={d.day.toISOString()} className="flex items-center gap-2">
                     <span className="w-12 shrink-0 tabular-nums text-muted-foreground">
@@ -109,26 +111,24 @@ export default async function PromoLinkPage({ params, searchParams }: PageProps<
               </ul>
             )}
             <p className="text-xs text-muted-foreground">
-              Все открытия людьми, включая повторные; превью ссылок в соцсетях и мессенджерах (боты) не
-              учитываются. Уникальные переходы и заказы — в «Аналитике переходов» ниже.
+              {tt("Все открытия людьми, включая повторные; превью ссылок в соцсетях и мессенджерах (боты) не учитываются. Уникальные переходы и заказы — в «Аналитике переходов» ниже.")}
             </p>
           </section>
 
           {link.promo && promoStats && (
             <section className="space-y-2 rounded-xl border border-border bg-card p-4 text-sm">
-              <h2 className="font-semibold">Акция «{link.promo.name}»</h2>
+              <h2 className="font-semibold">{tt("Акция «")}{link.promo.name}»</h2>
               <p>
-                Заказов с акцией: <b>{promoStats.orders}</b>
-                {link.promo.maxUses != null && <> из {link.promo.maxUses}</>} · на сумму{" "}
+                {tt("Заказов с акцией:")}{" "}<b>{promoStats.orders}</b>
+                {link.promo.maxUses != null && <> {tt("из")}{" "}{link.promo.maxUses}</>} {tt("· на сумму")}{" "}
                 <b>{formatMoney(promoStats.revenue, "admin")}</b>
               </p>
-              {link.promo.onePerPhone && <p className="text-muted-foreground">Один заказ на номер телефона</p>}
+              {link.promo.onePerPhone && <p className="text-muted-foreground">{tt("Один заказ на номер телефона")}</p>}
               <p className="text-xs text-muted-foreground">
-                Все заказы с промокодом {link.promo.code}, в том числе введённым вручную и по другим ссылкам.
-                Отменённые не считаются.
+                {tt("Все заказы с промокодом")}{" "}{link.promo.code}{tt(", в том числе введённым вручную и по другим ссылкам. Отменённые не считаются.")}
               </p>
               <Link href={`/admin/promos/${link.promo.id}`} className="text-primary hover:underline">
-                Настроить акцию и лимит
+                {tt("Настроить акцию и лимит")}
               </Link>
             </section>
           )}

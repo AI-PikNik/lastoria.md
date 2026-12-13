@@ -6,11 +6,13 @@ import { LOCALES, type AppLocale } from "@/lib/i18n/locales";
 import { findPageTextGroup } from "@/lib/page-texts";
 import { BackButton } from "@/components/admin/back-button";
 import { PageTextsForm } from "@/components/admin/page-texts-form";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Тексты страницы" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminPageTexts({ params }: PageProps<"/admin/pages/[id]">) {
+  const tt = await getAdminT();
   const { id } = await params;
   const group = findPageTextGroup(id);
   if (!group) notFound();
@@ -33,10 +35,10 @@ export default async function AdminPageTexts({ params }: PageProps<"/admin/pages
 
   return (
     <div className="space-y-4">
-      <BackButton fallback="/admin/pages" label="Все страницы" />
+      <BackButton fallback="/admin/pages" label={tt("Все страницы")} />
       <div>
-        <h1 className="font-display text-2xl font-bold">{group.title}</h1>
-        {group.description && <p className="text-sm text-muted-foreground">{group.description}</p>}
+        <h1 className="font-display text-2xl font-bold">{tt(group.title)}</h1>
+        {group.description && <p className="text-sm text-muted-foreground">{tt(group.description)}</p>}
       </div>
       <PageTextsForm group={group} values={values} defaults={defaults} />
     </div>

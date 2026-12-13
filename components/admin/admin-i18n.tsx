@@ -8,6 +8,12 @@ const Ctx = React.createContext<{ locale: AdminLocale; t: AdminT }>({
   t: createAdminT("ru", null),
 });
 
+/** Перевод для кода вне компонентов (печать чека и т. п.): текущий язык админки */
+let activeT: AdminT = createAdminT("ru", null);
+export function adminT(): AdminT {
+  return activeT;
+}
+
 /** Язык админки для клиентских компонентов (словарь передаёт серверный лейаут) */
 export function AdminI18nProvider({
   locale,
@@ -19,6 +25,9 @@ export function AdminI18nProvider({
   children: React.ReactNode;
 }) {
   const value = React.useMemo(() => ({ locale, t: createAdminT(locale, dictionary) }), [locale, dictionary]);
+  React.useEffect(() => {
+    activeT = value.t;
+  }, [value]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

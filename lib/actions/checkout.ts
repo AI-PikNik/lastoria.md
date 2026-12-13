@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
+import { newOrderToken } from "@/lib/order-token";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { checkoutSchema } from "@/lib/validation";
 import { resolveCartPricing } from "@/lib/cart-server";
@@ -112,6 +113,7 @@ export async function createOrder(rawInput: unknown): Promise<CheckoutActionStat
   const total = Math.max(result.total + deliveryFee, 0);
 
   const orderData = {
+    publicToken: newOrderToken(),
     status: "PENDING_CONFIRMATION",
     fulfillment: input.fulfillment,
     paymentMethod: input.paymentMethod,

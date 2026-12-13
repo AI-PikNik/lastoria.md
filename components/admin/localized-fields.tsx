@@ -7,14 +7,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 import type { LocalizedValue } from "@/lib/admin-forms";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 export type { LocalizedValue } from "@/lib/admin-forms";
 
 /** Жёлтый бейдж «нет перевода» */
 export function MissingBadge({ locale, className }: { locale?: AppLocale; className?: string }) {
+  const tt = useAdminT();
   return (
-    <Badge variant="warning" className={cn("px-1.5 py-0 text-[11px]", className)} title="Перевод не заполнен — на сайте покажется румынский или другой заполненный язык">
-      {locale ? `${LOCALE_SHORT[locale]}: ` : ""}нет перевода
+    <Badge variant="warning" className={cn("px-1.5 py-0 text-[11px]", className)} title={tt("Перевод не заполнен — на сайте покажется румынский или другой заполненный язык")}>
+      {locale ? `${LOCALE_SHORT[locale]}: ` : ""}{tt("нет перевода")}
     </Badge>
   );
 }
@@ -43,6 +45,7 @@ export function LocalizedFields({
   hint?: string;
   error?: string;
 }) {
+  const tt = useAdminT();
   return (
     <fieldset className="space-y-2">
       <legend className="text-sm font-semibold">{label}</legend>
@@ -55,7 +58,7 @@ export function LocalizedFields({
             <div key={locale} className="space-y-1">
               <label htmlFor={fieldId} className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                 <span className="rounded bg-secondary px-1.5 py-0.5 font-semibold text-foreground">{LOCALE_SHORT[locale]}</span>
-                {LOCALE_LABELS[locale]}
+                {tt(LOCALE_LABELS[locale])}
                 {empty && <MissingBadge />}
               </label>
               {multiline ? (
@@ -80,7 +83,7 @@ export function LocalizedFields({
           );
         })}
       </div>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p className="text-xs text-destructive">{tt(error)}</p>}
     </fieldset>
   );
 }

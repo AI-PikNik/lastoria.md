@@ -153,7 +153,7 @@ export function MenuBrowser({
           <p className="rounded-xl bg-card p-8 text-center text-muted-foreground gold-frame">{t("empty")}</p>
         ) : (
           <div className="space-y-12">
-            {filtered.map((group) => (
+            {filtered.map((group, groupIndex) => (
               <section key={group.id} id={`group-${group.slug}`} aria-labelledby={`h-${group.slug}`} className="scroll-mt-40">
                 {groups.length > 1 && (
                   <h2 id={`h-${group.slug}`} className="mb-4 font-display text-2xl font-bold text-primary">
@@ -163,8 +163,9 @@ export function MenuBrowser({
                   </h2>
                 )}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
-                  {group.products.map((product) => (
-                    <ProductCard key={product.id} product={product} locale={locale} />
+                  {group.products.map((product, i) => (
+                    // Первые фото меню видны сразу (на планшете это LCP) — без «ленивой» загрузки
+                    <ProductCard key={product.id} product={product} locale={locale} priority={groupIndex === 0 && i < 2} />
                   ))}
                 </div>
               </section>

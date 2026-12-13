@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 type Flat = Record<string, string>;
 
@@ -19,6 +20,7 @@ export function UiTranslationsTable({
   base: Record<AppLocale, Flat>;
   overrides: Record<AppLocale, Flat>;
 }) {
+  const tt = useAdminT();
   const [values, setValues] = React.useState(overrides);
   const [query, setQuery] = React.useState("");
   const [ns, setNs] = React.useState("");
@@ -43,7 +45,7 @@ export function UiTranslationsTable({
     if (value === effective(locale, key)) return;
     const result = await saveUiTranslation(key, locale, value);
     if (!result.ok) {
-      toast.error(result.error);
+      toast.error(tt(result.error));
       return;
     }
     setValues((prev) => {
@@ -52,7 +54,7 @@ export function UiTranslationsTable({
       else next[locale][key] = value;
       return next;
     });
-    toast.success(`Сохранено: ${key} (${LOCALE_SHORT[locale]})`);
+    toast.success(tt("Сохранено: {0} ({1})", { 0: key, 1: LOCALE_SHORT[locale] }));
   };
 
   const missingTotal = keys.filter((k) => LOCALES.some((l) => isMissing(l, k))).length;
@@ -60,10 +62,10 @@ export function UiTranslationsTable({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Input className="h-9 w-64" placeholder="Поиск по ключу или тексту" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Input className="h-9 w-64" placeholder={tt("Поиск по ключу или тексту")} value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="w-48">
           <NativeSelect className="h-9" value={ns} onChange={(e) => setNs(e.target.value)}>
-            <option value="">Все разделы</option>
+            <option value="">{tt("Все разделы")}</option>
             {namespaces.map((n) => (
               <option key={n} value={n}>
                 {n}
@@ -73,20 +75,20 @@ export function UiTranslationsTable({
         </div>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />
-          Только без перевода ({missingTotal})
+          {tt("Только без перевода (")}{missingTotal})
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={onlyEdited} onChange={(e) => setOnlyEdited(e.target.checked)} />
-          Только изменённые в админке
+          {tt("Только изменённые в админке")}
         </label>
-        <span className="ml-auto text-xs text-muted-foreground">Показано: {visible.length} из {keys.length}</span>
+        <span className="ml-auto text-xs text-muted-foreground">{tt("Показано:")}{" "}{visible.length} {tt("из")}{" "}{keys.length}</span>
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[960px] text-sm">
           <thead className="bg-muted text-left text-xs">
             <tr>
-              <th className="w-56 px-3 py-2">Ключ</th>
+              <th className="w-56 px-3 py-2">{tt("Ключ")}</th>
               {LOCALES.map((l) => (
                 <th key={l} className="px-3 py-2">
                   {LOCALE_SHORT[l]}
@@ -113,7 +115,7 @@ export function UiTranslationsTable({
             ))}
           </tbody>
         </table>
-        {visible.length > 300 && <p className="p-3 text-xs text-muted-foreground">Показаны первые 300 — уточните поиск.</p>}
+        {visible.length > 300 && <p className="p-3 text-xs text-muted-foreground">{tt("Показаны первые 300 — уточните поиск.")}</p>}
       </div>
     </div>
   );
@@ -132,6 +134,7 @@ function Cell({
   onSave: (value: string) => void;
   onReset: () => void;
 }) {
+  const tt = useAdminT();
   const [draft, setDraft] = React.useState(value);
   const [source, setSource] = React.useState(value);
   if (source !== value) {
@@ -152,7 +155,7 @@ function Cell({
         )}
       />
       {edited && (
-        <button type="button" onClick={onReset} title="Вернуть текст по умолчанию" className="absolute right-1 top-1 rounded p-0.5 text-muted-foreground hover:bg-muted">
+        <button type="button" onClick={onReset} title={tt("Вернуть текст по умолчанию")} className="absolute right-1 top-1 rounded p-0.5 text-muted-foreground hover:bg-muted">
           <RotateCcw className="size-3" />
         </button>
       )}

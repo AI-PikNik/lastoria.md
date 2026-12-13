@@ -201,3 +201,10 @@ describe("0.16.1: /go без имени, плашка cookie, выбор раз�
     expect(card).toContain("variantKey={product.cardVariants[0]?.key ?? null}");
   });
 });
+
+describe("выгрузка: защита от формул", () => {
+  it("формулы со знаком минус, табуляцией и переводом строки экранируются, числа с единицей — нет", () => {
+    const csv = toCsv(["A"], [["-2+3+cmd|' /C calc'!A0"], ["\t=1+1"], ["\r=1"], ["-1,25 кг"], ["-5"]]);
+    expect(csv).toBe("A\r\n'-2+3+cmd|' /C calc'!A0\r\n'\t=1+1\r\n\"'\r=1\"\r\n-1,25 кг\r\n-5\r\n");
+  });
+});

@@ -7,6 +7,7 @@ import { requireAdminSession } from "@/lib/auth-guard";
 import { promoSchema } from "@/lib/validation";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { revalidatePublicSite } from "@/lib/admin-data";
+import { showcaseBlockReason } from "@/lib/promo-showcase-calc";
 
 export interface ActionResult {
   ok: boolean;
@@ -62,6 +63,9 @@ function parsePromoForm(formData: FormData) {
     maxUses: formData.get("maxUses") || null,
     onePerPhone: formData.get("onePerPhone") === "on",
     linkOnly: formData.get("linkOnly") === "on",
+    showOnSite: formData.get("showOnSite") === "on",
+    descriptions: safeJsonObject(formData.get("descriptions")),
+    imageUrl: formData.get("imageUrl") || null,
   });
 }
 
@@ -85,6 +89,8 @@ export async function createPromo(formData: FormData): Promise<ActionResult> {
       maxUses: parsed.data.maxUses ?? null,
       targetIds: parsed.data.targetIds as unknown as Prisma.InputJsonValue,
       publicNames: parsed.data.publicNames as unknown as Prisma.InputJsonValue,
+      descriptions: parsed.data.descriptions as unknown as Prisma.InputJsonValue,
+      imageUrl: parsed.data.imageUrl ?? null,
       staffRoles: parsed.data.staffRoles as unknown as Prisma.InputJsonValue,
     },
   });
@@ -118,6 +124,8 @@ export async function updatePromo(id: string, formData: FormData): Promise<Actio
       maxUses: parsed.data.maxUses ?? null,
       targetIds: parsed.data.targetIds as unknown as Prisma.InputJsonValue,
       publicNames: parsed.data.publicNames as unknown as Prisma.InputJsonValue,
+      descriptions: parsed.data.descriptions as unknown as Prisma.InputJsonValue,
+      imageUrl: parsed.data.imageUrl ?? null,
       staffRoles: parsed.data.staffRoles as unknown as Prisma.InputJsonValue,
     },
   });
@@ -132,6 +140,25 @@ export async function togglePromoActive(id: string, isActive: boolean): Promise<
   const me = await requireAdminSession();
   await prisma.promo.update({ where: { id }, data: { isActive } });
   await audit(me, { section: "promos", action: "update", summary: `Промо ${await auditName.promo(id)} ${isActive ? "включено" : "выключено"}`, entityId: id });
+  revalidatePath("/admin/promos");
+  revalidatePublicSite();
+  return { ok: true };
+}
+
+/** Показ в разделе «Акции» на сайте (на работу скидки не влияет) */
+export async function togglePromoShowcase(id: string, showOnSite: boolean): Promise<ActionResult> {
+  const me = await requireAdminSession();
+  const promo = await prisma.promo.findUnique({ where: { id }, select: { channel: true, linkOnly: true } });
+  if (!promo) return { ok: false, error: "Промо не найдено" };
+  const blocked = showOnSite ? showcaseBlockReason(promo) : null;
+  if (blocked) return { ok: false, error: blocked };
+  await prisma.promo.update({ where: { id }, data: { showOnSite } });
+  await audit(me, {
+    section: "promos",
+    action: "update",
+    summary: `Промо ${await auditName.promo(id)}: ${showOnSite ? "показано" : "скрыто"} в разделе «Акции» на сайте`,
+    entityId: id,
+  });
   revalidatePath("/admin/promos");
   revalidatePublicSite();
   return { ok: true };

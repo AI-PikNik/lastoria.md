@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { BreakdownRow, ProductSummary } from "@/lib/analytics-sales";
 import { Segmented } from "@/components/admin/analytics-controls";
 import { useAddSeries } from "@/components/admin/charts/series-trend";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 type View = "type" | "category";
 type Metric = "revenue" | "qty";
@@ -30,6 +31,7 @@ export function BreakdownPanel({
   totalRevenue: number;
   totalQty: number;
 }) {
+  const tt = useAdminT();
   const [view, setView] = React.useState<View>("type");
   const [metric, setMetric] = React.useState<Metric>("revenue");
   const [open, setOpen] = React.useState<string | null>(null);
@@ -38,36 +40,36 @@ export function BreakdownPanel({
   const rows = [...(view === "type" ? byType : byCategory)].sort((a, b) => b[metric] - a[metric]);
   const total = metric === "revenue" ? totalRevenue : totalQty;
   const max = Math.max(1, ...rows.map((r) => r[metric]));
-  const show = (value: number) => (metric === "revenue" ? formatMoney(value, "admin") : `${value} шт.`);
+  const show = (value: number) => (metric === "revenue" ? formatMoney(value, "admin") : tt("{0} шт.", { 0: value }));
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Segmented
-          label="Разбивка"
+          label={tt("Разбивка")}
           value={view}
           onChange={(v) => {
             setView(v);
             setOpen(null);
           }}
           options={[
-            { value: "type", label: "По типам групп" },
-            { value: "category", label: "По группам товаров" },
+            { value: "type", label: tt("По типам групп") },
+            { value: "category", label: tt("По группам товаров") },
           ]}
         />
         <Segmented
-          label="Показатель"
+          label={tt("Показатель")}
           value={metric}
           onChange={setMetric}
           options={[
-            { value: "revenue", label: "Выручка" },
-            { value: "qty", label: "Штуки" },
+            { value: "revenue", label: tt("Выручка") },
+            { value: "qty", label: tt("Штуки") },
           ]}
         />
       </div>
 
       {rows.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">За выбранный период продаж нет</p>
+        <p className="py-6 text-center text-sm text-muted-foreground">{tt("За выбранный период продаж нет")}</p>
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {rows.map((row) => {
@@ -100,8 +102,7 @@ export function BreakdownPanel({
                         />
                       </span>
                       <span className="mt-1 block text-xs text-muted-foreground">
-                        {metric === "revenue" ? `${row.qty} шт.` : formatMoney(row.revenue, "admin")} · заказов: {row.orders} ·
-                        товаров: {row.products.length}
+                        {metric === "revenue" ? tt("{0} шт.", { 0: row.qty }) : formatMoney(row.revenue, "admin")} {tt("· заказов:")}{" "}{row.orders} {tt("· товаров:")}{" "}{row.products.length}
                       </span>
                     </span>
                   </button>
@@ -130,6 +131,7 @@ function ProductList({
   selected: string[];
   onAdd: (spec: string) => void;
 }) {
+  const tt = useAdminT();
   const sorted = [...products].sort((a, b) => b[metric] - a[metric]);
   const max = Math.max(1, ...sorted.map((p) => p[metric]));
   return (
@@ -140,8 +142,8 @@ function ProductList({
             <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
               <span>{p.name}</span>
               <span className="tabular-nums">
-                {metric === "revenue" ? formatMoney(p.revenue, "admin") : `${p.qty} шт.`}
-                <span className="ml-2 text-xs text-muted-foreground">{pct(p[metric], groupTotal)} группы</span>
+                {metric === "revenue" ? formatMoney(p.revenue, "admin") : tt("{0} шт.", { 0: p.qty })}
+                <span className="ml-2 text-xs text-muted-foreground">{pct(p[metric], groupTotal)} {tt("группы")}</span>
               </span>
             </span>
             <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-card">
@@ -156,12 +158,13 @@ function ProductList({
 }
 
 function ToChart({ onClick, active, small }: { onClick: () => void; active: boolean; small?: boolean }) {
+  const tt = useAdminT();
   return (
     <button
       type="button"
       onClick={onClick}
-      title={active ? "Уже на графике" : "Добавить на график"}
-      aria-label={active ? "Уже на графике" : "Добавить на график"}
+      title={active ? tt("Уже на графике") : tt("Добавить на график")}
+      aria-label={active ? tt("Уже на графике") : tt("Добавить на график")}
       className={cn(
         "flex shrink-0 items-center gap-1 rounded-md border-2 px-2 text-xs font-semibold transition-colors",
         small ? "h-8" : "h-9",
@@ -169,7 +172,7 @@ function ToChart({ onClick, active, small }: { onClick: () => void; active: bool
       )}
     >
       <LineChart className="size-4" aria-hidden="true" />
-      <span className="hidden sm:inline">{active ? "на графике" : "на график"}</span>
+      <span className="hidden sm:inline">{active ? tt("на графике") : tt("на график")}</span>
     </button>
   );
 }

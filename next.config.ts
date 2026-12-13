@@ -31,6 +31,13 @@ const nextConfig: NextConfig = {
     contentDispositionType: "attachment",
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
     remotePatterns: [],
+    // AVIF на 30–50 % легче WebP: быстрее грузится главная картинка на телефоне (LCP).
+    // Браузеры без AVIF получают WebP. Сжатие — один раз, дальше из кэша .next/cache/images
+    formats: ["image/avif", "image/webp"],
+    // 60 — для большой картинки первого экрана (в AVIF разница не видна, файл ~на треть легче)
+    qualities: [60, 75],
+    // 1600 — планшет с плотным экраном (≈800 px × 2) не тянет картинку 1920
+    deviceSizes: [640, 750, 828, 1080, 1200, 1600, 1920, 2048, 3840],
   },
   // Не сообщаем в заголовках, на чём сделан сайт
   poweredByHeader: false,
@@ -70,6 +77,15 @@ const nextConfig: NextConfig = {
         // App Router (Suspense/loading.tsx) работал за обратным прокси.
         source: "/:path*{/}?",
         headers: [{ key: "X-Accel-Buffering", value: "no" }],
+      },
+      {
+        // Админка: не индексируется и не попадает в общий кэш прокси/браузера
+        // (данные клиентов), поиск не показывает даже адрес страницы входа
+        source: "/admin/:path*",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "private, no-store" },
+        ],
       },
       {
         // Загруженные файлы (в т.ч. SVG-логотип) не могут выполнять скрипты

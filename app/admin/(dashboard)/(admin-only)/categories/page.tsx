@@ -6,10 +6,12 @@ import { adminName } from "@/lib/admin-data";
 import { Button } from "@/components/ui/button";
 import { CategoryEditor } from "@/components/admin/category-editor";
 import { CategoryList, type CategoryRow } from "@/components/admin/category-list";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Группы товаров" };
 
 export default async function AdminCategoriesPage() {
+  const tt = await getAdminT();
   const rows = await prisma.category.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     include: { translations: true, _count: { select: { products: true } } },
@@ -54,23 +56,23 @@ export default async function AdminCategoriesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold">Группы товаров</h1>
+          <h1 className="font-display text-2xl font-bold">{tt("Группы товаров")}</h1>
           <p className="text-sm text-muted-foreground">
-            Порядок здесь = порядок на сайте. Перетащите строку или используйте стрелки.
+            {tt("Порядок здесь = порядок на сайте. Перетащите строку или используйте стрелки.")}
           </p>
         </div>
         <CategoryEditor
           labelSuggestions={labelSuggestions}
           trigger={
             <Button>
-              <Plus /> Новая группа
+              <Plus /> {tt("Новая группа")}
             </Button>
           }
         />
       </div>
       <CategoryList categories={categories} labelSuggestions={labelSuggestions} />
       <p className="text-xs text-muted-foreground">
-        Стартовые группы и группы с товарами удалить нельзя — их можно скрыть. Пустую свою группу можно удалить.
+        {tt("Стартовые группы и группы с товарами удалить нельзя — их можно скрыть. Пустую свою группу можно удалить.")}
       </p>
     </div>
   );

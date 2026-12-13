@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { FileText } from "lucide-react";
 import { PAGE_TEXT_GROUPS } from "@/lib/page-texts";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Тексты страниц" };
 
-export default function AdminPagesList() {
+export default async function AdminPagesList() {
+  const tt = await getAdminT();
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-display text-2xl font-bold">Тексты страниц</h1>
+        <h1 className="font-display text-2xl font-bold">{tt("Тексты страниц")}</h1>
         <p className="text-sm text-muted-foreground">
-          Выберите страницу — откроется форма со всеми её текстами на 4 языках. Цены, адрес, телефон, часы работы и
-          районы доставки меняются в «Настройках» и «Доставке», товары — в «Товарах».
+          {tt("Выберите страницу — откроется форма со всеми её текстами на 4 языках. Цены, адрес, телефон, часы работы и районы доставки меняются в «Настройках» и «Доставке», товары — в «Товарах».")}
         </p>
       </div>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -23,9 +24,9 @@ export default function AdminPagesList() {
             >
               <FileText className="mt-0.5 size-5 shrink-0 text-primary" />
               <span>
-                <span className="block font-semibold">{group.title}</span>
+                <span className="block font-semibold">{tt(group.title)}</span>
                 <span className="block text-sm text-muted-foreground">
-                  {group.description || `Страница ${group.url}`} · полей: {group.fields.length}
+                  {tt(group.description) || tt("Страница {0}", { 0: group.url })} {tt("· полей:")}{" "}{group.fields.length}
                 </span>
               </span>
             </Link>

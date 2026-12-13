@@ -8,6 +8,7 @@ import { purgeData } from "@/lib/actions/data-purge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useAdminT } from "@/components/admin/admin-i18n";
 
 const PHRASE = "УДАЛИТЬ";
 
@@ -36,6 +37,7 @@ function Option({
 }
 
 export function PurgeForm({ stats }: { stats: { orders: number; active: number; customers: number; staff: number } }) {
+  const tt = useAdminT();
   const router = useRouter();
   const [orders, setOrders] = React.useState(false);
   const [customers, setCustomers] = React.useState(false);
@@ -56,16 +58,16 @@ export function PurgeForm({ stats }: { stats: { orders: number; active: number; 
       result = await purgeData({ orders, customers: customers || orders, staff, phrase, password });
     } catch (error) {
       // Сбой связи или сервер обновлён, а страница открыта со старой версией
-      result = { ok: false, error: `Сервер не ответил (${error instanceof Error ? error.message : "ошибка"}). Обновите страницу (Ctrl+F5) и повторите.` };
+      result = { ok: false, error: tt("Сервер не ответил ({0}). Обновите страницу (Ctrl+F5) и повторите.", { 0: error instanceof Error ? error.message : tt("ошибка") }) };
     } finally {
       setPending(false);
     }
     setErrors(result.fieldErrors ?? {});
     if (!result.ok) {
-      toast.error(result.error ?? "Не удалось очистить данные", { duration: 15_000 });
+      toast.error(tt(result.error ?? "Не удалось очистить данные"), { duration: 15_000 });
       return;
     }
-    toast.success(result.summary ?? "Готово", { duration: 10_000 });
+    toast.success(tt(result.summary ?? "Готово"), { duration: 10_000 });
     setOrders(false);
     setCustomers(false);
     setStaff(false);
@@ -80,45 +82,45 @@ export function PurgeForm({ stats }: { stats: { orders: number; active: number; 
         <Option
           checked={orders}
           onChange={setOrders}
-          title={`Вся история заказов — ${stats.orders}`}
-          hint={`Удаляются все заказы${stats.active ? `, в том числе незавершённые (${stats.active})` : ""}, вместе с ними — клиенты и журнал уведомлений. Выручка и аналитика обнулятся. Остатки на складе не меняются.`}
+          title={tt("Вся история заказов — {0}", { 0: stats.orders })}
+          hint={tt("Удаляются все заказы{0}, вместе с ними — клиенты и журнал уведомлений. Выручка и аналитика обнулятся. Остатки на складе не меняются.", { 0: stats.active ? tt(", в том числе незавершённые ({0})", { 0: stats.active }) : "" })}
         />
         <Option
           checked={customers || orders}
           onChange={setCustomers}
           disabled={orders}
-          title={`Все клиенты — ${stats.customers}`}
+          title={tt("Все клиенты — {0}", { 0: stats.customers })}
           hint={
             orders
-              ? "Удаляются вместе с заказами."
-              : "Из завершённых и отменённых заказов стираются имя, телефон, e-mail, адрес и комментарий. Суммы остаются для аналитики. Незавершённые заказы не трогаются."
+              ? tt("Удаляются вместе с заказами.")
+              : tt("Из завершённых и отменённых заказов стираются имя, телефон, e-mail, адрес и комментарий. Суммы остаются для аналитики. Незавершённые заказы не трогаются.")
           }
         />
         <Option
           checked={staff}
           onChange={setStaff}
-          title={`Все сотрудники, кроме администраторов — ${stats.staff}`}
-          hint="Удаляются учётки менеджеров зала и операторов. Администраторы (и вы) остаются."
+          title={tt("Все сотрудники, кроме администраторов — {0}", { 0: stats.staff })}
+          hint={tt("Удаляются учётки менеджеров зала и операторов. Администраторы (и вы) остаются.")}
         />
       </div>
 
       {chosen && (
         <div className="space-y-3 rounded-lg border-2 border-destructive/60 bg-destructive/5 p-4">
           <p className="flex items-center gap-2 text-sm font-semibold text-destructive">
-            <TriangleAlert className="size-4" /> Удаление безвозвратно
+            <TriangleAlert className="size-4" /> {tt("Удаление безвозвратно")}
           </p>
           <label className="block space-y-1 text-sm font-medium">
-            Впишите слово <b>{PHRASE}</b>
+            {tt("Впишите слово")}{" "}<b>{PHRASE}</b>
             <Input value={phrase} onChange={(e) => setPhrase(e.target.value)} autoComplete="off" aria-invalid={!!errors.phrase} />
-            {errors.phrase && <span className="block text-xs text-destructive">{errors.phrase}</span>}
+            {errors.phrase && <span className="block text-xs text-destructive">{tt(errors.phrase)}</span>}
           </label>
           <label className="block space-y-1 text-sm font-medium">
-            Ваш пароль
+            {tt("Ваш пароль")}
             <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={!!errors.password} />
-            {errors.password && <span className="block text-xs text-destructive">{errors.password}</span>}
+            {errors.password && <span className="block text-xs text-destructive">{tt(errors.password)}</span>}
           </label>
           <Button type="submit" variant="danger" size="lg" disabled={!ready || pending}>
-            {pending && <Loader2 className="animate-spin" />} Удалить безвозвратно
+            {pending && <Loader2 className="animate-spin" />} {tt("Удалить безвозвратно")}
           </Button>
         </div>
       )}

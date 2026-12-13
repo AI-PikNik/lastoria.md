@@ -3,6 +3,7 @@ import { getStockHiddenProductIds } from "@/lib/site-availability";
 import { prisma } from "@/lib/prisma";
 import { LOCALES, localizedPath } from "@/lib/i18n/locales";
 import { absoluteUrl, hreflangAlternates } from "@/lib/seo";
+import { showcaseWhere } from "@/lib/promo-showcase-calc";
 
 export const revalidate = 3600;
 
@@ -38,6 +39,7 @@ function entry(
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let categories: { slug: string; updatedAt: Date }[] = [];
   let products: { slug: string; updatedAt: Date }[] = [];
+  let promotions = 0;
   try {
     const hidden = await getStockHiddenProductIds();
     [categories, products] = await Promise.all([
@@ -50,12 +52,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         select: { slug: true, updatedAt: true },
       }),
     ]);
+    promotions = await prisma.promo.count({ where: showcaseWhere(new Date()) });
   } catch {
     // без БД отдаём только статические страницы
   }
   const now = new Date();
   return [
     ...STATIC_PATHS.flatMap((p) => entry(p.path, now, p.priority, p.changeFrequency)),
+    // Раздел «Акции» — только когда в нём что-то есть
+    ...(promotions > 0 ? entry("/promotions", now, 0.8, "daily") : []),
     ...categories.flatMap((c) => entry(`/menu/group/${c.slug}`, c.updatedAt, 0.7, "weekly")),
     ...products.flatMap((p) => entry(`/menu/${p.slug}`, p.updatedAt, 0.8, "weekly")),
   ];

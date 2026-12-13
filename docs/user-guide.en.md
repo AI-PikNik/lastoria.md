@@ -2,12 +2,12 @@
 
 A guide for the pizzeria owner and staff: how to work in the site's admin panel,
 what each section does and how to handle common tasks. It describes version
-**0.17**. The current version is shown at the bottom of the admin menu (`ver: …`);
+**0.18**. The current version is shown at the bottom of the admin menu (`ver: …`);
 click it to see the changelog.
 
-The admin panel can be switched to English (RU / EN in the header). Sections that
-are not translated yet stay in Russian, so this guide gives the Russian label of
-every button and section in quotes, followed by its meaning in English.
+The admin panel can be switched to English (RU / EN in the header). The guide
+gives the Russian label of buttons and sections in quotes, followed by the English
+one — useful when the admin panel is in Russian.
 
 🇷🇺 [Русская версия](user-guide.ru.md) · Installing and updating the site — [README](../README.en.md)
 
@@ -41,6 +41,7 @@ every button and section in quotes, followed by its meaning in English.
   - [5.2. Promo code and where the discount applies](#52-promo-code-and-where-the-discount-applies)
   - [5.3. Participant limit](#53-participant-limit)
   - [5.4. Ad-link-only promotion](#54-ad-link-only-promotion)
+  - [5.5. “Promotions” section on the website](#55-promotions-section-on-the-website)
 - [6. Links and QR codes](#6-links-and-qr-codes)
   - [6.1. Creating a link](#61-creating-a-link)
   - [6.2. QR code for printing](#62-qr-code-for-printing)
@@ -89,12 +90,12 @@ that e-mail is blocked for 15 minutes.
 - **Header**: staff name and role, 🔔 — quickly mute or unmute sound, ⚙ —
   [this device settings](#13-this-device-settings), «Выйти» (sign out).
 - **Admin language — RU / EN** in the header. The choice is saved per staff
-  member, so everyone keeps their own language on all devices. Translated into
-  English so far: the menu, sign-in, dashboard, orders, new order, “My
-  notifications”, “Appearance” and this guide; other sections are still in Russian.
+  member, so everyone keeps their own language on all devices. All sections and
+  messages are translated; data (product names, website texts, the activity log)
+  stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.17.0`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.18.0`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -427,6 +428,48 @@ a promotion that applies on the site. Then:
 - a new click on the ad is a new visit, so the discount is available again. To allow
   one purchase per person, also enable "One order per phone number".
 
+### 5.5. “Promotions” section on the website
+
+The website has a **«Акции» (Promotions)** section (a menu item next to “Menu”). It
+shows cards of the promotions you decided to show to customers.
+
+**How to show a promotion.** In the promotion form, the **«Раздел «Акции» на сайте»
+(“Promotions” section on the website)** block:
+
+| Field | What it does |
+| --- | --- |
+| Show on website | the promotion card appears in the section |
+| Promotion description for customers | terms in plain words in 4 languages; an empty language → Romanian |
+| Promotion image | optional, landscape 16:9; without it — a red panel with the discount |
+
+To show or hide quickly — the **«На сайте / Скрыта» (On website / Hidden)** button
+in the promo list.
+
+**What the customer sees:** the discount in large type (“−20%”, “−50 MDL” or a
+special price), the name and description, the end date (“Until 31.12.2026”), the
+minimum total, places left when there is a limit, the promo code with a “Copy”
+button (or “The discount applies automatically”), and the menu sections or products
+of the promotion with prices and an “Add to cart” button.
+
+**Important:**
+
+- **a hidden promotion keeps working** — automatically, by promo code or by link.
+  The flag only affects the showcase;
+- a card is visible while the promotion is on, its period is running and places
+  remain; after that it disappears by itself;
+- “ad link only” and “admin only” promotions cannot be shown: they can only be
+  obtained via the link or from staff;
+- the “Promotions” menu item appears only when the section has at least one card;
+  the section is included in the sitemap for Google.
+
+The promo list has two tabs: **«Действуют сейчас» (Running now)** — on, in period,
+with places left — and **«Все» (All)**. Next to them — how many promotions are on
+the website now and an “Open” link.
+
+**Example.** “Drinks −10% with code DRINKS10”: description “Any drink from the menu
+10% cheaper”, turn on “Show on website”. The website shows a card with the code, a
+“Copy” button and a link to the “Drinks” section.
+
 ---
 
 ## 6. Links and QR codes
@@ -544,7 +587,8 @@ checkout and the fee is calculated automatically. The minimum order amount is in
 
 The **«Оформление» (Appearance)** menu item (administrators only) holds seasonal
 modules you can switch on and off without a developer. There is one module so far:
-**snowflakes** falling over the website.
+**snowflakes** — drawn six-armed crystals of three kinds that fall and slowly
+rotate over the website.
 
 | Field | What it does |
 | --- | --- |

@@ -6,10 +6,12 @@ import { ORDER_STATUS_COLORS, ORDER_STATUS_LABELS, REVENUE_STATUSES } from "@/li
 import { Badge } from "@/components/ui/badge";
 import { BackButton } from "@/components/admin/back-button";
 import { CustomerForm } from "@/components/admin/customer-form";
+import { getAdminT } from "@/lib/admin-i18n/server";
 
 export const metadata = { title: "Клиент" };
 
 export default async function AdminCustomerPage({ params }: PageProps<"/admin/customers/[phone]">) {
+  const tt = await getAdminT();
   const phone = decodeURIComponent((await params).phone);
   const orders = await prisma.order.findMany({ where: { phone }, orderBy: { createdAt: "desc" } });
   if (orders.length === 0) notFound();
@@ -20,11 +22,11 @@ export default async function AdminCustomerPage({ params }: PageProps<"/admin/cu
 
   return (
     <div className="space-y-6">
-      <BackButton fallback="/admin/customers" label="Назад" />
+      <BackButton fallback="/admin/customers" label={tt("Назад")} />
       <div>
         <h1 className="font-display text-2xl font-bold">{latest.customerName}</h1>
         <p className="text-sm text-muted-foreground">
-          {phone} · заказов: {orders.length} · покупок на {formatMoney(spent, "admin")}
+          {phone} {tt("· заказов:")}{" "}{orders.length} {tt("· покупок на")}{" "}{formatMoney(spent, "admin")}
         </p>
       </div>
 
@@ -35,7 +37,7 @@ export default async function AdminCustomerPage({ params }: PageProps<"/admin/cu
       />
 
       <section className="rounded-xl border border-border bg-card">
-        <h2 className="border-b border-border px-4 py-3 font-semibold">Заказы клиента</h2>
+        <h2 className="border-b border-border px-4 py-3 font-semibold">{tt("Заказы клиента")}</h2>
         <ul className="divide-y divide-border">
           {orders.map((order) => (
             <li key={order.id}>
@@ -47,7 +49,7 @@ export default async function AdminCustomerPage({ params }: PageProps<"/admin/cu
                 <span className="flex items-center gap-3">
                   <span className="font-semibold">{formatMoney(order.total, "admin")}</span>
                   <Badge variant="outline" className={ORDER_STATUS_COLORS[order.status]}>
-                    {ORDER_STATUS_LABELS[order.status]}
+                    {tt(ORDER_STATUS_LABELS[order.status])}
                   </Badge>
                 </span>
               </Link>

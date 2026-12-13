@@ -14,7 +14,8 @@ export function isAdminLocale(value: unknown): value is AdminLocale {
 }
 
 export type TranslateValues = Record<string, string | number | null | undefined>;
-export type AdminT = (text: string, values?: TranslateValues) => string;
+/** Перевод; пустое значение (null/undefined — например, ошибки нет) возвращается как есть */
+export type AdminT = <T extends string | null | undefined>(text: T, values?: TranslateValues) => T extends string ? string : T;
 
 function interpolate(text: string, values?: TranslateValues): string {
   if (!values) return text;
@@ -22,5 +23,9 @@ function interpolate(text: string, values?: TranslateValues): string {
 }
 
 export function createAdminT(locale: AdminLocale, dictionary: Record<string, string> | null): AdminT {
-  return (text, values) => interpolate(locale === "en" && dictionary?.[text] ? dictionary[text] : text, values);
+  const t = (text: string | null | undefined, values?: TranslateValues) => {
+    if (typeof text !== "string") return text;
+    return interpolate(locale === "en" && dictionary?.[text] ? dictionary[text] : text, values);
+  };
+  return t as AdminT;
 }

@@ -23,7 +23,8 @@
     "closeMenu": "Închide meniul",
     "language": "Limba",
     "mainNav": "Navigare principală",
-    "breadcrumbs": "Navigare"
+    "breadcrumbs": "Navigare",
+    "promotions": "Promoții"
   },
   "header": {
     "call": "Sună-ne",
@@ -418,5 +419,25 @@
     "ended": "Oferta „{name}” s-a încheiat",
     "close": "Închide",
     "used": "Acest link a fost deja folosit pentru o comandă — oferta nu mai este valabilă"
+  },
+  "promotions": {
+    "title": "Promoții",
+    "description": "Promoțiile și reducerile active {brand}: condiții, termene și coduri promoționale. Pizza cu livrare în Chișinău.",
+    "subtitle": "Reduceri și oferte speciale",
+    "empty": "Momentan nu sunt promoții — reveniți mai târziu.",
+    "toMenu": "Vezi meniul",
+    "until": "Până la {date}",
+    "minOrder": "La comenzi de la {amount}",
+    "code": "Cod promoțional",
+    "codeHint": "Introduceți-l în coș",
+    "copy": "Copiază",
+    "copied": "Copiat",
+    "auto": "Reducerea se aplică automat — în coș",
+    "remaining": "Locuri rămase: {count}",
+    "onePerPhone": "O singură dată pe număr de telefon",
+    "wholeOrder": "Pentru toată comanda",
+    "groups": "Reducere la secțiunile meniului:",
+    "specialPrice": "preț special",
+    "products": "Produse la promoție"
   }
 }

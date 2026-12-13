@@ -66,7 +66,27 @@ for (const file of process.argv.slice(2)) {
     edits.push({ start: node.getStart(sf), end: node.getEnd(), text: replacement });
   };
 
+  const isTt = (n) => ts.isCallExpression(n) && n.expression.getText(sf) === "tt";
   const visit = (node) => {
+    // Сообщения с сервера (result.error и т. п.) — переводятся по словарю при показе
+    if (ts.isCallExpression(node) && CALLS.has(node.expression.getText(sf)) && node.arguments[0]) {
+      const a = node.arguments[0];
+      const literal = ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a) || ts.isTemplateExpression(a);
+      const empty = a.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(a) && a.text === "undefined");
+      if (!literal && !empty && !isTt(a) && !ts.isObjectLiteralExpression(a) && !ts.isArrowFunction(a)) {
+        add(a, `tt(${a.getText(sf)})`);
+        return;
+      }
+    }
+    // {error} / {formError} / {errors.name} в JSX — текст ошибки с сервера
+    if (ts.isJsxExpression(node) && node.expression && ts.isJsxElement(node.parent)) {
+      const e = node.expression;
+      const text = e.getText(sf);
+      if (/^(error|formError|message|errors\.\w+|fieldErrors\.\w+|errors\[[^\]]+\]|state\.error|result\.error)$/.test(text)) {
+        add(e, `tt(${text})`);
+        return;
+      }
+    }
     if (ts.isJsxText(node) && CYR.test(node.text)) {
       const raw = node.getText(sf);
       const trimmed = raw.replace(/\s+/g, " ").trim();
