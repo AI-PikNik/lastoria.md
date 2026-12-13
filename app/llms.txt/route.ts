@@ -41,7 +41,7 @@ export async function GET() {
         .map((p) => ({
           name: p.name,
           slug: p.slug,
-          price: `${p.hasVariants ? "from " : ""}${money(p.price)}`,
+          price: `${p.cardVariants.length > 1 ? "from " : ""}${money(p.price)}`,
           description: p.shortDescription,
         })),
     })),

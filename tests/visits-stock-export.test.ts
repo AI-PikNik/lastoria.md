@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
@@ -174,5 +175,29 @@ describe("выгрузка для 1С", () => {
 
   it("журнал знает раздел выгрузки", () => {
     expect(AUDIT_SECTIONS.export).toBe("Выгрузка в 1С");
+  });
+});
+
+describe("0.16.1: /go без имени, плашка cookie, выбор размера", () => {
+  const read = (f: string) => readFileSync(f, "utf8");
+
+  it("/go без имени ведёт на главную, минуя языковой proxy", () => {
+    expect(read("app/go/route.ts")).toContain('target: "HOME"');
+    expect(read("proxy.ts")).toContain('pathname === "/go"');
+  });
+
+  it("плашка cookie есть в HTML сразу, у выбравших скрывается до загрузки скриптов", () => {
+    const layout = read("app/[locale]/layout.tsx");
+    expect(layout).toContain("has-consent");
+    expect(layout).toContain("suppressHydrationWarning");
+    expect(read("app/globals.css")).toMatch(/\.has-consent \[data-cookie-banner\][^}]*display: none/);
+    expect(read("components/public/consent/cookie-banner.tsx")).toContain("consent !== undefined");
+  });
+
+  it("карточка товара: несколько размеров — выбор в панели, один — сразу в корзину", () => {
+    const card = read("components/public/product-card.tsx");
+    expect(card).toContain("cardVariants.length > 1");
+    expect(card).toContain("<VariantPicker");
+    expect(card).toContain("variantKey={product.cardVariants[0]?.key ?? null}");
   });
 });

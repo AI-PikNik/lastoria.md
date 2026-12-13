@@ -8,6 +8,8 @@ const PREFIXED_LOCALES = routing.locales.filter((l) => l !== routing.defaultLoca
 
 export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // /go без имени ссылки обрабатывает app/go/route.ts (ведёт на главную), языковой proxy не нужен
+  if (pathname === "/go") return NextResponse.next();
   const hasPrefix = routing.locales.some(
     (l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`)
   );

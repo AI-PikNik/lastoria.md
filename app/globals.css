@@ -133,3 +133,8 @@ html button {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
 }
+
+/* Плашка cookie рисуется в HTML сразу; у тех, кто уже выбрал, её прячет класс от скрипта в <head> */
+.has-consent [data-cookie-banner] {
+  display: none !important;
+}

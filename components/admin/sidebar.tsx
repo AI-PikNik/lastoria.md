@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -16,6 +17,8 @@ import {
   Languages,
   LayoutDashboard,
   UserCog,
+  PanelLeftClose,
+  PanelLeftOpen,
   Percent,
   Pizza,
   QrCode,
@@ -66,53 +69,115 @@ function useActive() {
   return (href: string, exact?: boolean) => (exact ? pathname === href : pathname.startsWith(href));
 }
 
+type SidebarMode = "auto" | "open" | "closed";
+const SIDEBAR_KEY = "lastoria:admin-sidebar";
+
+/**
+ * Боковое меню. На планшете (768–1279 px) по умолчанию свёрнуто до иконок —
+ * больше места под таблицы и формы; на широком экране развёрнуто. Кнопка
+ * вверху меню закрепляет выбор (запоминается в браузере).
+ */
 export function AdminSidebar({ role }: { role: Role }) {
   const isActive = useActive();
+  const [mode, setMode] = React.useState<SidebarMode>("auto");
+
+  React.useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const saved = window.localStorage.getItem(SIDEBAR_KEY);
+        if (saved === "open" || saved === "closed") setMode(saved);
+      } catch {
+        // localStorage недоступен — остаётся «авто»
+      }
+    });
+  }, []);
+
+  const toggle = () => {
+    // Что видно сейчас: в «авто» на экране уже 1280+ меню развёрнуто
+    const expandedNow = mode === "open" || (mode === "auto" && window.matchMedia("(min-width: 1280px)").matches);
+    const next: SidebarMode = expandedNow ? "closed" : "open";
+    setMode(next);
+    try {
+      window.localStorage.setItem(SIDEBAR_KEY, next);
+    } catch {
+      // не страшно — выбор действует до перезагрузки
+    }
+  };
+
+  // Видимость подписей: «авто» — только на 1280+, иначе по выбору
+  const label = mode === "auto" ? "hidden xl:inline" : mode === "open" ? "inline" : "hidden";
+  const width = mode === "auto" ? "w-14 xl:w-56" : mode === "open" ? "w-56" : "w-14";
+  const ToggleIcon = mode === "open" ? PanelLeftClose : mode === "closed" ? PanelLeftOpen : null;
+
   return (
-    <nav className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-card p-3 lg:flex">
-      <Link href="/admin" className="mb-3 px-2 font-display text-xl font-bold italic text-primary">
-        La Storia
-        <span className="block font-sans text-xs font-normal not-italic text-muted-foreground">админ-панель</span>
-      </Link>
+    <nav
+      className={cn("sticky top-0 hidden h-screen shrink-0 flex-col gap-0.5 overflow-y-auto overflow-x-hidden border-r border-border bg-card p-2 transition-[width] duration-200 md:flex", width)}
+      aria-label="Разделы админки"
+    >
+      <div className="mb-3 flex items-center justify-between gap-1">
+        <Link href="/admin" className={cn("px-2 font-display text-xl font-bold italic text-primary", label)}>
+          La Storia
+          <span className="block font-sans text-xs font-normal not-italic text-muted-foreground">админ-панель</span>
+        </Link>
+        <button
+          type="button"
+          onClick={toggle}
+          className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+          title="Свернуть / развернуть меню"
+          aria-label="Свернуть или развернуть меню"
+        >
+          {ToggleIcon ? (
+            <ToggleIcon className="size-5" />
+          ) : (
+            <>
+              <PanelLeftOpen className="size-5 xl:hidden" />
+              <PanelLeftClose className="hidden size-5 xl:block" />
+            </>
+          )}
+        </button>
+      </div>
       {navFor(role).map((item) => {
         const Icon = item.icon;
         return (
           <Link
             key={item.href}
             href={item.href}
+            title={item.label}
             className={cn(
-              "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium",
+              "flex min-h-10 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium",
               isActive(item.href, item.exact) ? "bg-primary text-primary-foreground" : "text-foreground/80 hover:bg-secondary"
             )}
           >
-            <Icon className="size-4" />
-            {item.label}
+            <Icon className="size-4 shrink-0" />
+            <span className={cn("truncate", label)}>{item.label}</span>
           </Link>
         );
       })}
       <a
         href="/"
         target="_blank"
+        title="Открыть сайт"
         className="mt-auto flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-secondary"
       >
-        <ExternalLink className="size-4" /> Открыть сайт
+        <ExternalLink className="size-4 shrink-0" /> <span className={label}>Открыть сайт</span>
       </a>
       <Link
         href="/admin/version"
         className="rounded-md px-3 py-1 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"
         title="Что нового в этой версии"
       >
-        ver: {CURRENT_RELEASE.version}
+        <span className={label}>ver: </span>
+        {CURRENT_RELEASE.version}
       </Link>
     </nav>
   );
 }
 
-/** Навигация админки на телефоне/планшете — горизонтальная лента */
+/** Навигация админки на телефоне — горизонтальная лента (с 768 px — боковое меню) */
 export function AdminMobileNav({ role }: { role: Role }) {
   const isActive = useActive();
   return (
-    <nav className="no-scrollbar flex gap-1 overflow-x-auto border-b border-border bg-card px-3 py-2 lg:hidden">
+    <nav className="no-scrollbar flex gap-1 overflow-x-auto border-b border-border bg-card px-3 py-2 md:hidden">
       {navFor(role).map((item) => (
         <Link
           key={item.href}

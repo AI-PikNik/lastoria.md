@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -20,11 +19,30 @@ import { CATEGORY_KIND_LABELS } from "@/lib/constants";
 import { LocalizedFields } from "./localized-fields";
 import { toLocalized } from "@/lib/admin-forms";
 import { DateTimeField } from "./date-time-field";
+import { PromoTargetPicker, type PickerOption } from "./promo-target-picker";
 
 interface Option {
   id: string;
   name: string;
 }
+
+interface ProductOption extends Option {
+  categoryId?: string;
+  isActive?: boolean;
+}
+
+interface CategoryOption extends Option {
+  kind?: string;
+  isActive?: boolean;
+}
+
+const SCOPE_HINTS: Record<string, string> = {
+  PRODUCT: "Отметьте конкретные товары. Поиск — по названию; «выбрать все» у группы отмечает всё из неё сразу.",
+  CATEGORY: "Группы — как разделы меню на сайте (Пицца, Напитки…). Скидка на все товары выбранных групп, в том числе добавленные позже.",
+  PRODUCT_TYPE:
+    "Тип задаётся у каждой группы (Группы товаров → «Тип»). Удобно, когда групп одного типа несколько: например, «Пицца классика» и «Пицца премиум» — обе типа «Пицца». Если группа одна — проще выбрать её в «Группы товаров».",
+  CART: "Скидка на весь заказ (с учётом минимальной суммы, если задана).",
+};
 
 interface PromoData {
   id: string;
@@ -59,8 +77,8 @@ export function PromoForm({
   categories,
 }: {
   promo?: PromoData;
-  products: Option[];
-  categories: Option[];
+  products: ProductOption[];
+  categories: CategoryOption[];
 }) {
   const router = useRouter();
   const [type, setType] = React.useState(promo?.type ?? "PERCENT");
@@ -70,10 +88,6 @@ export function PromoForm({
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
-
-  const toggleTarget = (id: string) => {
-    setTargetIds((prev) => (prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]));
-  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -104,13 +118,24 @@ export function PromoForm({
     router.refresh();
   };
 
-  const targetOptions: Option[] =
+  const categoryName = new Map(categories.map((c) => [c.id, c.name]));
+  const targetOptions: PickerOption[] =
     scope === "PRODUCT"
-      ? products
+      ? products.map((p) => ({
+          id: p.id,
+          name: p.name,
+          group: (p.categoryId && categoryName.get(p.categoryId)) || "Без группы",
+          hint: p.isActive === false ? "скрыт" : undefined,
+          muted: p.isActive === false,
+        }))
       : scope === "CATEGORY"
-      ? categories
+      ? categories.map((c) => ({ id: c.id, name: c.name, hint: c.isActive === false ? "скрыта" : undefined, muted: c.isActive === false }))
       : scope === "PRODUCT_TYPE"
-      ? Object.entries(CATEGORY_KIND_LABELS).map(([id, name]) => ({ id, name }))
+      ? Object.entries(CATEGORY_KIND_LABELS).map(([id, name]) => {
+          // Какие группы сейчас относятся к этому типу — чтобы было понятно, что попадёт в акцию
+          const members = categories.filter((c) => c.kind === id).map((c) => c.name);
+          return { id, name, hint: members.length ? `группы: ${members.join(", ")}` : "групп этого типа нет", muted: members.length === 0 };
+        })
       : [];
 
   return (
@@ -162,30 +187,25 @@ export function PromoForm({
           <Select value={scope} onValueChange={(v) => { setScope(v); setTargetIds([]); }}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="PRODUCT">Товар</SelectItem>
-              <SelectItem value="CATEGORY">Группа товаров</SelectItem>
-              <SelectItem value="PRODUCT_TYPE">Тип группы (пицца, напитки…)</SelectItem>
-              <SelectItem value="CART">Вся корзина</SelectItem>
+              <SelectItem value="PRODUCT">Отдельные товары</SelectItem>
+              <SelectItem value="CATEGORY">Группы товаров (разделы меню)</SelectItem>
+              <SelectItem value="PRODUCT_TYPE">Все группы одного типа</SelectItem>
+              <SelectItem value="CART">Весь заказ</SelectItem>
             </SelectContent>
           </Select>
+          <p className="mt-1 text-xs text-muted-foreground">{SCOPE_HINTS[scope]}</p>
         </div>
 
         {scope !== "CART" && (
           <div>
-            <Label>Цели</Label>
-            <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-md border border-border p-3">
-              {targetOptions.map((option) => (
-                <div key={option.id} className="flex items-center gap-2">
-                  <Checkbox
-                    id={`target-${option.id}`}
-                    checked={targetIds.includes(option.id)}
-                    onCheckedChange={() => toggleTarget(option.id)}
-                  />
-                  <Label htmlFor={`target-${option.id}`} className="font-normal">
-                    {option.name}
-                  </Label>
-                </div>
-              ))}
+            <Label>{scope === "PRODUCT" ? "Товары" : scope === "CATEGORY" ? "Группы" : "Типы групп"}</Label>
+            <div className="mt-2">
+              <PromoTargetPicker
+                options={targetOptions}
+                value={targetIds}
+                onChange={setTargetIds}
+                searchPlaceholder={scope === "PRODUCT" ? "Найти товар или группу" : "Найти"}
+              />
             </div>
             {errors.targetIds && <p className="mt-1 text-xs text-destructive">{errors.targetIds}</p>}
           </div>

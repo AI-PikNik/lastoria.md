@@ -131,7 +131,9 @@
     "notFound": "Товар не найден",
     "choose": "Выбрать",
     "related": "Вам может понравиться",
-    "priceFromValue": "от {price}"
+    "priceFromValue": "от {price}",
+    "chooseSize": "Выберите вариант",
+    "details": "Подробнее о товаре"
   },
   "cart": {
     "title": "Корзина",

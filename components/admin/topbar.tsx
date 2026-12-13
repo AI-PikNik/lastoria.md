@@ -12,7 +12,7 @@ export function AdminTopbar({ name, email, role }: { name: string; email: string
         {name} · {email} ·{" "}
         <span className="font-medium text-foreground">{ROLE_LABELS[role]}</span>
       </span>
-      <Link href="/admin/version" className="shrink-0 text-xs text-muted-foreground hover:text-foreground lg:hidden">
+      <Link href="/admin/version" className="shrink-0 text-xs text-muted-foreground hover:text-foreground md:hidden">
         ver: {CURRENT_RELEASE.version}
       </Link>
       <AdminAlerts />

@@ -131,7 +131,9 @@
     "notFound": "Produsul nu a fost găsit",
     "choose": "Alege",
     "related": "Poate îți place și",
-    "priceFromValue": "de la {price}"
+    "priceFromValue": "de la {price}",
+    "chooseSize": "Alegeți varianta",
+    "details": "Despre produs"
   },
   "cart": {
     "title": "Coș",

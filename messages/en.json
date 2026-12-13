@@ -131,7 +131,9 @@
     "notFound": "Product not found",
     "choose": "Choose",
     "related": "You may also like",
-    "priceFromValue": "from {price}"
+    "priceFromValue": "from {price}",
+    "chooseSize": "Choose an option",
+    "details": "Product details"
   },
   "cart": {
     "title": "Cart",

@@ -6,14 +6,21 @@ import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { useConsent } from "./consent-context";
 
-/** Небольшое окно внизу экрана: «Принять» / «Только необходимые» / ссылка на /cookies */
+/**
+ * Небольшое окно внизу экрана: «Принять» / «Только необходимые» / ссылка на /cookies.
+ * Рисуется уже в HTML страницы (до загрузки скриптов), а у тех, кто выбор уже
+ * сделал, скрывается строкой в <head> (класс has-consent) — иначе плашка
+ * появлялась последней и PageSpeed считал её «самым поздним элементом» (LCP).
+ */
 export function CookieBanner() {
   const t = useTranslations("cookies");
   const { consent, choose } = useConsent();
-  if (consent !== null) return null;
+  // undefined — cookie ещё не прочитана (до гидрации): показываем, CSS спрячет при наличии выбора
+  if (consent !== null && consent !== undefined) return null;
 
   return (
     <div
+      data-cookie-banner=""
       role="dialog"
       aria-live="polite"
       aria-label={t("title")}

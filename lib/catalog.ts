@@ -80,10 +80,19 @@ export interface ProductCardView {
   isSpicy: boolean;
   isFeatured: boolean;
   hasVariants: boolean;
+  /** Доступные размеры/варианты с ценой — выбор прямо из карточки */
+  cardVariants: CardVariant[];
   price: number;
   oldPrice: number | null;
   hasDiscount: boolean;
   promoName: string | null;
+}
+
+export interface CardVariant {
+  key: string;
+  name: string;
+  price: number;
+  oldPrice: number | null;
 }
 
 export interface ProductDetailView extends ProductCardView {
@@ -167,6 +176,7 @@ async function toViews(rows: ProductWithRelations[], locale: AppLocale) {
       isSpicy: p.isSpicy,
       isFeatured: p.isFeatured,
       hasVariants: variants.length > 0,
+      cardVariants: [],
       price: price.price,
       oldPrice: price.oldPrice,
       hasDiscount: price.hasDiscount,
@@ -193,6 +203,7 @@ async function toViews(rows: ProductWithRelations[], locale: AppLocale) {
       card.price = cheapest.price;
       card.oldPrice = cheapest.oldPrice;
       card.hasDiscount = pricedVariants.some((v) => v.oldPrice != null && v.oldPrice > v.price) || card.hasDiscount;
+      card.cardVariants = pricedVariants.map((v) => ({ key: v.key, name: v.name, price: v.price, oldPrice: v.oldPrice }));
     }
     const detail: ProductDetailView = {
       ...card,
@@ -254,6 +265,7 @@ export async function getProductCards(
     isSpicy: v.isSpicy,
     isFeatured: v.isFeatured,
     hasVariants: v.hasVariants,
+    cardVariants: v.cardVariants,
     price: v.price,
     oldPrice: v.oldPrice,
     hasDiscount: v.hasDiscount,

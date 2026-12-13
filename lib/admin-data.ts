@@ -23,7 +23,7 @@ export async function getProductOptions() {
     orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }],
     include: { translations: true },
   });
-  return rows.map((p) => ({ id: p.id, name: adminName(p.translations, p.slug) }));
+  return rows.map((p) => ({ id: p.id, name: adminName(p.translations, p.slug), categoryId: p.categoryId, isActive: p.isActive }));
 }
 
 /**

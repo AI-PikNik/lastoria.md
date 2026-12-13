@@ -1,12 +1,10 @@
 import { useTranslations } from "next-intl";
-import { ChevronRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import type { ProductCardView } from "@/lib/catalog";
 import type { AppLocale } from "@/lib/i18n/locales";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { ProductPhoto } from "./product-photo";
 import { AddToCartButton } from "./add-to-cart-button";
+import { VariantPicker } from "./variant-picker";
 import { ProductBadges } from "./product-badges";
 import { Price } from "./price";
 
@@ -24,7 +22,6 @@ export function ProductCard({
   locale: AppLocale;
   priority?: boolean;
 }) {
-  const t = useTranslations("product");
   const tMenu = useTranslations("menu");
   const href = `/menu/${product.slug}`;
 
@@ -65,15 +62,19 @@ export function ProductCard({
             price={product.price}
             oldPrice={product.oldPrice}
             locale={locale}
-            fromLabel={product.hasVariants ? tMenu("priceFrom") : undefined}
+            fromLabel={product.cardVariants.length > 1 ? tMenu("priceFrom") : undefined}
           />
-          {product.hasVariants ? (
-            <Link href={href} className={cn(buttonVariants({ variant: "outline" }), "px-3")}>
-              {t("choose")}
-              <ChevronRight aria-hidden="true" />
-            </Link>
+          {product.cardVariants.length > 1 ? (
+            // Несколько размеров — выбор в нижней панели, без перехода на страницу товара
+            <VariantPicker productId={product.id} name={product.name} slug={product.slug} variants={product.cardVariants} locale={locale} />
           ) : (
-            <AddToCartButton productId={product.id} name={product.name} ageRestricted={product.ageRestricted} />
+            // Один вариант — сразу в корзину именно его
+            <AddToCartButton
+              productId={product.id}
+              name={product.cardVariants.length === 1 ? `${product.name} (${product.cardVariants[0].name})` : product.name}
+              variantKey={product.cardVariants[0]?.key ?? null}
+              ageRestricted={product.ageRestricted}
+            />
           )}
         </div>
       </div>

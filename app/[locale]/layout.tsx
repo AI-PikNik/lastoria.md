@@ -14,6 +14,7 @@ import { AgeGateProvider } from "@/components/age-gate/age-gate-context";
 import { ConsentProvider } from "@/components/public/consent/consent-context";
 import { CookieBanner } from "@/components/public/consent/cookie-banner";
 import { PromoLinkBanner } from "@/components/public/promo-link-banner";
+import { CONSENT_COOKIE } from "@/lib/consent";
 import { ConsentedAnalytics } from "@/components/public/consent/consented-analytics";
 import { Header } from "@/components/public/header";
 import { Footer } from "@/components/public/footer";
@@ -81,7 +82,16 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   );
 
   return (
-    <html lang={locale} className={`${fontVariables} antialiased`}>
+    // suppressHydrationWarning: класс has-consent ставит скрипт ниже до загрузки React
+    <html lang={locale} className={`${fontVariables} antialiased`} suppressHydrationWarning>
+      <head>
+        {/* Выбор по cookie уже сделан — плашку согласия не показываем даже на мгновение */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `if(/(?:^|;\\s*)${CONSENT_COOKIE}=(all|necessary)/.test(document.cookie))document.documentElement.classList.add("has-consent")`,
+          }}
+        />
+      </head>
       <body className="paper-texture flex min-h-screen flex-col font-sans text-[1.0625rem] leading-relaxed">
         <a
           href="#main"

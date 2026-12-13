@@ -131,7 +131,9 @@
     "notFound": "Prodotto non trovato",
     "choose": "Scegli",
     "related": "Potrebbe piacerti anche",
-    "priceFromValue": "a partire da {price}"
+    "priceFromValue": "a partire da {price}",
+    "chooseSize": "Scegli la variante",
+    "details": "Dettagli del prodotto"
   },
   "cart": {
     "title": "Carrello",
