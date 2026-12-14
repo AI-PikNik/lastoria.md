@@ -1161,4 +1161,5 @@ export const EN_SECTIONS: Record<string, string> = {
   "Подпись под кодом": "Caption below the code",
   "Цвет": "Color",
   "Для типографии — SVG: масштабируется без потери качества. Печатайте не меньше 2,5 × 2,5 см (круглый — от 3 см), тёмный код на светлом фоне. Белое поле вокруг кода не обрезайте — по нему сканер находит код. После печати проверьте код камерой телефона.": "For the print shop — SVG: scales without quality loss. Print at least 2.5 × 2.5 cm (round — from 3 cm), dark code on a light background. Do not crop the white margin around the code — the scanner finds the code by it. After printing, test the code with a phone camera.",
+  "база от {0}": "database from {0}",
 };

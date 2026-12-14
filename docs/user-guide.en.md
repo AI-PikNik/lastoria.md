@@ -2,7 +2,7 @@
 
 A guide for the pizzeria owner and staff: how to work in the site's admin panel,
 what each section does and how to handle common tasks. It describes version
-**0.21**. The current version is shown at the bottom of the admin menu (`ver: …`);
+**0.22**. The current version is shown at the bottom of the admin menu (`ver: …`);
 click it to see the changelog.
 
 The admin panel can be switched to English (RU / EN in the header). The guide
@@ -95,7 +95,7 @@ that e-mail is blocked for 15 minutes.
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.21.0`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.22.0`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)

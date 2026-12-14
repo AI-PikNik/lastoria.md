@@ -6,6 +6,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
 import { countryFlag, countryName, detectDevice, detectPlatform, extractClickId } from "@/lib/link-visit";
 import { countryByIp } from "@/lib/geoip";
+import { dbipUrl, isValidCountryDb, monthsToTry } from "@/lib/geoip-update";
 import { needsStockApproval, parseApprovalTypes, suggestValues } from "@/lib/stock-calc";
 import { encodeCp1251, encodeCsv, exportDateTime, parseEncoding, parseSeparator, toCsv } from "@/lib/export-csv";
 import { parseExportPeriod, tableToJson } from "@/lib/export-data";
@@ -206,5 +207,19 @@ describe("выгрузка: защита от формул", () => {
   it("формулы со знаком минус, табуляцией и переводом строки экранируются, числа с единицей — нет", () => {
     const csv = toCsv(["A"], [["-2+3+cmd|' /C calc'!A0"], ["\t=1+1"], ["\r=1"], ["-1,25 кг"], ["-5"]]);
     expect(csv).toBe("A\r\n'-2+3+cmd|' /C calc'!A0\r\n'\t=1+1\r\n\"'\r=1\"\r\n-1,25 кг\r\n-5\r\n");
+  });
+});
+
+describe("база «страна по IP»: автообновление", () => {
+  it("пробует текущий и прошлый месяц, адрес DB-IP Lite", () => {
+    expect(monthsToTry(new Date("2026-12-14T10:00:00Z"))).toEqual(["2026-12", "2026-11"]);
+    expect(monthsToTry(new Date("2027-01-01T00:30:00Z"))).toEqual(["2027-01", "2026-12"]);
+    expect(dbipUrl("2026-12")).toBe("https://download.db-ip.com/free/dbip-country-lite-2026-12.mmdb.gz");
+  });
+
+  it("проверка файла: встроенная база проходит, мусор — нет", () => {
+    const db = readFileSync("node_modules/@ip-location-db/dbip-country-mmdb/dbip-country.mmdb");
+    expect(isValidCountryDb(db)).toBe(true);
+    expect(isValidCountryDb(Buffer.from("not a database"))).toBe(false);
   });
 });

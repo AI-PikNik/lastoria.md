@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
+import { geoipInfo } from "@/lib/geoip";
 import { countryFlag, countryName, DEVICE_LABELS, OS_LABELS, PLATFORM_LABELS } from "@/lib/link-visit";
 import type { Breakdown, LinkAnalytics } from "@/lib/link-visits";
 import { cn } from "@/lib/utils";
@@ -55,6 +56,7 @@ async function BreakdownTable({ title, rows, total, label }: { title: string; ro
 /** Аналитика уникальных переходов по ссылке: площадки, страны, устройства, заказы */
 export async function LinkAnalyticsView({ data, period, basePath }: { data: LinkAnalytics; period: string; basePath: string }) {
   const tt = await getAdminT();
+  const geo = geoipInfo();
   const tiles: [string, string, string?][] = [
     ["Уникальные переходы", String(data.visits), "один человек до покупки — один переход"],
     ["Повторные открытия", String(data.repeatClicks), "тот же человек открыл ссылку снова"],
@@ -157,7 +159,7 @@ export async function LinkAnalyticsView({ data, period, basePath }: { data: Link
         <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer" className="underline">
           IP Geolocation by DB-IP
         </a>
-        .
+        {geo.builtAt && ` · ${tt("база от {0}", { 0: formatDate(geo.builtAt) })}`}.
       </p>
     </div>
   );

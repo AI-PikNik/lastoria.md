@@ -18,7 +18,7 @@ describe(".env.example", () => {
   const vars = [...example.matchAll(/^([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]);
   const code = ["app", "lib", "components", "prisma", "scripts", "i18n"]
     .flatMap((d) => sources(d))
-    .concat(["auth.ts", "proxy.ts", "next.config.ts", "prisma.config.ts"])
+    .concat(["auth.ts", "proxy.ts", "next.config.ts", "prisma.config.ts", "instrumentation.ts"])
     .map((f) => readFileSync(f, "utf8"))
     .join("\n");
 

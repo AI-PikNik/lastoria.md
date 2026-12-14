@@ -158,7 +158,8 @@ cp .env.example .env
 | `UPLOAD_PROVIDER` | `local` (default, recommended) or `s3` (optional, advanced) | Restart |
 | `S3_*` | S3 settings, only with `UPLOAD_PROVIDER=s3` | Restart |
 | `EXPORT_API_TOKEN` | token for automatic 1C/ERP export (`/api/export/…`, header `Authorization: Bearer …`), at least 24 characters. Empty — token export disabled; downloads from the admin "Export to 1C" page always work | Restart |
-| `GEOIP_DB_PATH` | usually empty: visitor country comes from the built-in DB-IP Lite database. Path to your own MMDB file (DB-IP, MaxMind GeoLite2 Country) if you need a fresher one | Restart |
+| `GEOIP_DB_PATH` | usually empty: visitor country comes from DB-IP Lite, which the site downloads by itself once a month into `data/geoip/` (not `public/` — it is not served). Path to your own MMDB file (DB-IP, MaxMind GeoLite2 Country) — then there is no auto-update | Restart |
+| `GEOIP_AUTO_UPDATE` | `off` — do not download the country database automatically. Manually: `npx tsx scripts/geoip-update.ts` (the update script runs it too) | Restart |
 
 **Checking e-mail** after setup: "My notifications" → your e-mail → **"Test
 notification"**. "Sent: e-mail" means it works; an error contains the mail server's reply.
