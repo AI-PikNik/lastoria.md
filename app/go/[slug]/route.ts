@@ -7,6 +7,7 @@ import { detectDevice, detectPlatform, extractClickId, VISIT_COOKIE, VISIT_COOKI
 import { recordVisit } from "@/lib/link-visits";
 import { countryByIp } from "@/lib/geoip";
 import { clientIpFrom } from "@/lib/client-ip";
+import { recordLinkMiss } from "@/lib/link-misses";
 
 /**
  * Рекламная ссылка / QR-код: /go/<slug>.
@@ -15,9 +16,9 @@ import { clientIpFrom } from "@/lib/client-ip";
  * можно менять в админке, не перепечатывая QR-код.
  */
 export async function GET(request: NextRequest, ctx: RouteContext<"/go/[slug]">) {
-  const { slug } = await ctx.params;
+  const slug = (await ctx.params).slug.toLowerCase().slice(0, 60);
   const link = await prisma.promoLink.findUnique({
-    where: { slug: slug.toLowerCase().slice(0, 60) },
+    where: { slug },
     include: { promo: { select: { code: true } } },
   });
 
@@ -29,6 +30,10 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/go/[slug]">)
 
   // Неизвестная или выключенная ссылка — на главную, чтобы напечатанный QR не вёл в «404»
   if (!link || !link.isActive) {
+    // Учитываем, чтобы найти «потерянные» QR-коды (удалённая, переименованная или выключенная ссылка)
+    if (!isBotUserAgent(request.headers.get("user-agent"))) {
+      await recordLinkMiss(slug, link ? "DISABLED" : "UNKNOWN").catch((error) => console.error("[go] не удалось записать промах", error));
+    }
     return redirect(linkRedirectPath({ target: "HOME", locale, utmSource: "", utmMedium: "", utmCampaign: "" }));
   }
 

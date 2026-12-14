@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, QrCode } from "lucide-react";
+import { Plus, QrCode, Unlink } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatDateTime } from "@/lib/format";
 import { getSiteUrl } from "@/lib/site-url";
@@ -13,6 +13,8 @@ import { CopyLinkButton } from "@/components/admin/link-qr";
 import { PromoLinkToggle } from "@/components/admin/promo-link-toggle";
 import { deletePromoLink } from "@/lib/actions/promo-links";
 import { getAdminT } from "@/lib/admin-i18n/server";
+import { listLinkMisses } from "@/lib/link-misses";
+import { formatDate } from "@/lib/format";
 
 export const metadata = { title: "Ссылки и QR" };
 
@@ -22,9 +24,10 @@ export default async function AdminLinksPage() {
     orderBy: { createdAt: "desc" },
     include: { promo: { select: { name: true, code: true } } },
   });
-  const [periods, visitStats] = await Promise.all([
+  const [periods, visitStats, misses] = await Promise.all([
     linkPeriodClicks(links.map((l) => l.id)),
     prisma.promoLinkVisit.groupBy({ by: ["linkId", "status"], _count: { _all: true } }),
+    listLinkMisses(30),
   ]);
   const visitsOf = (id: string, status?: "CONVERTED") =>
     visitStats.filter((r) => r.linkId === id && (!status || r.status === status)).reduce((s, r) => s + r._count._all, 0);
@@ -103,7 +106,7 @@ export default async function AdminLinksPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-2">
-                      <PromoLinkToggle id={link.id} isActive={link.isActive} />
+                      <PromoLinkToggle id={link.id} isActive={link.isActive} clicks={link.clicks} />
                       <CopyLinkButton url={url} label={tt("Ссылка")} />
                       <Button asChild variant="outline" size="sm">
                         <Link href={`/admin/links/${link.id}`}>
@@ -112,7 +115,14 @@ export default async function AdminLinksPage() {
                       </Button>
                       <DeleteButton
                         action={deletePromoLink.bind(null, link.id)}
-                        confirmText={tt("Удалить ссылку «{0}»? Напечатанные QR-коды с ней будут вести на главную страницу.", { 0: link.name })}
+                        confirmText={
+                          link.clicks > 0
+                            ? tt(
+                                "Удалить ссылку «{0}»? По ней уже {1} переходов — QR-код напечатан или ссылка опубликована. После удаления все они будут вести на главную страницу без акции, а статистика ссылки удалится. Если ссылка больше не нужна, лучше выключите её переключателем: статистика сохранится, и её можно будет включить снова.",
+                                { 0: link.name, 1: link.clicks }
+                              )
+                            : tt("Удалить ссылку «{0}»? Напечатанные QR-коды с ней будут вести на главную страницу.", { 0: link.name })
+                        }
                       />
                     </div>
                   </TableCell>
@@ -129,6 +139,60 @@ export default async function AdminLinksPage() {
           </TableBody>
         </Table>
       </div>
+
+      <section className="rounded-xl border border-border bg-card" aria-labelledby="misses-title">
+        <div className="border-b border-border px-4 py-3">
+          <h2 id="misses-title" className="flex items-center gap-2 font-semibold">
+            <Unlink className="size-4" aria-hidden /> {tt("Переходы по удалённым и выключенным ссылкам")}
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {tt("За 30 дней. Такие посетители попадают на главную страницу без акции. Если здесь есть переходы — где-то остались напечатанные QR-коды или реклама со старым адресом: создайте ссылку с этим адресом заново или включите выключенную.")}
+          </p>
+        </div>
+        {misses.length === 0 ? (
+          <p className="px-4 py-6 text-center text-sm text-muted-foreground">{tt("Таких переходов нет — все QR-коды и ссылки ведут куда нужно.")}</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{tt("Адрес")}</TableHead>
+                <TableHead>{tt("Что со ссылкой")}</TableHead>
+                <TableHead className="text-right">{tt("Переходы")}</TableHead>
+                <TableHead className="text-right">{tt("Последний")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {misses.map((m) => (
+                <TableRow key={m.slug}>
+                  <TableCell className="break-all font-mono text-sm">/go/{m.slug}</TableCell>
+                  <TableCell className="text-sm">
+                    {m.linkActive && m.linkId ? (
+                      <Link href={`/admin/links/${m.linkId}`} className="text-success hover:underline">
+                        {tt("Сейчас адрес снова работает")}
+                      </Link>
+                    ) : m.linkId ? (
+                      <Link href={`/admin/links/${m.linkId}`} className="text-primary hover:underline">
+                        {tt("Выключена — открыть и включить")}
+                      </Link>
+                    ) : m.history?.kind === "renamed" ? (
+                      tt("Адрес изменён {0} на /go/{1}", { 0: formatDate(m.history.at), 1: m.history.to ?? "" })
+                    ) : m.history?.kind === "deleted" ? (
+                      tt("Удалена {0}", { 0: formatDate(m.history.at) })
+                    ) : (
+                      tt("Такой ссылки не было — опечатка или чужой адрес")
+                    )}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right text-sm tabular-nums">
+                    <b>{m.hits}</b>
+                    <div className="text-xs text-muted-foreground">{tt("дней с переходами: {0}", { 0: m.days })}</div>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right text-sm tabular-nums">{formatDateTime(m.lastAt)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </section>
     </div>
   );
 }

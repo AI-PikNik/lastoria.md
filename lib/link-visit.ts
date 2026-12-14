@@ -170,9 +170,3 @@ export function countryName(code: string | null | undefined): string {
     return code;
   }
 }
-
-/** Флаг страны эмодзи: «MD» → 🇲🇩 */
-export function countryFlag(code: string | null | undefined): string {
-  if (!code || !/^[A-Za-z]{2}$/.test(code)) return "🏳";
-  return String.fromCodePoint(...[...code.toUpperCase()].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
-}

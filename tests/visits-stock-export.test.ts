@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { countryFlag, countryName, detectDevice, detectPlatform, extractClickId } from "@/lib/link-visit";
+import { countryName, detectDevice, detectPlatform, extractClickId } from "@/lib/link-visit";
 import { countryByIp } from "@/lib/geoip";
 import { dbipUrl, isValidCountryDb, monthsToTry } from "@/lib/geoip-update";
 import { needsStockApproval, parseApprovalTypes, suggestValues } from "@/lib/stock-calc";
@@ -72,7 +72,6 @@ describe("уникальный переход по рекламной ссылк
     expect(countryByIp("unknown")).toBeNull();
     expect(countryName("MD")).toBe("Молдова");
     expect(countryName(null)).toBe("Не определена");
-    expect(countryFlag("md")).toBe("🇲🇩");
   });
 });
 

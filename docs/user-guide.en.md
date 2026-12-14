@@ -2,7 +2,7 @@
 
 A guide for the pizzeria owner and staff: how to work in the site's admin panel,
 what each section does and how to handle common tasks. It describes version
-**0.22**. The current version is shown at the bottom of the admin menu (`ver: …`);
+**0.23**. The current version is shown at the bottom of the admin menu (`ver: …`);
 click it to see the changelog.
 
 The admin panel can be switched to English (RU / EN in the header). The guide
@@ -47,6 +47,7 @@ one — useful when the admin panel is in Russian.
   - [6.2. QR code for printing](#62-qr-code-for-printing)
   - [6.3. UTM tags](#63-utm-tags)
   - [6.4. Visit analytics](#64-visit-analytics)
+  - [6.5. Editing, disabling and deleting a link](#65-editing-disabling-and-deleting-a-link)
 - [7. Delivery](#7-delivery)
 - [8. Site texts and translations](#8-site-texts-and-translations)
 - [9. Settings](#9-settings)
@@ -95,7 +96,7 @@ that e-mail is blocked for 15 minutes.
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.22.1`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.23.0`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -499,7 +500,7 @@ destination at any time — a printed code stays the same.
 | Field | Notes |
 | --- | --- |
 | Name | for yourself: "Instagram, December — pizza −20%" |
-| Link address | `/go/insta-dec` — Latin letters, digits, hyphen. The shorter, the simpler the QR code. **Don't change it after printing** — old codes would lead to the home page |
+| Link address | `/go/insta-dec` — Latin letters, digits, hyphen. The shorter, the simpler the QR code. After the first visits the address is **locked**, see [6.5](#65-editing-disabling-and-deleting-a-link) |
 | Destination | home page, menu, product group, a specific product |
 | Site language | "visitor's browser" or a fixed language (e.g. Russian for a Russian-language ad) |
 | Promotion | a promotion with a code that applies on the site: the code is put into the cart automatically and a banner "Offer activated" appears at the top of the site ("Places left" if there is a limit) |
@@ -536,9 +537,10 @@ with two different scanners.
 
 ### 6.3. UTM tags
 
-Tags let you tell visits apart in Google Analytics and in the link analytics. The
-"Source" and "Medium" fields have suggestions, but any word is allowed (Latin
-letters, digits, dot, hyphen, underscore). Clear the field to see all suggestions.
+Tags let you tell visits apart in Google Analytics and in the link analytics. Below
+the "Source" and "Medium" fields there are buttons with ready-made values: tap one
+and it replaces the text in the field. You can also type your own word (Latin
+letters, digits, dot, hyphen, underscore); the cross in the field clears it.
 
 | Where the link is used | Source | Medium | Campaign |
 | --- | --- | --- | --- |
@@ -558,7 +560,7 @@ On the link page:
 
 - **Link opens** — all opens by people for all time, 7 and 30 days, per day. Link
   previews in social networks and messengers (bots) are not counted.
-- **Visit analytics** (7 / 30 / 90 days / all time):
+- **Visit analytics** (today / 7 / 30 / 90 days / all time):
   - **unique visits** — one person from the first open until a purchase; repeat
     opens by the same person (same ad click ID or same browser) are counted
     separately;
@@ -577,6 +579,29 @@ the IP itself is not stored. Telegram, WhatsApp and Viber open links in an exter
 browser without platform hints — create a separate link with source `telegram` /
 `viber` for them. The site sets an `ls_visit` cookie (30 days) that links the order
 to the visit — mention it in the cookie policy («Тексты страниц», Page texts).
+
+Country flags are shown as images: Windows cannot draw emoji flags. An unknown
+country (local network, VPN without a country) shows a globe icon.
+
+### 6.5. Editing, disabling and deleting a link
+
+A link that already has visits can be changed almost completely without breaking
+the printed QR code: destination, promotion, language, tags.
+
+| Action | What happens |
+| --- | --- |
+| Change the **address** | The field is locked (padlock). The "Edit" button asks for confirmation: after the change old QR codes lead to the home page without the promotion |
+| Change the **UTM tags** | The QR code keeps working; in Google Analytics new visits go under the new tags — the form reminds you |
+| **Disable** | Asks for confirmation. Printed codes lead to the home page without the promotion; statistics are kept and you can turn it back on at any time |
+| **Delete** | A warning with the number of visits: statistics are deleted too. If the link is simply no longer needed, disable it instead |
+
+**Visits to deleted and disabled links** — a block at the bottom of the «Ссылки и
+QR» (Links and QR) page (last 30 days). It shows "lost" codes: the address, what
+happened to it (deleted, address changed to …, disabled, never existed), the number
+of visits and the last one. If there are visits, printed QR codes or ads are still
+out there: create a link with the same address again or turn the disabled one back
+on. Bots are not counted; at most 200 different addresses are recorded per day
+(protection against scanners).
 
 ---
 

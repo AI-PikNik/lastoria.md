@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { geoipInfo } from "@/lib/geoip";
-import { countryFlag, countryName, DEVICE_LABELS, OS_LABELS, PLATFORM_LABELS } from "@/lib/link-visit";
+import { countryName, DEVICE_LABELS, OS_LABELS, PLATFORM_LABELS } from "@/lib/link-visit";
 import type { Breakdown, LinkAnalytics } from "@/lib/link-visits";
 import { cn } from "@/lib/utils";
 import { getAdminT } from "@/lib/admin-i18n/server";
+import type { ReactNode } from "react";
+import { CountryFlag } from "@/components/admin/country-flag";
 
 const PERIODS = [
+  ["1", "Сегодня"],
   ["7", "7 дней"],
   ["30", "30 дней"],
   ["90", "90 дней"],
@@ -17,7 +20,7 @@ function pct(part: number, total: number): string {
   return total > 0 ? `${Math.round((part / total) * 1000) / 10} %` : "—";
 }
 
-async function BreakdownTable({ title, rows, total, label }: { title: string; rows: Breakdown[]; total: number; label: (key: string) => string }) {
+async function BreakdownTable({ title, rows, total, label }: { title: string; rows: Breakdown[]; total: number; label: (key: string) => ReactNode }) {
   const tt = await getAdminT();
   return (
     <section className="rounded-xl border border-border bg-card p-4">
@@ -98,7 +101,11 @@ export async function LinkAnalyticsView({ data, period, basePath }: { data: Link
 
       <div className="grid gap-4 lg:grid-cols-2">
         <BreakdownTable title={tt("Площадка")} rows={data.byPlatform} total={data.visits} label={(k) => tt(PLATFORM_LABELS[k] ?? k)} />
-        <BreakdownTable title={tt("Страна")} rows={data.byCountry} total={data.visits} label={(k) => `${countryFlag(k)} ${countryName(k || null)}`} />
+        <BreakdownTable title={tt("Страна")} rows={data.byCountry} total={data.visits} label={(k) => (
+            <span className="inline-flex items-center gap-1.5">
+              <CountryFlag code={k} /> {countryName(k || null)}
+            </span>
+          )} />
         <BreakdownTable title={tt("Устройство")} rows={data.byDevice} total={data.visits} label={(k) => tt(DEVICE_LABELS[k] ?? k)} />
         <BreakdownTable title={tt("Система")} rows={data.byOs} total={data.visits} label={(k) => tt(OS_LABELS[k] ?? k)} />
       </div>
@@ -126,7 +133,9 @@ export async function LinkAnalyticsView({ data, period, basePath }: { data: Link
                     <td className="px-4 py-2 tabular-nums">{formatDateTime(v.createdAt)}</td>
                     <td className="px-2 py-2">{tt(PLATFORM_LABELS[v.platform] ?? v.platform)}</td>
                     <td className="px-2 py-2">
-                      {countryFlag(v.country)} {countryName(v.country)}
+                      <span className="inline-flex items-center gap-1.5">
+                        <CountryFlag code={v.country} /> {countryName(v.country)}
+                      </span>
                     </td>
                     <td className="px-2 py-2">
                       {tt(DEVICE_LABELS[v.device] ?? v.device)}, {tt(OS_LABELS[v.os] ?? v.os)}

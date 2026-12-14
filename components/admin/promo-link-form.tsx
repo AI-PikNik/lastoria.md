@@ -12,6 +12,8 @@ import { createPromoLink, updatePromoLink } from "@/lib/actions/promo-links";
 import { LINK_TARGET_LABELS, type LinkTargetValue } from "@/lib/promo-link";
 import { slugify } from "@/lib/slug";
 import { useAdminT } from "@/components/admin/admin-i18n";
+import { Lock, TriangleAlert, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface Option {
   id: string;
@@ -37,10 +39,79 @@ export interface PromoLinkData {
   utmMedium: string;
   utmCampaign: string | null;
   isActive: boolean;
+  /** Сколько раз ссылку уже открывали: после первых переходов адрес блокируется */
+  clicks: number;
 }
 
 const SOURCE_PRESETS = ["qr", "instagram", "facebook", "tiktok", "google", "telegram", "viber"];
 const MEDIUM_PRESETS = ["offline", "social", "paid", "story", "email", "sms"];
+
+/**
+ * Поле метки с кнопками-вариантами. Варианты видны всегда, что бы ни было
+ * в поле (подсказки браузера в datalist после ввода прятали остальные).
+ */
+function PresetInput({
+  id,
+  value,
+  onChange,
+  presets,
+  required,
+  placeholder,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  presets: string[];
+  required?: boolean;
+  placeholder?: string;
+}) {
+  const tt = useAdminT();
+  return (
+    <>
+      <div className="relative">
+        <Input
+          id={id}
+          name={id}
+          required={required}
+          maxLength={50}
+          value={value}
+          placeholder={placeholder}
+          autoComplete="off"
+          className="pr-8"
+          onChange={(e) => onChange(e.target.value)}
+        />
+        {value && (
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:text-foreground"
+            aria-label={tt("Очистить")}
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+      {presets.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap gap-1" role="group" aria-label={tt("Готовые значения")}>
+          {presets.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => onChange(preset)}
+              aria-pressed={value === preset}
+              className={cn(
+                "rounded-full border px-2 py-0.5 text-xs",
+                value === preset ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card hover:border-primary"
+              )}
+            >
+              {preset}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
 
 function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: React.ReactNode; error?: string; children: React.ReactNode }) {
   const tt = useAdminT();
@@ -73,6 +144,25 @@ export function PromoLinkForm({
   const [slug, setSlug] = React.useState(link?.slug ?? "");
   const [slugTouched, setSlugTouched] = React.useState(!!link);
   const [target, setTarget] = React.useState<LinkTargetValue>(link?.target ?? "MENU");
+  const used = (link?.clicks ?? 0) > 0;
+  // Адрес ссылки, по которой уже переходили, напечатан или опубликован: меняется только явно
+  const [slugUnlocked, setSlugUnlocked] = React.useState(!used);
+  const [isActive, setIsActive] = React.useState(link?.isActive ?? true);
+  const [utmSource, setUtmSource] = React.useState(link?.utmSource ?? "qr");
+  const [utmMedium, setUtmMedium] = React.useState(link?.utmMedium ?? "offline");
+  const [utmCampaign, setUtmCampaign] = React.useState(link?.utmCampaign ?? "");
+  const utmChanged =
+    !!link && used && (utmSource !== link.utmSource || utmMedium !== link.utmMedium || utmCampaign !== (link.utmCampaign ?? ""));
+
+  const unlockSlug = () => {
+    const ok = window.confirm(
+      tt(
+        "По этой ссылке уже {0} переходов: адрес /go/{1} напечатан в QR-кодах или опубликован в рекламе. После смены адреса все напечатанные QR-коды и опубликованные ссылки будут вести на главную страницу без акции. Изменить адрес всё равно?",
+        { 0: link?.clicks ?? 0, 1: link?.slug ?? "" }
+      )
+    );
+    if (ok) setSlugUnlocked(true);
+  };
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [pending, setPending] = React.useState(false);
 
@@ -83,6 +173,7 @@ export function PromoLinkForm({
     setPending(true);
     setErrors({});
     const formData = new FormData(event.currentTarget);
+    if (link && used && slug !== link.slug) formData.set("confirmSlugChange", "1");
     const result = link ? await updatePromoLink(link.id, formData) : await createPromoLink(formData);
     setPending(false);
     if (!result.ok) {
@@ -120,7 +211,7 @@ export function PromoLinkForm({
           hint={
             <>
               {tt("Полный адрес:")}{" "}<b className="break-all">{siteUrl}/go/{slug || "…"}</b>{tt(". Чем короче, тем проще QR-код.")}
-              {link && tt(" Не меняйте после печати QR-кода — напечатанные коды перестанут работать.")}
+              {link && !used && tt(" Не меняйте после печати QR-кода — напечатанные коды перестанут работать.")}
             </>
           }
         >
@@ -132,6 +223,9 @@ export function PromoLinkForm({
               required
               maxLength={40}
               value={slug}
+              readOnly={!slugUnlocked}
+              aria-describedby={used ? "slug-lock" : undefined}
+              className={cn(!slugUnlocked && "bg-muted text-muted-foreground")}
               onChange={(e) => {
                 setSlugTouched(true);
                 setSlug(e.target.value.toLowerCase());
@@ -139,7 +233,30 @@ export function PromoLinkForm({
               placeholder="insta-dec"
               autoComplete="off"
             />
+            {!slugUnlocked && (
+              <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={unlockSlug}>
+                <Lock className="size-4" /> {tt("Изменить")}
+              </Button>
+            )}
           </div>
+          {used && (
+            <p
+              id="slug-lock"
+              className={cn(
+                "mt-2 flex gap-2 rounded-lg border p-2 text-xs",
+                slugUnlocked && slug !== link?.slug
+                  ? "border-destructive/50 bg-destructive/10 text-destructive"
+                  : "border-amber-300 bg-amber-50 text-amber-900"
+              )}
+            >
+              <TriangleAlert className="size-4 shrink-0" aria-hidden />
+              <span>
+                {slugUnlocked && slug !== link?.slug
+                  ? tt("Адрес будет изменён: QR-коды и ссылки с /go/{0} перестанут вести на эту ссылку. Переходы по старому адресу будут видны в «Ссылки и QR → Переходы по удалённым и выключенным ссылкам».", { 0: link?.slug ?? "" })
+                  : tt("Адрес заблокирован: по ссылке уже {0} переходов, она напечатана или опубликована. Всё остальное — куда ведёт, акцию, язык, метки — можно менять без перепечатки QR-кода.", { 0: link?.clicks ?? 0 })}
+              </span>
+            </p>
+          )}
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -196,20 +313,24 @@ export function PromoLinkForm({
           <legend className="px-1 text-sm font-semibold">{tt("Метки для Google Analytics (UTM)")}</legend>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field id="utmSource" label={tt("Источник")} error={errors.utmSource}>
-              <Input id="utmSource" name="utmSource" list="utm-sources" required maxLength={50} defaultValue={link?.utmSource ?? "qr"} />
+              <PresetInput id="utmSource" required value={utmSource} onChange={setUtmSource} presets={SOURCE_PRESETS} />
             </Field>
             <Field id="utmMedium" label={tt("Тип")} error={errors.utmMedium}>
-              <Input id="utmMedium" name="utmMedium" list="utm-mediums" required maxLength={50} defaultValue={link?.utmMedium ?? "offline"} />
+              <PresetInput id="utmMedium" required value={utmMedium} onChange={setUtmMedium} presets={MEDIUM_PRESETS} />
             </Field>
             <Field id="utmCampaign" label={tt("Кампания")} error={errors.utmCampaign}>
-              <Input id="utmCampaign" name="utmCampaign" maxLength={50} defaultValue={link?.utmCampaign ?? ""} placeholder={tt("= адрес ссылки")} />
+              <PresetInput id="utmCampaign" value={utmCampaign} onChange={setUtmCampaign} presets={[]} placeholder={tt("= адрес ссылки")} />
             </Field>
           </div>
-          <datalist id="utm-sources">{SOURCE_PRESETS.map((v) => <option key={v} value={v} />)}</datalist>
-          <datalist id="utm-mediums">{MEDIUM_PRESETS.map((v) => <option key={v} value={v} />)}</datalist>
           <p className="text-xs text-muted-foreground">
-            {tt("Наклейка на столе: qr / offline. Реклама в Instagram: instagram / paid. В GA4 переходы видны в «Привлечение трафика» по источнику и кампании (после согласия посетителя на cookie).")}
+            {tt("Нажмите вариант под полем или впишите своё значение (латиница, цифры, «.», «-», «_»). Наклейка на столе: qr / offline. Реклама в Instagram: instagram / paid. В GA4 переходы видны в «Привлечение трафика» по источнику и кампании (после согласия посетителя на cookie).")}
           </p>
+          {utmChanged && (
+            <p className="flex gap-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 p-2 text-xs">
+              <TriangleAlert className="size-4 shrink-0" aria-hidden />
+              {tt("QR-код от смены меток не сломается. Но в Google Analytics новые переходы попадут в отчёт под новыми метками, отдельно от прежних.")}
+            </p>
+          )}
         </fieldset>
 
         <div className="flex items-center justify-between">
@@ -217,8 +338,14 @@ export function PromoLinkForm({
             {tt("Ссылка работает")}
             <span className="block text-xs text-muted-foreground">{tt("Выключенная ведёт на главную страницу, без акции")}</span>
           </Label>
-          <Switch id="isActive" name="isActive" defaultChecked={link?.isActive ?? true} />
+          <Switch id="isActive" name="isActive" checked={isActive} onCheckedChange={setIsActive} />
         </div>
+        {used && link?.isActive && !isActive && (
+          <p className="flex gap-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 p-2 text-xs">
+            <TriangleAlert className="size-4 shrink-0" aria-hidden />
+            {tt("После выключения напечатанные QR-коды и ссылки в рекламе будут вести на главную страницу без акции. Такие переходы видны в «Ссылки и QR → Переходы по удалённым и выключенным ссылкам».")}
+          </p>
+        )}
       </div>
 
       <Button type="submit" size="lg" disabled={pending}>

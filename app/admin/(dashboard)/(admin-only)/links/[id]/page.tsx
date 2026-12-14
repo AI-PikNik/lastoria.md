@@ -19,7 +19,7 @@ export default async function PromoLinkPage({ params, searchParams }: PageProps<
   const tt = await getAdminT();
   const { id } = await params;
   const query = await searchParams;
-  const range = ["7", "30", "90", "all"].includes(String(query.period)) ? String(query.period) : "30";
+  const range = ["1", "7", "30", "90", "all"].includes(String(query.period)) ? String(query.period) : "30";
   const link = await prisma.promoLink.findUnique({
     where: { id },
     include: { promo: { select: { id: true, name: true, code: true, maxUses: true, onePerPhone: true } } },
@@ -74,6 +74,7 @@ export default async function PromoLinkPage({ params, searchParams }: PageProps<
             utmMedium: link.utmMedium,
             utmCampaign: link.utmCampaign,
             isActive: link.isActive,
+            clicks: link.clicks,
           }}
         />
 

@@ -66,6 +66,11 @@ export async function updatePromoLink(id: string, formData: FormData): Promise<A
   if (data.slug !== current.slug && (await prisma.promoLink.findUnique({ where: { slug: data.slug } }))) {
     return { ok: false, fieldErrors: { slug: "Такое имя ссылки уже занято" } };
   }
+  // По ссылке уже переходили — адрес напечатан или опубликован; меняем только по явному подтверждению
+  if (data.slug !== current.slug && current.clicks > 0 && formData.get("confirmSlugChange") !== "1") {
+    const error = "Адрес ссылки, по которой уже переходили, меняется только через кнопку «Изменить» с подтверждением";
+    return { ok: false, error, fieldErrors: { slug: error } };
+  }
   const promoError = await checkPromo(data.promoId);
   if (promoError) return { ok: false, error: promoError, fieldErrors: { promoId: promoError } };
 

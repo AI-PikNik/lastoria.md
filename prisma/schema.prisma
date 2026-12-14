@@ -315,6 +315,21 @@ model PromoLink {
   @@map("promo_links")
 }
 
+/// Переходы по адресу /go/<slug>, которого нет (ссылку удалили, опечатка) или
+/// который выключен — по дням. Помогает найти «потерянные» напечатанные QR-коды.
+model PromoLinkMiss {
+  slug   String
+  day    DateTime @db.Date
+  /// UNKNOWN — такой ссылки нет; DISABLED — ссылка выключена
+  reason String
+  hits   Int      @default(0)
+  lastAt DateTime @default(now())
+
+  @@id([slug, day])
+  @@index([day])
+  @@map("promo_link_misses")
+}
+
 /// Переходы по ссылке за день (по времени Кишинёва)
 model PromoLinkDay {
   linkId String
