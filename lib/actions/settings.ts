@@ -45,6 +45,7 @@ export async function updateSettings(raw: unknown): Promise<ActionResult> {
     receiptFooter: d.receiptFooter || null,
     receiptShiftMm: d.receiptShiftMm,
     analyticsId: d.analyticsId || null,
+    returnPolicy: d.returnPolicy,
     copyright: json(d.copyright),
   };
   await prisma.settings.upsert({ where: { id: "main" }, update: data, create: { id: "main", ...data } });

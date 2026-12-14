@@ -42,3 +42,11 @@ export function formatDateTime(value: Date | string, locale: AppLocale | "admin"
     timeZone: "Europe/Chisinau",
   }).format(date);
 }
+
+/** «820 КБ», «2,4 МБ» — размер файла для админки (translate — перевод единиц, tt) */
+export function formatFileSize(bytes: number, translate: (unit: string) => string = (u) => u): string {
+  if (bytes < 1024) return `${bytes} ${translate("Б")}`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.round(kb)} ${translate("КБ")}`;
+  return `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(kb / 1024)} ${translate("МБ")}`;
+}

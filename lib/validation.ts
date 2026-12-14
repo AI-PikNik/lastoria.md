@@ -317,6 +317,7 @@ export const settingsSchema = z.object({
     .regex(/^(G-[A-Z0-9]+)?$/, "ID Google Analytics вида G-XXXXXXX")
     .optional()
     .or(z.literal("")),
+  returnPolicy: z.enum(["NONE", "NOT_PERMITTED"]).default("NONE"),
 });
 
 export type SettingsInput = z.infer<typeof settingsSchema>;

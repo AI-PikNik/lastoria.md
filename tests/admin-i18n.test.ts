@@ -10,6 +10,7 @@ import { DEFAULT_EFFECTS, chisinauMonthDay, inSeason, parseEffects, snowflakeCou
 import { discountBadge, showcaseBlockReason, showcaseEndReason, showcaseWhere } from "@/lib/promo-showcase-calc";
 import { MEDIA_URL_RE, promoSchema } from "@/lib/validation";
 import { buildCsp } from "@/lib/csp";
+import { minDeliveryFee, productJsonLd } from "@/lib/seo";
 
 describe("язык админки", () => {
   it("у каждой строки tt(\"…\") есть английский перевод", () => {
@@ -194,5 +195,30 @@ describe("CSP", () => {
     expect(directive(csp, "script-src")).toContain("'unsafe-eval'");
     expect(csp).not.toContain("upgrade-insecure-requests");
     expect(directive(buildCsp({ mediaUrl: "javascript:alert(1)" }), "img-src")).not.toContain("javascript");
+  });
+});
+
+describe("разметка товара для Google", () => {
+  const base = { name: "Pizza", images: [], price: 100, slug: "pizza", category: "Pizza", inStock: true, brand: "La Storia" };
+
+  it("доставка — из самого дешёвого района, без районов — нет", () => {
+    expect(minDeliveryFee([{ zones: [{ fee: 30 }, { fee: 0 }] }, { zones: [{ fee: 50 }] }])).toBe(0);
+    expect(minDeliveryFee([])).toBeNull();
+    const ld = productJsonLd({ ...base, minDeliveryFee: 25 }, "ro") as { offers: Record<string, unknown> };
+    expect(ld.offers.shippingDetails).toMatchObject({
+      "@type": "OfferShippingDetails",
+      shippingRate: { value: "25.00", currency: "MDL" },
+      shippingDestination: { addressCountry: "MD" },
+    });
+    expect((productJsonLd(base, "ro") as { offers: Record<string, unknown> }).offers.shippingDetails).toBeUndefined();
+  });
+
+  it("политика возврата — только если указана в настройках; отзывов и рейтинга нет", () => {
+    const none = productJsonLd({ ...base, returnPolicy: "NONE" }, "ro") as Record<string, unknown> & { offers: Record<string, unknown> };
+    expect(none.offers.hasMerchantReturnPolicy).toBeUndefined();
+    const notPermitted = productJsonLd({ ...base, returnPolicy: "NOT_PERMITTED" }, "ro") as { offers: Record<string, unknown> };
+    expect(notPermitted.offers.hasMerchantReturnPolicy).toMatchObject({ returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted", applicableCountry: "MD" });
+    expect(none).not.toHaveProperty("aggregateRating");
+    expect(none).not.toHaveProperty("review");
   });
 });

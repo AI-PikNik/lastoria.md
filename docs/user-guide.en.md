@@ -2,7 +2,7 @@
 
 A guide for the pizzeria owner and staff: how to work in the site's admin panel,
 what each section does and how to handle common tasks. It describes version
-**0.19**. The current version is shown at the bottom of the admin menu (`ver: …`);
+**0.20**. The current version is shown at the bottom of the admin menu (`ver: …`);
 click it to see the changelog.
 
 The admin panel can be switched to English (RU / EN in the header). The guide
@@ -95,7 +95,7 @@ that e-mail is blocked for 15 minutes.
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.19.0`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.20.0`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -259,6 +259,11 @@ switches, "18+" for the whole group, and a "custom group for analytics" name
 All uploaded images: preview, «Скопировать ссылку» (copy link), delete. Images are
 checked on upload; SVG files with scripts are rejected. Delete only files that are
 definitely not used anywhere.
+
+Files are shown 48 per page (“← Back / Next →” at the bottom), with folders at the top:
+Products, Product groups, Locations, Promotions, Site appearance. Previews are
+downsized, each file shows its size, and the header shows how many files there are and
+how much space they take.
 
 ---
 
@@ -589,6 +594,7 @@ checkout and the fee is calculated automatically. The minimum order amount is in
 | Home page: blocks | "Short answer", "Story", "Delivery / Pickup / Payment" cards |
 | Alcohol 18+ | the "Are you 18?" window when entering the alcohol section |
 | Cookies and analytics | cookie banner, **Google Analytics ID** (`G-…`) — analytics loads only after the visitor's consent |
+| Google: product descriptions | **Product returns** for Google product markup: “Do not specify” or “Returns not accepted (food products)”. Set it only if it is true. The delivery fee is taken from “Delivery” automatically |
 
 ### 9.1. Site appearance
 

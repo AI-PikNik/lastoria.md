@@ -538,6 +538,8 @@ model Settings {
   ageGateOnEnter      Boolean  @default(false)
   /// ID Google Analytics (G-XXXX) — грузится только после согласия на cookies
   analyticsId         String?
+  /// Политика возврата в разметке товаров для Google: NONE — не указывать, NOT_PERMITTED — возврат не принимается
+  returnPolicy        String   @default("NONE")
   /// Текст копирайта в подвале: { ro, ru, en, it }; {year} и {name} подставляются
   copyright           Json     @default("{}")
   /// Отпечаток ADMIN_EMAIL+ADMIN_PASSWORD из .env, который уже применён к базе

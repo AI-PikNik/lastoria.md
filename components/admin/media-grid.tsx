@@ -1,7 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import Image from "@/components/ui/safe-image";
+import { formatFileSize } from "@/lib/format";
 import { Copy, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { deleteMediaFile, type MediaFile } from "@/lib/actions/media";
@@ -10,6 +13,7 @@ import { useAdminT } from "@/components/admin/admin-i18n";
 
 export function MediaGrid({ files }: { files: MediaFile[] }) {
   const tt = useAdminT();
+  const router = useRouter();
   const [items, setItems] = React.useState(files);
 
   const copyUrl = async (url: string) => {
@@ -30,6 +34,7 @@ export function MediaGrid({ files }: { files: MediaFile[] }) {
     }
     setItems((prev) => prev.filter((f) => f.key !== key));
     toast.success(tt("Файл удалён"));
+    router.refresh();
   };
 
   if (items.length === 0) {
@@ -41,12 +46,21 @@ export function MediaGrid({ files }: { files: MediaFile[] }) {
       {items.map((file) => (
         <div key={file.key} className="overflow-hidden rounded-lg border border-border bg-card">
           <div className="relative aspect-square bg-muted">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={file.url} alt={file.key} className="h-full w-full object-cover" />
+            {/* Превью через оптимизатор картинок: ~10–30 КБ вместо оригинала (может быть несколько МБ),
+                и только когда карточка близко к экрану */}
+            <Image
+              src={file.url}
+              alt={file.key}
+              fill
+              loading="lazy"
+              sizes="(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 200px"
+              className="object-cover"
+            />
           </div>
           <div className="flex items-center justify-between p-2">
-            <span className="truncate text-xs text-muted-foreground" title={file.key}>
+            <span className="min-w-0 truncate text-xs text-muted-foreground" title={file.key}>
               {file.key.split("/").pop()}
+              <span className="block">{formatFileSize(file.size, tt)}</span>
             </span>
             <div className="flex gap-1">
               <Button variant="ghost" size="icon" onClick={() => copyUrl(file.url)} aria-label={tt("Скопировать ссылку")}>

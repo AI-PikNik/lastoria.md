@@ -162,9 +162,17 @@ export interface ProductLdInput {
   sku?: string | null;
   inStock: boolean;
   brand: string;
+  /** Самая низкая цена доставки по районам (MDL); null — доставки нет, только самовывоз */
+  minDeliveryFee?: number | null;
+  /** Политика возврата из «Настроек» (NONE — не указываем) */
+  returnPolicy?: "NONE" | "NOT_PERMITTED";
 }
 
-/** Product + Offer. Без AggregateRating/Review — отзывов на сайте нет, выдумывать нельзя. */
+/**
+ * Product + Offer. Без AggregateRating/Review — отзывов на сайте нет, выдумывать
+ * нельзя (Google это запрещает). Доставка — из реальных цен районов; политика
+ * возврата — только если владелец указал её в «Настройках».
+ */
 export function productJsonLd(p: ProductLdInput, locale: AppLocale) {
   const url = absoluteUrl(localizedPath(locale, `/menu/${p.slug}`));
   return {
@@ -185,8 +193,30 @@ export function productJsonLd(p: ProductLdInput, locale: AppLocale) {
       availability: p.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       url,
       seller: { "@id": `${getSiteUrl()}/#organization` },
+      shippingDetails:
+        p.minDeliveryFee != null
+          ? {
+              "@type": "OfferShippingDetails",
+              shippingRate: { "@type": "MonetaryAmount", value: p.minDeliveryFee.toFixed(2), currency: "MDL" },
+              shippingDestination: { "@type": "DefinedRegion", addressCountry: "MD" },
+            }
+          : undefined,
+      hasMerchantReturnPolicy:
+        p.returnPolicy === "NOT_PERMITTED"
+          ? {
+              "@type": "MerchantReturnPolicy",
+              applicableCountry: "MD",
+              returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
+            }
+          : undefined,
     },
   };
+}
+
+/** Самая низкая цена доставки среди активных районов (null — районов нет) */
+export function minDeliveryFee(cities: { zones: { fee: number }[] }[]): number | null {
+  const fees = cities.flatMap((c) => c.zones.map((z) => z.fee));
+  return fees.length ? Math.min(...fees) : null;
 }
 
 export interface BreadcrumbItem {

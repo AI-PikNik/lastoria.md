@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS: Omit<Settings, "updatedAt"> = {
   cookieBannerEnabled: true,
   ageGateOnEnter: false,
   analyticsId: null,
+  returnPolicy: "NONE",
   copyright: {},
   adminEnvSyncedHash: null,
   homeShowShortAnswer: false,
@@ -74,6 +75,8 @@ export interface PublicSettings {
   /** Окно 18+ при входе в раздел/товар с алкоголем */
   ageGateOnEnter: boolean;
   analyticsId: string | null;
+  /** Политика возврата для разметки товаров (Google) */
+  returnPolicy: "NONE" | "NOT_PERMITTED";
   /** Шаблон копирайта на языке страницы ({year}, {name}); пусто — стандартный */
   copyright: string;
   /** Какие блоки показывать на главной */
@@ -103,6 +106,7 @@ export const getPublicSettings = cache(async (locale: AppLocale): Promise<Public
     cookieBannerEnabled: s.cookieBannerEnabled,
     ageGateOnEnter: s.ageGateOnEnter,
     analyticsId: s.analyticsId,
+    returnPolicy: s.returnPolicy === "NOT_PERMITTED" ? "NOT_PERMITTED" : "NONE",
     copyright: pickLocalized(s.copyright, locale),
     home: { shortAnswer: s.homeShowShortAnswer, story: s.homeShowStory, info: s.homeShowInfo },
     effects: parseEffects(s.effects),

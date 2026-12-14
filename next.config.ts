@@ -90,6 +90,13 @@ const nextConfig: NextConfig = {
         headers: [{ key: "X-Accel-Buffering", value: "no" }],
       },
       {
+        // Шрифты и другие файлы сборки — не страницы: Google их сканирует (нужны для
+        // отрисовки), но в отчётах Search Console «Просканирована, не проиндексирована»
+        // им не место
+        source: "/_next/static/media/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
+      {
         // Админка: не индексируется и не попадает в общий кэш прокси/браузера
         // (данные клиентов), поиск не показывает даже адрес страницы входа
         source: "/admin/:path*",

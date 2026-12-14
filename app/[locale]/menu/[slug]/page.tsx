@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { resolveLocaleParam } from "@/lib/i18n/server";
 import { getPublicSettings } from "@/lib/settings";
+import { getDeliveryCities } from "@/lib/delivery-data";
 import { getProductDetail, getRelatedProducts } from "@/lib/catalog";
 import { formatMoney } from "@/lib/format";
-import { buildMetadata, plainText, productJsonLd } from "@/lib/seo";
+import { buildMetadata, plainText, productJsonLd, minDeliveryFee } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/json-ld";
 import { Markdown } from "@/components/markdown";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
@@ -52,13 +53,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProductPage({ params }: Props) {
   const { locale, product } = await load(params);
-  const [settings, t, tNav, tMenu, tMeta, related] = await Promise.all([
+  const [settings, t, tNav, tMenu, tMeta, related, cities] = await Promise.all([
     getPublicSettings(locale),
     getTranslations({ locale, namespace: "product" }),
     getTranslations({ locale, namespace: "nav" }),
     getTranslations({ locale, namespace: "menu" }),
     getTranslations({ locale, namespace: "meta" }),
     getRelatedProducts(locale, product),
+    getDeliveryCities(locale),
   ]);
 
   const shortAnswer =
@@ -87,6 +89,8 @@ export default async function ProductPage({ params }: Props) {
             category: product.categoryName,
             inStock: true,
             brand: settings.name,
+            minDeliveryFee: minDeliveryFee(cities),
+            returnPolicy: settings.returnPolicy,
           },
           locale
         )}

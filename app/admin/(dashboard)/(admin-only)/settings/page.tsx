@@ -82,6 +82,7 @@ export default async function AdminSettingsPage() {
           receiptFooter: settings.receiptFooter ?? "",
           receiptShiftMm: String(settings.receiptShiftMm ?? 0),
           analyticsId: settings.analyticsId ?? "",
+          returnPolicy: settings.returnPolicy === "NOT_PERMITTED" ? "NOT_PERMITTED" : "NONE",
           copyright: toLocalized(settings.copyright),
         }}
       />

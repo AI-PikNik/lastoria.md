@@ -42,6 +42,7 @@ export interface SettingsFormValues {
   receiptFooter: string;
   receiptShiftMm: string;
   analyticsId: string;
+  returnPolicy: "NONE" | "NOT_PERMITTED";
   copyright: LocalizedValue;
 }
 
@@ -221,6 +222,19 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
           <Switch checked={v.cookieBannerEnabled} onCheckedChange={(x) => set("cookieBannerEnabled", x)} />
         </label>
         <Text label={tt("Google Analytics ID (необязательно)")} value={v.analyticsId} onChange={(x) => set("analyticsId", x.toUpperCase())} error={errors.analyticsId} placeholder="G-XXXXXXXXXX" />
+      </Section>
+
+      <Section
+        title={tt("Google: описания товаров")}
+        description={tt("Разметка товаров для поиска Google. Стоимость доставки берётся из «Доставки» (самый дешёвый район). Политику возврата укажите, только если она действительно такая — это заявление для покупателей.")}
+      >
+        <label className="block space-y-1 text-sm font-medium">
+          {tt("Возврат товара")}
+          <NativeSelect value={v.returnPolicy} onChange={(e) => set("returnPolicy", e.target.value as SettingsFormValues["returnPolicy"])}>
+            <option value="NONE">{tt("Не указывать")}</option>
+            <option value="NOT_PERMITTED">{tt("Возврат не принимается (продукты питания)")}</option>
+          </NativeSelect>
+        </label>
       </Section>
 
       <div className="sticky bottom-0 z-10 flex justify-end border-t border-border bg-background/95 py-3 backdrop-blur">
