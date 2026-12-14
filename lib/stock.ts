@@ -62,7 +62,7 @@ export async function syncOrderStock(orderId: string, userName?: string | null):
             balanceAfter: item.quantity,
             orderId,
             userName: userName ?? null,
-            comment: `Заказ №${number}${order.status === "CANCELLED" ? " отменён" : delta > 0 ? " изменён" : ""}`,
+            comment: `Заказ № ${number}${order.status === "CANCELLED" ? " отменён" : delta > 0 ? " изменён" : ""}`,
           },
         });
       });

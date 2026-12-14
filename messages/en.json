@@ -45,7 +45,8 @@
       "agePolicy": "Alcohol 18+",
       "privacy": "Privacy policy",
       "terms": "Terms of sale",
-      "cookies": "Cookie policy"
+      "cookies": "Cookie policy",
+      "promotions": "Promotions"
     }
   },
   "home": {
@@ -217,7 +218,8 @@
     "houseRequired": "Enter the house number",
     "priceChanged": "The order total has changed. Please check the total and submit the order again.",
     "promoLimit": "The offer has just ended: all places are taken. Please check the new total.",
-    "promoUsed": "This phone number has already used the offer. Please check the new total."
+    "promoUsed": "This phone number has already used the offer. Please check the new total.",
+    "closed": "We are not taking online orders right now — see the ordering hours above."
   },
   "order": {
     "title": "Order #{number}",
@@ -449,5 +451,12 @@
     "stubTitle": "Promotions coming soon",
     "stubText": "There are no promotions right now. Check back later — discounts and special offers will appear here. In the meantime — our menu.",
     "noActive": "There are no current promotions — check back later."
+  },
+  "ordering": {
+    "closedTitle": "We are not taking online orders right now",
+    "reopenToday": "Online orders open today at {time}.",
+    "reopenTomorrow": "Online orders open tomorrow at {time}.",
+    "reopenDay": "Online orders open on {day} at {time}.",
+    "closedHint": "You can still browse the menu, and your cart will be kept until we open."
   }
 }

@@ -4,6 +4,8 @@ import { audit } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireModule } from "@/lib/auth-guard";
+import { checkIconUpload } from "@/lib/favicon";
+import { parseOrderHours } from "@/lib/order-hours";
 import { flattenZodError, settingsSchema } from "@/lib/validation";
 import { uploadBrandFile, uploadImage, UploadValidationError } from "@/lib/uploads";
 import { revalidatePublicSite } from "@/lib/admin-data";
@@ -25,6 +27,7 @@ export async function updateSettings(raw: unknown): Promise<ActionResult> {
     restaurantEmail: d.restaurantEmail || null,
     workingHours: json(d.workingHours),
     minOrderAmount: d.minOrderAmount,
+    orderHours: JSON.parse(JSON.stringify(parseOrderHours(d.orderHours))),
     seoTitles: json(d.seoTitles),
     seoDescriptions: json(d.seoDescriptions),
     shortAnswers: json(d.shortAnswers),
@@ -33,6 +36,7 @@ export async function updateSettings(raw: unknown): Promise<ActionResult> {
     telegramStockThreadId: d.telegramStockThreadId || null,
     logoUrl: d.logoUrl || null,
     faviconUrl: d.faviconUrl || null,
+    faviconSmallUrl: d.faviconSmallUrl || null,
     heroImageUrl: d.heroImageUrl || null,
     geoLat: d.geoLat ?? null,
     geoLng: d.geoLng ?? null,
@@ -44,6 +48,7 @@ export async function updateSettings(raw: unknown): Promise<ActionResult> {
     receiptWidth: d.receiptWidth,
     receiptFooter: d.receiptFooter || null,
     receiptShiftMm: d.receiptShiftMm,
+    receiptClientCopy: d.receiptClientCopy,
     analyticsId: d.analyticsId || null,
     returnPolicy: d.returnPolicy,
     copyright: json(d.copyright),
@@ -63,8 +68,14 @@ export async function uploadBrandAsset(formData: FormData): Promise<ActionResult
   const kind = formData.get("kind");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Файл не выбран" };
   try {
+    // Иконку нарезаем на размеры — она должна читаться как картинка и быть достаточно большой
+    if (kind === "favicon" || kind === "faviconSmall") {
+      const problem = await checkIconUpload(Buffer.from(await file.arrayBuffer()), kind);
+      if (problem) return { ok: false, error: problem };
+    }
     const result = kind === "hero" ? await uploadImage(file, "brand") : await uploadBrandFile(file);
-    await audit(me, { section: "media", action: "upload", summary: `Загружен файл бренда (${kind === "hero" ? "картинка главной" : kind === "favicon" ? "favicon" : "логотип"})` });
+    const what = kind === "hero" ? "картинка главной" : kind === "favicon" ? "иконка сайта" : kind === "faviconSmall" ? "иконка вкладки" : "логотип";
+    await audit(me, { section: "media", action: "upload", summary: `Загружен файл бренда (${what})` });
     revalidatePath("/admin/media");
     return { ok: true, url: result.url };
   } catch (error) {

@@ -1,7 +1,8 @@
 import { requireModule } from "@/lib/auth-guard";
+import { BackButton } from "@/components/admin/back-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { getSiteUrl } from "@/lib/site-url";
@@ -44,9 +45,7 @@ export default async function PromoLinkPage({ params, searchParams }: PageProps<
 
   return (
     <div className="space-y-6">
-      <Link href="/admin/links" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> {tt("Все ссылки")}
-      </Link>
+      <BackButton fallback="/admin/links" label={tt("Все ссылки")} />
       <div>
         <h1 className="font-display text-2xl font-bold">{link.name}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-2">

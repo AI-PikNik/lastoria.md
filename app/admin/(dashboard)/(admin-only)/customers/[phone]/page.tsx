@@ -45,7 +45,7 @@ export default async function AdminCustomerPage({ params }: PageProps<"/admin/cu
             <li key={order.id}>
               <Link href={`/admin/orders/${order.id}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-muted/60">
                 <span>
-                  <span className="font-medium">№{order.id.slice(-8).toUpperCase()}</span>
+                  <span className="font-medium">№ {order.id.slice(-8).toUpperCase()}</span>
                   <span className="ml-2 text-sm text-muted-foreground">{formatDateTime(order.createdAt)}</span>
                 </span>
                 <span className="flex items-center gap-3">

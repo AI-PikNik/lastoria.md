@@ -564,6 +564,8 @@ model Settings {
   emailSenderAddress  String?
   logoUrl             String?
   faviconUrl          String?
+  /// Упрощённая иконка для вкладки (16–48 px); пусто — уменьшается основная
+  faviconSmallUrl     String?
   heroImageUrl        String?
   geoLat              Float?
   geoLng              Float?
@@ -587,6 +589,10 @@ model Settings {
   receiptFooter       String?
   /// Сдвиг печати чека вправо, мм: у части принтеров головка смещена влево и справа поле шире
   receiptShiftMm      Float    @default(0)
+  /// Печатать вторую копию для клиента (без комментария кухне, с QR на страницу заказа)
+  receiptClientCopy   Boolean  @default(true)
+  /// Часы приёма заказов на сайте: { enabled, cutoffMinutes, days: { mon: { closed, open, close } … } }
+  orderHours          Json     @default("{}")
   /// Товары, скрытые с сайта из-за склада (для сброса кеша сайта при изменении списка)
   stockHiddenProducts Json     @default("[]")
   /// Какие операции склада от неответственных сотрудников идут на подтверждение: RECEIPT, WRITE_OFF, INVENTORY

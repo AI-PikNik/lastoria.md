@@ -38,3 +38,26 @@ export async function getUnavailableVariants(): Promise<Map<string, Set<string>>
   for (const [id, a] of availability) if (a.unavailableVariants.length) map.set(id, new Set(a.unavailableVariants));
   return map;
 }
+
+/**
+ * Есть ли на сайте товары 18+ (алкоголь). Если группу «Алкоголь» скрыли или
+ * её товары закончились — ссылка «Алкоголь 18+» пропадает из подвала и карты сайта.
+ */
+export const hasVisibleAgeRestricted = cache(async (): Promise<boolean> => {
+  try {
+    const hidden = await getStockHiddenProductIds();
+    const count = await prisma.product.count({
+      where: {
+        isActive: true,
+        showOnSite: true,
+        id: { notIn: hidden },
+        category: { isActive: true },
+        OR: [{ isAlcohol: true }, { category: { requiresAgeConfirm: true } }, { category: { kind: "ALCOHOL" } }],
+      },
+    });
+    return count > 0;
+  } catch {
+    // без базы (сборка) — показываем, как раньше
+    return true;
+  }
+});

@@ -295,7 +295,7 @@ export async function createStaffOrder(raw: StaffOrderInput): Promise<StaffOrder
   await audit(staff, {
     section: "orders",
     action: "create",
-    summary: `Оформлен заказ №${orderNumber(order)} ${sourceNote} на ${toNumber(order.total)} MDL${
+    summary: `Оформлен заказ № ${orderNumber(order)} ${sourceNote} на ${toNumber(order.total)} MDL${
       priced.discountTotal > 0 ? ` (скидка ${priced.discountTotal} MDL: ${priced.appliedPromos.map((p) => p.name).join(", ")})` : ""
     }${confirmed ? ", сразу подтверждён" : ""}`,
     entityId: order.id,

@@ -52,7 +52,7 @@ export default async function AdminOrderDetailPage({
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold">
-            {tt("Заказ №")}{order.id.slice(-8).toUpperCase()}
+            {tt("Заказ №")} {order.id.slice(-8).toUpperCase()}
           </h1>
           <p className="text-sm text-muted-foreground">{formatDateTime(order.createdAt)}</p>
         </div>
@@ -65,7 +65,7 @@ export default async function AdminOrderDetailPage({
         <AutoPrintOnOpen orderId={order.id} />
       </Suspense>
       <div className="flex flex-wrap items-start gap-2">
-        <OrderActions id={order.id} status={order.status} />
+        <OrderActions id={order.id} status={order.status} fulfillment={order.fulfillment} />
         <PrintReceiptButton orderId={order.id} size="lg" />
         <Link href={`/admin/receipt/${order.id}`} target="_blank" className={buttonVariants({ variant: "ghost", size: "lg" })}>
           {tt("Открыть чек")}

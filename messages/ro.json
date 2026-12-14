@@ -45,7 +45,8 @@
       "agePolicy": "Alcool 18+",
       "privacy": "Politica de confidențialitate",
       "terms": "Termeni și condiții",
-      "cookies": "Politica cookie"
+      "cookies": "Politica cookie",
+      "promotions": "Promoții"
     }
   },
   "home": {
@@ -217,7 +218,8 @@
     "houseRequired": "Indicați numărul casei",
     "priceChanged": "Suma comenzii s-a schimbat. Verificați totalul și trimiteți comanda din nou.",
     "promoLimit": "Oferta s-a încheiat chiar acum: toate locurile au fost ocupate. Verificați noul total.",
-    "promoUsed": "Ați beneficiat deja de această ofertă cu acest număr de telefon. Verificați noul total."
+    "promoUsed": "Ați beneficiat deja de această ofertă cu acest număr de telefon. Verificați noul total.",
+    "closed": "Momentan nu primim comenzi pe site — vedeți programul mai sus."
   },
   "order": {
     "title": "Comanda nr. {number}",
@@ -449,5 +451,12 @@
     "stubTitle": "În curând aici vor fi promoții",
     "stubText": "Momentan nu sunt promoții. Reveniți mai târziu — aici vor apărea reduceri și oferte speciale. Până atunci — meniul nostru.",
     "noActive": "Momentan nu sunt promoții active — reveniți mai târziu."
+  },
+  "ordering": {
+    "closedTitle": "Momentan nu primim comenzi pe site",
+    "reopenToday": "Primim comenzi azi de la {time}.",
+    "reopenTomorrow": "Primim comenzi mâine de la {time}.",
+    "reopenDay": "Primim comenzi: {day}, de la {time}.",
+    "closedHint": "Puteți răsfoi meniul, iar coșul se păstrează până la deschidere."
   }
 }

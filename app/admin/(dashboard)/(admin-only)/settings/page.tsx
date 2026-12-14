@@ -1,4 +1,5 @@
 import { requireModule } from "@/lib/auth-guard";
+import { parseOrderHours } from "@/lib/order-hours";
 import Link from "next/link";
 import { getSettings } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
@@ -64,6 +65,7 @@ export default async function AdminSettingsPage() {
           restaurantEmail: settings.restaurantEmail ?? "",
           workingHours: toLocalized(settings.workingHours),
           minOrderAmount: String(toNumber(settings.minOrderAmount)),
+          orderHours: parseOrderHours(settings.orderHours),
           seoTitles: toLocalized(settings.seoTitles),
           seoDescriptions: toLocalized(settings.seoDescriptions),
           shortAnswers: toLocalized(settings.shortAnswers),
@@ -72,6 +74,7 @@ export default async function AdminSettingsPage() {
           telegramStockThreadId: settings.telegramStockThreadId ?? "",
           logoUrl: settings.logoUrl,
           faviconUrl: settings.faviconUrl,
+          faviconSmallUrl: settings.faviconSmallUrl,
           heroImageUrl: settings.heroImageUrl,
           geoLat: settings.geoLat != null ? String(settings.geoLat) : "",
           geoLng: settings.geoLng != null ? String(settings.geoLng) : "",
@@ -83,6 +86,7 @@ export default async function AdminSettingsPage() {
           receiptWidth: settings.receiptWidth,
           receiptFooter: settings.receiptFooter ?? "",
           receiptShiftMm: String(settings.receiptShiftMm ?? 0),
+          receiptClientCopy: settings.receiptClientCopy,
           analyticsId: settings.analyticsId ?? "",
           returnPolicy: settings.returnPolicy === "NOT_PERMITTED" ? "NOT_PERMITTED" : "NONE",
           copyright: toLocalized(settings.copyright),

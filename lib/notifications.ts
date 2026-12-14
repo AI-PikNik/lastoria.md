@@ -127,7 +127,7 @@ export function buildOrderTelegramText(order: OrderForNotification, headline: st
   const e = escapeHtml;
   const lines = [
     `<b>${e(headline)}</b>`,
-    `Заказ №${orderNumber(order)}`,
+    `Заказ № ${orderNumber(order)}`,
     `Статус: ${ORDER_STATUS_LABELS[order.status]}`,
     `Клиент: ${e(order.customerName)}`,
     `Телефон: ${isPlaceholderPhone(order.phone) ? "без телефона" : e(order.phone)}`,
@@ -258,7 +258,7 @@ function adminEmail(order: OrderForNotification, headline = "Новый зака
   const body = buildOrderTelegramText(order, headline);
   const text = body.replace(/<[^>]+>/g, "");
   const html = `<pre style="font-family: Arial, sans-serif; white-space: pre-wrap;">${body}</pre>`;
-  return { subject: `${headline} №${orderNumber(order)}`, html, text };
+  return { subject: `${headline} № ${orderNumber(order)}`, html, text };
 }
 
 export async function notifyNewOrder(order: OrderForNotification): Promise<void> {

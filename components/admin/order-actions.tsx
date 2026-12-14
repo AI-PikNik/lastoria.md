@@ -7,8 +7,8 @@ import { ArrowRight, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isAutoPrintEnabled, printReceipt } from "./receipt-print";
 import { confirmOrder, cancelOrder, advanceOrder } from "@/lib/actions/orders";
-import { NEXT_ORDER_STATUS, ORDER_STATUS_LABELS } from "@/lib/constants";
-import type { OrderStatus } from "@/lib/generated/prisma/client";
+import { nextOrderStatus, ORDER_STATUS_LABELS } from "@/lib/constants";
+import type { FulfillmentType, OrderStatus } from "@/lib/generated/prisma/client";
 import { askConfirm } from "@/components/admin/confirm-dialog";
 import { useAdminT } from "@/components/admin/admin-i18n";
 
@@ -19,10 +19,13 @@ import { useAdminT } from "@/components/admin/admin-i18n";
 export function OrderActions({
   id,
   status,
+  fulfillment,
   size = "lg",
 }: {
   id: string;
   status: OrderStatus;
+  /** Способ получения: «В пути» — только у доставки */
+  fulfillment: FulfillmentType;
   /** default — компактнее, для карточек на дашборде */
   size?: "default" | "lg";
 }) {
@@ -44,7 +47,7 @@ export function OrderActions({
     router.refresh();
   };
 
-  const next = NEXT_ORDER_STATUS[status];
+  const next = nextOrderStatus(status, fulfillment);
   const isTerminal = status === "COMPLETED" || status === "CANCELLED";
   const spin = <Loader2 className="animate-spin" aria-hidden="true" />;
 

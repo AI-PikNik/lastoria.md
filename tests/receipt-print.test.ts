@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gunzipSync } from "node:zlib";
 import { asciiJson, buildPrintIntentUrl } from "@/lib/print-intent";
-import { ANDROID_SCALE, CUT_FEED_MM, receiptBodyHtml, receiptCss, receiptDocument, type ReceiptData } from "@/lib/receipt-html";
+import { ANDROID_SCALE, CUT_FEED_MM, receiptBodyHtml, receiptCopies, receiptCopiesHtml, receiptCss, receiptDocuments, type ReceiptData } from "@/lib/receipt-html";
 
 const data = {
   order: {
@@ -18,7 +18,7 @@ const data = {
     deliveryFee: 0,
     total: 40,
     paymentMethod: "CASH",
-    comment: null,
+    comment: "Без лука — кухне",
   },
   restaurantName: "La Storia",
   restaurantPhone: "+373 00 000 000",
@@ -26,6 +26,7 @@ const data = {
   staffName: "Оператор",
   number: "ABC123",
   printedAt: new Date("2026-12-01T10:05:00Z"),
+  trackUrl: "https://lastoria.md/ru/order/tok123",
 } as unknown as ReceiptData;
 
 describe("служебный чек", () => {
@@ -62,17 +63,17 @@ describe("служебный чек", () => {
   });
 
   it("ссылка print-intent разбирается как в Open ESC/POS", async () => {
-    const doc = receiptDocument(data, 80);
+    const [doc] = receiptDocuments(data, 80);
     const url = await buildPrintIntentUrl([doc]);
     expect(url).toMatch(/^intent:\/\/#Intent;scheme=print-intent;S\.content=[^;]+;end$/);
     const content = decodeURIComponent(/S\.content=([^;]+)/.exec(url)![1]);
     const pages = JSON.parse(gunzipSync(Buffer.from(content, "base64")).toString("utf8"));
     expect(pages).toEqual([doc]);
-    expect(pages[0]).toContain("№ABC123");
+    expect(pages[0]).toContain("№ ABC123");
   });
 
   it("русские буквы не ломаются при распаковке кусками по 32 байта (как в Open ESC/POS)", async () => {
-    const doc = receiptDocument(data, 80);
+    const [doc] = receiptDocuments(data, 80);
     const url = await buildPrintIntentUrl([doc]);
     const content = decodeURIComponent(/S\.content=([^;]+)/.exec(url)![1]);
     const raw = gunzipSync(Buffer.from(content, "base64"));
@@ -83,5 +84,23 @@ describe("служебный чек", () => {
     expect(raw.every((b) => b < 0x80)).toBe(true);
     expect(asciiJson(["Гость · 18+ 🍕"])).toBe(JSON.stringify(["Гость · 18+ 🍕"]).replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`));
     expect(JSON.parse(asciiJson(["Гость · 18+ 🍕"]))).toEqual(["Гость · 18+ 🍕"]);
+  });
+
+  it("две копии: кухне — комментарий, клиенту — QR на страницу заказа без комментария", () => {
+    expect(receiptCopies(true)).toEqual(["kitchen", "client"]);
+    expect(receiptCopies(false)).toEqual(["kitchen"]);
+    const kitchen = receiptBodyHtml(data, "page", "kitchen");
+    const client = receiptBodyHtml(data, "page", "client");
+    expect(kitchen).toContain("Без лука");
+    expect(kitchen).toContain("КУХНЯ");
+    expect(kitchen).not.toContain("<svg");
+    expect(client).not.toContain("Без лука");
+    expect(client).toContain("КОПИЯ КЛИЕНТА");
+    expect(client).toContain("<svg");
+    // Обе копии на одной странице — разрыв страницы между ними (принтер режет)
+    expect(receiptCopiesHtml(data, "page", ["kitchen", "client"]).match(/class="receipt"/g)).toHaveLength(2);
+    expect(receiptCss(80, "page")).toContain(".receipt + .receipt { break-before: page;");
+    // Печать без окна — отдельный документ на каждую копию
+    expect(receiptDocuments(data, 80, 0, ["kitchen", "client"])).toHaveLength(2);
   });
 });

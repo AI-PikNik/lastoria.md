@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { PROMO_TERM_LABELS, promoRunning, promoTermChanges } from "@/lib/promo-changes";
+import { askConfirm } from "@/components/admin/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -113,6 +115,58 @@ export function PromoForm({
     if (showOnSite) formData.set("showOnSite", "on");
     else formData.delete("showOnSite");
     formData.set("targetIds", JSON.stringify(scope === "CART" ? [] : targetIds));
+
+    // Действующая акция: ключевые условия меняются только после подтверждения
+    if (promo && promoRunning(promo)) {
+      const num = (key: string) => {
+        const raw = String(formData.get(key) ?? "").trim();
+        return raw === "" ? null : Number(raw);
+      };
+      const changes = promoTermChanges(
+        {
+          code: promo.code ?? "",
+          type: promo.type,
+          value: promo.value,
+          scope: promo.scope,
+          targetIds: promo.scope === "CART" ? [] : promo.targetIds,
+          minOrderAmount: promo.minOrderAmount,
+          startsAt: promo.startsAt,
+          endsAt: promo.endsAt,
+          isActive: promo.isActive,
+          maxUses: promo.maxUses,
+          onePerPhone: promo.onePerPhone,
+          linkOnly: promo.linkOnly,
+          channel: promo.channel,
+        },
+        {
+          code: String(formData.get("code") ?? ""),
+          type,
+          value: num("value") ?? 0,
+          scope,
+          targetIds: scope === "CART" ? [] : targetIds,
+          minOrderAmount: num("minOrderAmount"),
+          startsAt: String(formData.get("startsAt") ?? ""),
+          endsAt: String(formData.get("endsAt") ?? ""),
+          isActive: formData.get("isActive") === "on",
+          maxUses: num("maxUses"),
+          onePerPhone: formData.get("onePerPhone") === "on",
+          linkOnly: formData.get("linkOnly") === "on",
+          channel: String(formData.get("channel") ?? promo.channel),
+        }
+      );
+      if (
+        changes.length > 0 &&
+        !(await askConfirm(
+          tt("Акция сейчас действует. Меняются: {0}. Покупатели увидят новые условия сразу; уже оформленные заказы не изменятся. Сохранить?", {
+            0: changes.map((key) => tt(PROMO_TERM_LABELS[key])).join(", "),
+          }),
+          tt("Да, сохранить")
+        ))
+      ) {
+        setPending(false);
+        return;
+      }
+    }
 
     const result = promo
       ? await updatePromo(promo.id, formData)

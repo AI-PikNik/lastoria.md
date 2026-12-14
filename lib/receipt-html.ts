@@ -14,8 +14,15 @@ import { orderAddressText } from "@/lib/address";
 import { isPlaceholderPhone } from "@/lib/staff-order-utils";
 import { FULFILLMENT_LABELS, ORDER_SOURCE_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/constants";
 import type { Order, OrderItem } from "@/lib/generated/prisma/client";
+import { qrSvg } from "@/lib/qr";
 
 export type ReceiptMode = "page" | "fit" | "intent";
+
+/**
+ * Копия чека: kitchen — для кухни и курьера (с комментарием к заказу);
+ * client — для покупателя: без комментария кухне, с QR-кодом на страницу заказа.
+ */
+export type ReceiptCopy = "kitchen" | "client";
 
 /**
  * Протяжка ленты перед обрезкой (fit и intent). Нож чекового принтера стоит на
@@ -36,6 +43,8 @@ export interface ReceiptData {
   staffName: string;
   number: string;
   printedAt: Date;
+  /** Адрес страницы заказа для QR на копии клиента */
+  trackUrl: string;
 }
 
 function escapeHtml(value: string): string {
@@ -88,6 +97,11 @@ export function receiptCss(width: 58 | 80, mode: ReceiptMode, shiftMm = 0): stri
     .receipt .small { font-size: 0.85em; }
     .receipt .warn { border: ${px(1.5)} solid #000; padding: ${mm(1)}; font-weight: 700; text-align: center; margin: ${mm(1.5)} 0; }
     .receipt b { font-weight: 700; }
+    .receipt .copy { font-size: 0.8em; font-weight: 700; letter-spacing: 0.08em; text-align: center; border: ${px(1)} solid #000; margin: 0 auto ${mm(1.5)}; padding: ${mm(0.3)} ${mm(2)}; width: max-content; }
+    .receipt .qr { display: block; width: ${mm(30)}; height: ${mm(30)}; margin: ${mm(1.5)} auto ${mm(1)}; }
+    .receipt .qr svg { width: 100%; height: 100%; display: block; }
+    /* Каждая копия — отдельная «страница»: принтер отрезает её от следующей */
+    .receipt + .receipt { break-before: page; page-break-before: always; }
     .cut-feed { display: none; }`;
 
   if (intent) {
@@ -112,7 +126,7 @@ export function receiptCss(width: 58 | 80, mode: ReceiptMode, shiftMm = 0): stri
 }
 
 /** Разметка чека: <div class="receipt">…</div> */
-export function receiptBodyHtml(data: ReceiptData, mode: ReceiptMode): string {
+export function receiptBodyHtml(data: ReceiptData, mode: ReceiptMode, copy: ReceiptCopy = "kitchen"): string {
   const { order } = data;
   const e = escapeHtml;
   const money = (v: unknown) => e(formatMoney(v, "admin"));
@@ -120,8 +134,9 @@ export function receiptBodyHtml(data: ReceiptData, mode: ReceiptMode): string {
   const place = order.source === "IN_STORE" ? "В зале" : FULFILLMENT_LABELS[order.fulfillment];
   const out: string[] = [];
 
+  out.push(`<p class="copy">${copy === "client" ? "КОПИЯ КЛИЕНТА" : "КУХНЯ"}</p>`);
   out.push(`<h1>${e(data.restaurantName)}</h1>`, `<p class="c">${e(data.restaurantPhone)}</p>`, "<hr>");
-  out.push(`<p class="big">№${e(data.number)}</p>`, `<p class="c">${e(formatDateTime(order.createdAt))}</p>`);
+  out.push(`<p class="big">№ ${e(data.number)}</p>`, `<p class="c">${e(formatDateTime(order.createdAt))}</p>`);
   out.push(`<p class="c"><b>${e(place)}</b>${order.source !== "SITE" ? ` · ${e(ORDER_SOURCE_LABELS[order.source])}` : ""}</p>`, "<hr>");
   out.push(`<p><b>${e(order.customerName)}</b>${isPlaceholderPhone(order.phone) ? "" : `<br>${e(order.phone)}`}</p>`);
   if (order.fulfillment === "DELIVERY") {
@@ -144,8 +159,12 @@ export function receiptBodyHtml(data: ReceiptData, mode: ReceiptMode): string {
   if (order.fulfillment === "DELIVERY") out.push(`<div class="row"><span>Доставка</span><span>${money(order.deliveryFee)}</span></div>`);
   out.push(`<div class="row total"><span>ИТОГО</span><span>${money(order.total)}</span></div>`);
   out.push(`<p>Оплата: <b>${e(PAYMENT_METHOD_LABELS[order.paymentMethod])}</b></p>`);
-  if (order.comment) out.push("<hr>", `<p><b>Комментарий:</b> ${e(order.comment)}</p>`);
+  // Комментарий — для кухни и курьера; покупателю вместо него QR на страницу заказа
+  if (copy === "kitchen" && order.comment) out.push("<hr>", `<p><b>Комментарий:</b> ${e(order.comment)}</p>`);
   out.push("<hr>");
+  if (copy === "client") {
+    out.push(`<div class="qr">${qrSvg(data.trackUrl)}</div>`, `<p class="c small">Статус заказа — отсканируйте код</p>`, "<hr>");
+  }
   if (data.receiptFooter) out.push(`<p class="c">${e(data.receiptFooter)}</p>`);
   out.push(`<p class="c small">Служебный документ · не является фискальным чеком<br>${e(formatDateTime(data.printedAt))} · ${e(data.staffName)}</p>`);
   if (mode === "fit") out.push(`<div class="cut-feed" aria-hidden="true"><span class="cut-mark"></span></div>`);
@@ -153,7 +172,20 @@ export function receiptBodyHtml(data: ReceiptData, mode: ReceiptMode): string {
   return `<div class="receipt">${out.join("")}</div>`;
 }
 
-/** Полный HTML-документ для печати без окна (Open ESC/POS, print-intent) */
-export function receiptDocument(data: ReceiptData, width: 58 | 80, shiftMm = 0): string {
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>${receiptCss(width, "intent", shiftMm)}</style></head><body>${receiptBodyHtml(data, "intent")}</body></html>`;
+/** Копии для печати: кухня всегда, клиент — если включено в настройках */
+export function receiptCopies(clientCopy: boolean): ReceiptCopy[] {
+  return clientCopy ? ["kitchen", "client"] : ["kitchen"];
+}
+
+/** Все копии подряд (страница чека): между копиями — разрыв страницы, принтер режет */
+export function receiptCopiesHtml(data: ReceiptData, mode: ReceiptMode, copies: ReceiptCopy[]): string {
+  return copies.map((copy) => receiptBodyHtml(data, mode, copy)).join("");
+}
+
+/** HTML-документы для печати без окна (Open ESC/POS, print-intent): по одному на копию, каждая отрезается */
+export function receiptDocuments(data: ReceiptData, width: 58 | 80, shiftMm = 0, copies: ReceiptCopy[] = ["kitchen"]): string[] {
+  const css = receiptCss(width, "intent", shiftMm);
+  return copies.map(
+    (copy) => `<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>${css}</style></head><body>${receiptBodyHtml(data, "intent", copy)}</body></html>`
+  );
 }

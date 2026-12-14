@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { getIconSources, iconMetadata } from "@/lib/favicon";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { Toaster } from "sonner";
@@ -38,7 +39,6 @@ export const viewport: Viewport = {
 export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Promise<Metadata> {
   const locale = await resolveLocaleParam(params);
   const [settings, t] = await Promise.all([getPublicSettings(locale), getTranslations({ locale, namespace: "meta" })]);
-  const icon = settings.faviconUrl ?? "/icon";
   return {
     metadataBase: new URL(getSiteUrl()),
     title: {
@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Pr
     },
     description: settings.seoDescription || t("defaultDescription"),
     applicationName: settings.name,
-    icons: { icon: [{ url: icon }], apple: [{ url: settings.faviconUrl ?? "/apple-icon" }] },
+    icons: iconMetadata(await getIconSources()),
     formatDetection: { telephone: false },
   };
 }
@@ -55,6 +55,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Pr
 /** Ветки словаря, которые нужны клиентским компонентам */
 const CLIENT_NAMESPACES = [
   "common",
+  "ordering",
   "nav",
   "header",
   "badges",

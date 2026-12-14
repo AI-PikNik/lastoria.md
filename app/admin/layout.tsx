@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { getIconSources, iconMetadata } from "@/lib/favicon";
 import { Toaster } from "sonner";
 import "../globals.css";
 import { fontVariables } from "@/theme/fonts";
@@ -7,10 +8,13 @@ import { ConfirmHost } from "@/components/admin/confirm-dialog";
 import { AdminI18nProvider } from "@/components/admin/admin-i18n";
 import { adminDictionary, getAdminLocale } from "@/lib/admin-i18n/server";
 
-export const metadata: Metadata = {
-  title: { default: "Админ-панель La Storia", template: "%s | Админка La Storia" },
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: { default: "Админ-панель La Storia", template: "%s | Админка La Storia" },
+    robots: { index: false, follow: false },
+    icons: iconMetadata(await getIconSources()),
+  };
+}
 
 /** Корневой лейаут админки: язык сотрудника (русский или английский), нейтральная плотная тема */
 export default async function AdminRootLayout({ children }: { children: ReactNode }) {

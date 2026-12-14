@@ -145,7 +145,7 @@ async function OrderColumn({
               >
                 <div className="min-w-0">
                   <p className="font-semibold group-hover:text-primary group-hover:underline">
-                    №{order.id.slice(-8).toUpperCase()} · {order.customerName}
+                    № {order.id.slice(-8).toUpperCase()} · {order.customerName}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {formatDateTime(order.createdAt)} · {tt(FULFILLMENT_LABELS[order.fulfillment])}
@@ -166,7 +166,7 @@ async function OrderColumn({
               </Link>
               {withActions && (
                 <div className="flex flex-wrap items-start gap-2 px-4 pb-4 pt-3">
-                  <OrderActions id={order.id} status={order.status} size="default" />
+                  <OrderActions id={order.id} status={order.status} fulfillment={order.fulfillment} size="default" />
                   <PrintReceiptButton orderId={order.id} iconOnly />
                 </div>
               )}

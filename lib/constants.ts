@@ -65,6 +65,16 @@ export const NEXT_ORDER_STATUS: Record<OrderStatus, OrderStatus | null> = {
   CANCELLED: null,
 };
 
+/**
+ * Следующий статус с учётом способа получения: «В пути» бывает только у
+ * доставки. Самовывоз, заказ в зале и по телефону без доставки после «Готов к
+ * выдаче» сразу завершаются.
+ */
+export function nextOrderStatus(status: OrderStatus, fulfillment: FulfillmentType): OrderStatus | null {
+  if (status === "READY_FOR_PICKUP" && fulfillment !== "DELIVERY") return "COMPLETED";
+  return NEXT_ORDER_STATUS[status];
+}
+
 export const CONFIRMED_STATUSES: OrderStatus[] = [
   "CONFIRMED",
   "PREPARING",

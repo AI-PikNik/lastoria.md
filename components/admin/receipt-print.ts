@@ -74,11 +74,11 @@ export function setSilentPrintEnabled(on: boolean) {
 
 async function printSilently(orderId: string, auto: boolean): Promise<void> {
   const result = await getReceiptPrintHtml(orderId);
-  if (!result.ok || !result.html) {
+  if (!result.ok || !result.pages?.length) {
     toast.error(adminT()(result.error ?? "Не удалось подготовить чек"));
     return;
   }
-  window.location.href = await buildPrintIntentUrl([result.html]);
+  window.location.href = await buildPrintIntentUrl(result.pages);
   void recordReceiptPrint(orderId, auto);
   // Если браузер не передал чек в приложение (например, прошло слишком много
   // времени после нажатия) — повтор одним касанием

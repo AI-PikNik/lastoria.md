@@ -56,7 +56,7 @@ export function buildLlmsTxt(data: LlmsData): string {
     `- [Delivery and payment](${url(data, "/delivery")}): delivery zones, fees, minimum order, FAQ`,
     `- [About](${url(data, "/about")}): about the pizzeria, locations and photos`,
     `- [Contacts](${url(data, "/contacts")}): address, phone, opening hours`,
-    `- [Alcohol 18+ policy](${url(data, "/age-policy")})`,
+    ...(data.groups.some((g) => g.ageRestricted) ? [`- [Alcohol 18+ policy](${url(data, "/age-policy")})`] : []),
     ""
   );
 

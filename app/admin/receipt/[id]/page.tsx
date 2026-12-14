@@ -4,7 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { requireModule } from "@/lib/auth-guard";
 import { getSettings } from "@/lib/settings";
 import { orderNumber } from "@/lib/notifications";
-import { receiptBodyHtml, receiptCss } from "@/lib/receipt-html";
+import { receiptCopies, receiptCopiesHtml, receiptCss } from "@/lib/receipt-html";
+import { getSiteUrl } from "@/lib/site-url";
+import { localizedPath } from "@/lib/i18n/locales";
 import { ReceiptToolbar } from "@/components/admin/receipt-toolbar";
 
 export const metadata = { title: "Чек" };
@@ -27,7 +29,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
 
   const width = settings.receiptWidth === 58 ? 58 : 80;
   const mode = fit ? "fit" : "page";
-  const body = receiptBodyHtml(
+  const body = receiptCopiesHtml(
     {
       order,
       restaurantName: settings.restaurantName,
@@ -36,8 +38,11 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
       staffName: staff.name,
       number: orderNumber(order),
       printedAt: new Date(),
+      trackUrl: `${getSiteUrl()}${localizedPath(order.locale, `/order/${order.publicToken}`)}`,
     },
-    mode
+    mode,
+    // ?copy=kitchen|client — одна копия (кнопки на странице чека); иначе по настройкам
+    query.copy === "kitchen" || query.copy === "client" ? [query.copy] : receiptCopies(settings.receiptClientCopy)
   );
 
   return (

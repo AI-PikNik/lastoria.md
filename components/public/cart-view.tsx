@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney } from "@/lib/format";
 import type { AppLocale } from "@/lib/i18n/locales";
 import { cn } from "@/lib/utils";
+import { OrderingClosedNotice, useOrderingStatus } from "@/components/public/ordering-closed";
 
 export function CartView({ minOrderAmount }: { minOrderAmount: number }) {
   const t = useTranslations("cart");
@@ -21,6 +22,7 @@ export function CartView({ minOrderAmount }: { minOrderAmount: number }) {
   const { items, hydrated, updateQty, removeItem, promoCode, setPromoCode } = useCart();
   const { data, loading, removedNotice } = usePricedCart();
   const [codeDraft, setCodeDraft] = React.useState("");
+  const ordering = useOrderingStatus();
 
   React.useEffect(() => {
     queueMicrotask(() => setCodeDraft(promoCode));
@@ -45,6 +47,7 @@ export function CartView({ minOrderAmount }: { minOrderAmount: number }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
       <div className="space-y-3">
+        <OrderingClosedNotice status={ordering} />
         {removedNotice && (
           <p role="status" className="rounded-lg border border-accent/40 bg-accent/10 p-3 text-sm">
             {t("removedWarning")}

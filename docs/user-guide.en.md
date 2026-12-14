@@ -2,7 +2,7 @@
 
 A guide for the pizzeria owner and staff: how to work in the site's admin panel,
 what each section does and how to handle common tasks. It describes version
-**0.24**. The current version is shown at the bottom of the admin menu (`ver: …`);
+**0.25**. The current version is shown at the bottom of the admin menu (`ver: …`);
 click it to see the changelog.
 
 The admin panel can be switched to English (RU / EN in the header). The guide
@@ -103,7 +103,7 @@ sign-in lasts as long as the administrator set (30 days by default) — see
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.24.0`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.25.0`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -154,8 +154,11 @@ requests the same way — in Telegram and by e-mail.
 
 ### 2.2. Order statuses
 
-`Awaiting confirmation → Confirmed → Preparing → On the way / Ready for pickup → Completed`.
-An order can be cancelled at any step before "Completed" (with a reason).
+`Awaiting confirmation → Confirmed → Preparing → Ready for pickup → On the way → Completed`.
+"On the way" is **for delivery only**: pickup, dine-in and phone orders without
+delivery go straight from "Ready for pickup" to "Completed". An order can be
+cancelled at any step before "Completed" (with a reason). The order number is
+always written with a space: `№ 2VK9V2X8`.
 
 | Button | Where | What it does |
 | --- | --- | --- |
@@ -207,6 +210,16 @@ recalculated by the difference, and a Telegram notification is sent.
 A slip for the kitchen and the courier (not a fiscal receipt): the **«Печать чека»**
 (print receipt) button in the order, on the dashboard and in the list. Every print
 is recorded in the order history.
+
+**Two copies** are printed, each cut separately:
+
+| Copy | Contents |
+| --- | --- |
+| **КУХНЯ** (kitchen) | the whole order and the customer's **comment** (for the cook and the courier) |
+| **КОПИЯ КЛИЕНТА** (customer copy) | the whole order **without the comment** and a **QR code to the order page**: the customer scans it to see the status and items |
+
+The customer copy can be turned off: **Settings → Kitchen receipt → «Печатать
+копию для клиента»**.
 
 - Paper width 58 or 80 mm, a footer line and a print shift to the right —
   **«Настройки» (Settings) → «Служебный чек»**. Use the shift if the right margin is
@@ -633,11 +646,12 @@ checkout and the fee is calculated automatically. The minimum order amount is in
 
 | Block | Contents |
 | --- | --- |
-| Restaurant | name, phone, pickup address, e-mail, minimum order amount, map coordinates, opening hours |
-| Brand | logo, favicon, home page image |
+| Restaurant | name, phone, pickup address, e-mail, minimum order amount, map coordinates, opening hours (text on the site) |
+| Website ordering hours | **ordering hours** per weekday (days off, windows past midnight, "stop accepting N minutes before closing"). Outside these hours the cart and checkout show "We are not taking online orders right now" and when ordering opens; the server rejects such orders. **Orders can always be placed from the admin panel** — e.g. for events. Off — the website takes orders around the clock |
+| Brand | logo; **site icon** (square, 512×512+) — the site makes all sizes from it: tab 16/32/48 and `/favicon.ico`, iPhone 180, Android 192/512; **simplified tab icon** (optional) — a simple mark for sizes 16–48, where the full logo is unreadable; home page image |
 | Default SEO | home page title and description, "short answer" |
 | Footer: copyright | `{year}` — current year, `{name}` — restaurant name |
-| Kitchen receipt | paper width, footer line, print shift to the right |
+| Kitchen receipt | paper width, footer line, print shift to the right, customer copy with QR |
 | Notifications | shared Telegram chat (chat ID), forum topics for orders and "Time to restock", "Connect bot to site", "Test shared chat" |
 | Home page: blocks | "Short answer", "Story", "Delivery / Pickup / Payment" cards |
 | Alcohol 18+ | the "Are you 18?" window when entering the alcohol section |

@@ -285,6 +285,8 @@ export const settingsSchema = z.object({
   restaurantEmail: z.string().trim().email("Неверный email").optional().or(z.literal("")),
   workingHours: localizedTextSchema(200),
   minOrderAmount: z.coerce.number().min(0),
+  /** Часы приёма заказов — проверяются в parseOrderHours */
+  orderHours: z.unknown().optional(),
   seoTitles: localizedTextSchema(200),
   seoDescriptions: localizedTextSchema(500),
   shortAnswers: localizedTextSchema(1500),
@@ -298,6 +300,7 @@ export const settingsSchema = z.object({
   telegramStockThreadId: telegramThreadSchema,
   logoUrl: optionalMediaUrl,
   faviconUrl: optionalMediaUrl,
+  faviconSmallUrl: optionalMediaUrl,
   heroImageUrl: optionalMediaUrl,
   geoLat: z.coerce.number().min(-90).max(90).nullable().optional(),
   geoLng: z.coerce.number().min(-180).max(180).nullable().optional(),
@@ -308,6 +311,7 @@ export const settingsSchema = z.object({
   homeShowInfo: z.boolean().default(true),
   receiptWidth: z.coerce.number().refine((v) => v === 58 || v === 80, "58 или 80 мм").default(80),
   receiptFooter: z.string().trim().max(200).optional().or(z.literal("")),
+  receiptClientCopy: z.boolean().default(true),
   receiptShiftMm: z.coerce.number().min(0, "От 0 до 8 мм").max(8, "От 0 до 8 мм").default(0),
   copyright: localizedTextSchema(300),
   analyticsId: z

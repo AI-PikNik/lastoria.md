@@ -1,6 +1,7 @@
 "use client";
 
 import { ADDRESS_FIELDS } from "@/lib/address";
+import { OrderingClosedNotice, useOrderingStatus } from "@/components/public/ordering-closed";
 import * as React from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -64,6 +65,8 @@ export function CheckoutForm({
     if (hydrated && items.length === 0 && !pending) router.replace("/cart");
   }, [hydrated, items.length, pending, router]);
 
+  const ordering = useOrderingStatus();
+  const closed = ordering ? !ordering.open : false;
   const msg = (key: string | undefined, values?: Record<string, string | number>) =>
     key ? (key.startsWith("validation.") ? tRoot(key, values) : key) : undefined;
 
@@ -345,13 +348,15 @@ export function CheckoutForm({
           </div>
         )}
 
+        <OrderingClosedNotice status={ordering} />
+
         {formError && (
           <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
             {msg(formError)}
           </p>
         )}
 
-        <Button type="submit" size="lg" className="w-full" disabled={pending || !data || belowMin}>
+        <Button type="submit" size="lg" className="w-full" disabled={pending || !data || belowMin || closed}>
           {pending ? t("submitting") : t("submit")}
         </Button>
       </aside>

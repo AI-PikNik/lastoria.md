@@ -4,8 +4,10 @@ import { Link } from "@/i18n/navigation";
 import { renderCopyright, telHref, type PublicSettings } from "@/lib/settings";
 import type { AppLocale } from "@/lib/i18n/locales";
 import { CheckeredStrip, FlagMark, OliveBranch, TextLogo } from "@/theme/decor";
+import { hasVisibleAgeRestricted } from "@/lib/site-availability";
 
 const FOOTER_LINKS = [
+  { href: "/promotions", key: "promotions" },
   { href: "/about", key: "about" },
   { href: "/delivery", key: "delivery" },
   { href: "/contacts", key: "contacts" },
@@ -16,10 +18,13 @@ const FOOTER_LINKS = [
 ] as const;
 
 export async function Footer({ locale, settings }: { locale: AppLocale; settings: PublicSettings }) {
-  const [t, tMeta] = await Promise.all([
+  const [t, tMeta, showAgePolicy] = await Promise.all([
     getTranslations({ locale, namespace: "footer" }),
     getTranslations({ locale, namespace: "meta" }),
+    hasVisibleAgeRestricted(),
   ]);
+  // «Алкоголь 18+» — только пока на сайте есть товары 18+
+  const links = FOOTER_LINKS.filter((link) => link.href !== "/age-policy" || showAgePolicy);
 
   return (
     <footer className="mt-16 text-cream">
@@ -67,7 +72,7 @@ export async function Footer({ locale, settings }: { locale: AppLocale; settings
           </div>
           <nav aria-label={t("info")} className="text-sm">
             <ul className="grid grid-cols-1 gap-x-4 sm:grid-cols-1">
-              {FOOTER_LINKS.map((link) => (
+              {links.map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className="inline-flex min-h-10 items-center text-cream/80 hover:text-cream hover:underline">
                     {t(`links.${link.key}`)}

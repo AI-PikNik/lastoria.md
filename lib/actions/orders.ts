@@ -13,7 +13,7 @@ import { parseVariants } from "@/lib/variants";
 import { pickLocalized, pickTranslation } from "@/lib/i18n/translate";
 import { isLocale } from "@/lib/i18n/locales";
 import { toNumber } from "@/lib/format";
-import { NEXT_ORDER_STATUS, ORDER_STATUS_LABELS } from "@/lib/constants";
+import { nextOrderStatus, ORDER_STATUS_LABELS } from "@/lib/constants";
 import type { OrderStatus } from "@/lib/generated/prisma/client";
 
 export interface ActionResult {
@@ -59,7 +59,7 @@ async function transitionOrder(
   await audit(staff, {
     section: "orders",
     action: "status",
-    summary: `Заказ №${orderNumber(order)}: ${ORDER_STATUS_LABELS[order.status]} → ${ORDER_STATUS_LABELS[toStatus]}${note ? ` (${note})` : ""}`,
+    summary: `Заказ № ${orderNumber(order)}: ${ORDER_STATUS_LABELS[order.status]} → ${ORDER_STATUS_LABELS[toStatus]}${note ? ` (${note})` : ""}`,
     entityId: id,
   });
   await notifyOrderStatusChange(updated);
@@ -83,7 +83,7 @@ export async function advanceOrder(id: string): Promise<ActionResult> {
   await requireModule("orders", "EDIT");
   const order = await prisma.order.findUnique({ where: { id } });
   if (!order) return { ok: false, error: "Заказ не найден" };
-  const next = NEXT_ORDER_STATUS[order.status];
+  const next = nextOrderStatus(order.status, order.fulfillment);
   if (!next) return { ok: false, error: "Нет следующего статуса" };
   return transitionOrder(id, next);
 }
@@ -233,7 +233,7 @@ export async function updateOrderContent(id: string, raw: unknown): Promise<Acti
     section: "orders",
     action: "edit",
     // без кода домофона — в журнале только факт смены адреса
-    summary: `Изменён заказ №${orderNumber(order)}: ${
+    summary: `Изменён заказ № ${orderNumber(order)}: ${
       [...changes.map((c) => (c.startsWith("адрес:") ? "адрес изменён" : c)), input.note || ""].filter(Boolean).join("; ") || "контакты / оплата"
     }`.slice(0, 1000),
     entityId: id,

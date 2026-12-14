@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { OrderHoursEditor } from "@/components/admin/order-hours-editor";
+import type { OrderHours } from "@/lib/order-hours";
 import Image from "@/components/ui/safe-image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -22,6 +24,7 @@ export interface SettingsFormValues {
   restaurantEmail: string;
   workingHours: LocalizedValue;
   minOrderAmount: string;
+  orderHours: OrderHours;
   seoTitles: LocalizedValue;
   seoDescriptions: LocalizedValue;
   shortAnswers: LocalizedValue;
@@ -30,6 +33,7 @@ export interface SettingsFormValues {
   telegramStockThreadId: string;
   logoUrl: string | null;
   faviconUrl: string | null;
+  faviconSmallUrl: string | null;
   heroImageUrl: string | null;
   geoLat: string;
   geoLng: string;
@@ -41,6 +45,7 @@ export interface SettingsFormValues {
   receiptWidth: number;
   receiptFooter: string;
   receiptShiftMm: string;
+  receiptClientCopy: boolean;
   analyticsId: string;
   returnPolicy: "NONE" | "NOT_PERMITTED";
   copyright: LocalizedValue;
@@ -91,12 +96,30 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
         <LocalizedFields id="hours" label={tt("Часы работы")} value={v.workingHours} onChange={(x) => set("workingHours", x)} placeholder="Zilnic, 10:00–22:00" />
       </Section>
 
+      <Section title={tt("Приём заказов на сайте")} description={tt("Ночью и в выходные сайт может не принимать заказы — чтобы к открытию не копились заказы, которые некому готовить.")}>
+        <OrderHoursEditor value={v.orderHours} onChange={(x) => set("orderHours", x)} />
+      </Section>
+
       <Section title={tt("Бренд: логотип, иконка, главная картинка")} description={tt("Если логотип не загружен — в шапке показывается текстовый логотип темы.")}>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <BrandUpload label={tt("Логотип (PNG/SVG, прозрачный фон)")} kind="logo" value={v.logoUrl} onChange={(x) => set("logoUrl", x)} />
-          <BrandUpload label={tt("Favicon (иконка во вкладке, квадрат 512×512)")} kind="favicon" value={v.faviconUrl} onChange={(x) => set("faviconUrl", x)} />
+          <BrandUpload
+            label={tt("Иконка сайта (квадрат от 512×512, PNG/SVG)")}
+            hint={tt("Из неё сайт сам делает все размеры: iPhone (180), Android и приложение (192, 512), а если нет упрощённой иконки — и вкладку (16, 32, 48, favicon.ico).")}
+            kind="favicon"
+            value={v.faviconUrl}
+            onChange={(x) => set("faviconUrl", x)}
+          />
+          <BrandUpload
+            label={tt("Упрощённая иконка вкладки (необязательно)")}
+            hint={tt("Простой знак без мелкого текста — буква, монограмма, лимон: во вкладке он 16×16 px, и полный логотип там не читается. Квадрат от 32×32, лучше 64×64 и больше.")}
+            kind="faviconSmall"
+            value={v.faviconSmallUrl}
+            onChange={(x) => set("faviconSmallUrl", x)}
+          />
           <BrandUpload label={tt("Картинка на главной (по умолчанию — постер)")} kind="hero" value={v.heroImageUrl} onChange={(x) => set("heroImageUrl", x)} />
         </div>
+        <IconPreview main={v.faviconUrl} small={v.faviconSmallUrl} />
       </Section>
 
       <Section title={tt("SEO по умолчанию")} description={tt("Заголовок и описание главной страницы на каждом языке. Пустой язык → румынский.")}>
@@ -155,6 +178,15 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
         <p className="text-xs text-muted-foreground">
           {tt("Если справа на чеке поле заметно шире, чем слева, — головка принтера смещена: впишите половину разницы (например, слева 2 мм, справа 7 мм → 2.5). Действует на всех устройствах.")}
         </p>
+        <label className="flex items-center justify-between gap-4 rounded-lg border border-border p-3 text-sm">
+          <span>
+            <span className="font-medium">{tt("Печатать копию для клиента")}</span>
+            <span className="block text-xs text-muted-foreground">
+              {tt("Вторая копия чека: без комментария для кухни, с QR-кодом на страницу заказа (статус, состав). Первая копия — «КУХНЯ», с комментарием. Каждая копия отрезается отдельно.")}
+            </span>
+          </span>
+          <Switch checked={v.receiptClientCopy} onCheckedChange={(x) => set("receiptClientCopy", x)} />
+        </label>
       </Section>
 
       <Section
@@ -283,14 +315,47 @@ function Text({
   );
 }
 
+/**
+ * Как иконка будет выглядеть во вкладке и на телефоне. Показывает уменьшенные
+ * копии прямо из загруженных файлов (браузер уменьшает так же, как сервер).
+ */
+function IconPreview({ main, small }: { main: string | null; small: string | null }) {
+  const tt = useAdminT();
+  const tab = small ?? main;
+  if (!main && !small) return null;
+  return (
+    <div className="flex flex-wrap items-end gap-4 rounded-lg border border-dashed border-border-strong p-3 text-xs text-muted-foreground">
+      <span className="w-full font-medium text-foreground">{tt("Как будет выглядеть")}</span>
+      {tab &&
+        [16, 32, 48].map((size) => (
+          <span key={size} className="flex flex-col items-center gap-1">
+            {/* eslint-disable-next-line @next/next/no-img-element -- точный размер без оптимизации */}
+            <img src={tab} alt="" width={size} height={size} style={{ width: size, height: size, objectFit: "contain" }} />
+            {size}
+          </span>
+        ))}
+      {main &&
+        [180, 192].map((size) => (
+          <span key={size} className="flex flex-col items-center gap-1">
+            {/* eslint-disable-next-line @next/next/no-img-element -- точный размер без оптимизации */}
+            <img src={main} alt="" width={64} height={64} className="rounded-xl bg-[#f6ebd8]" style={{ width: 64, height: 64, objectFit: "contain" }} />
+            {size === 180 ? "iPhone" : "Android"}
+          </span>
+        ))}
+    </div>
+  );
+}
+
 function BrandUpload({
   label,
+  hint,
   kind,
   value,
   onChange,
 }: {
   label: string;
-  kind: "logo" | "favicon" | "hero";
+  hint?: string;
+  kind: "logo" | "favicon" | "faviconSmall" | "hero";
   value: string | null;
   onChange: (value: string | null) => void;
 }) {
@@ -316,6 +381,7 @@ function BrandUpload({
   return (
     <div className="space-y-2 rounded-lg border border-border p-3">
       <p className="text-sm font-medium">{label}</p>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       <div className="relative flex h-28 items-center justify-center overflow-hidden rounded-md bg-muted">
         {value ? (
           <Image src={value} alt="" fill sizes="300px" className={kind === "hero" ? "object-cover" : "object-contain p-2"} unoptimized={value.endsWith(".svg") || value.endsWith(".ico")} />

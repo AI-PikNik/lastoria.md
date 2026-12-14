@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { orderingStatus, parseOrderHours } from "@/lib/order-hours";
 import { prisma } from "@/lib/prisma";
 import { newOrderToken } from "@/lib/order-token";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -50,6 +51,10 @@ export async function createOrder(rawInput: unknown): Promise<CheckoutActionStat
 
   const input = parsed.data;
   const locale = input.locale;
+
+  // Вне часов приёма заказов сайт заказы не принимает (админка — всегда)
+  const hoursRow = await prisma.settings.findUnique({ where: { id: "main" }, select: { orderHours: true } });
+  if (!orderingStatus(parseOrderHours(hoursRow?.orderHours)).open) return { ok: false, error: "validation.closed" };
 
   // Переход по рекламной ссылке: заказ его «погасит», акция «только по ссылке» действует лишь при нём
   const visit = await getActiveVisit();

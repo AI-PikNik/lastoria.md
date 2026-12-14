@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getStockHiddenProductIds } from "@/lib/site-availability";
+import { getStockHiddenProductIds, hasVisibleAgeRestricted } from "@/lib/site-availability";
 import { prisma } from "@/lib/prisma";
 import { LOCALES, localizedPath } from "@/lib/i18n/locales";
 import { absoluteUrl, hreflangAlternates } from "@/lib/seo";
@@ -13,7 +13,6 @@ const STATIC_PATHS: { path: string; priority: number; changeFrequency: "daily" |
   { path: "/delivery", priority: 0.7, changeFrequency: "monthly" },
   { path: "/about", priority: 0.6, changeFrequency: "monthly" },
   { path: "/contacts", priority: 0.6, changeFrequency: "monthly" },
-  { path: "/age-policy", priority: 0.3, changeFrequency: "monthly" },
   { path: "/privacy", priority: 0.2, changeFrequency: "monthly" },
   { path: "/terms", priority: 0.2, changeFrequency: "monthly" },
   { path: "/cookies", priority: 0.2, changeFrequency: "monthly" },
@@ -40,6 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let categories: { slug: string; updatedAt: Date }[] = [];
   let products: { slug: string; updatedAt: Date }[] = [];
   let promotions = 0;
+  let agePolicy = false;
   try {
     const hidden = await getStockHiddenProductIds();
     [categories, products] = await Promise.all([
@@ -53,6 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
     ]);
     promotions = await prisma.promo.count({ where: showcaseWhere(new Date()) });
+    agePolicy = await hasVisibleAgeRestricted();
   } catch {
     // без БД отдаём только статические страницы
   }
@@ -61,6 +62,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...STATIC_PATHS.flatMap((p) => entry(p.path, now, p.priority, p.changeFrequency)),
     // Раздел «Акции» — только когда в нём что-то есть
     ...(promotions > 0 ? entry("/promotions", now, 0.8, "daily") : []),
+    // «Алкоголь 18+» — только пока на сайте есть товары 18+
+    ...(agePolicy ? entry("/age-policy", now, 0.3, "monthly") : []),
     ...categories.flatMap((c) => entry(`/menu/group/${c.slug}`, c.updatedAt, 0.7, "weekly")),
     ...products.flatMap((p) => entry(`/menu/${p.slug}`, p.updatedAt, 0.8, "weekly")),
   ];

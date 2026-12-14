@@ -1,7 +1,6 @@
 import { requireModule } from "@/lib/auth-guard";
-import Link from "next/link";
+import { BackButton } from "@/components/admin/back-button";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/format";
 import { LOCALES, type AppLocale } from "@/lib/i18n/locales";
@@ -76,9 +75,7 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
 
   return (
     <div className="space-y-4">
-      <Link href="/admin/products" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> {tt("Все товары")}
-      </Link>
+      <BackButton fallback="/admin/products" label={tt("Все товары")} />
       <h1 className="font-display text-2xl font-bold">{adminName(product.translations, product.slug)}</h1>
       {/* key: после сохранения форма получает свежие данные из БД */}
       <ProductForm key={product.updatedAt.toISOString()} productId={product.id} initial={initial} categories={categories} />

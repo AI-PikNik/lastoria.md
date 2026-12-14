@@ -20,6 +20,7 @@ export const LIB_SOURCES = [
   "lib/constants.ts",
   "lib/roles.ts",
   "lib/permissions.ts",
+  "lib/promo-changes.ts",
   "lib/link-visit.ts",
   "lib/promo-link.ts",
   "lib/stock-calc.ts",

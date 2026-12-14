@@ -1,4 +1,5 @@
 import { requireModule } from "@/lib/auth-guard";
+import { BackButton } from "@/components/admin/back-button";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCategoryOptions, getProductOptions } from "@/lib/admin-data";
@@ -24,6 +25,7 @@ export default async function EditPromoPage({
 
   return (
     <div className="space-y-6">
+      <BackButton fallback="/admin/promos" label={tt("Все промо")} />
       <h1 className="font-display text-2xl font-bold">{tt("Редактирование промо")}</h1>
       <PromoForm
         products={products}
