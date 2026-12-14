@@ -95,7 +95,7 @@ that e-mail is blocked for 15 minutes.
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.22.0`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.22.1`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)

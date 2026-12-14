@@ -1,6 +1,6 @@
 {
   "name": "lastoria.md",
-  "version": "0.22.0",
+  "version": "0.22.1",
   "private": true,
   "scripts": {
     "predev": "prisma generate",
@@ -64,7 +64,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "dotenv": "^18.0.2",
-    "eslint": "^10.17.0",
+    "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",
     "prisma": "^7.10.1",
     "tailwindcss": "^4",
