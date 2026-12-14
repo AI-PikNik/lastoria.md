@@ -438,6 +438,16 @@
     "wholeOrder": "Su tutto l'ordine",
     "groups": "Sconto sulle sezioni del menù:",
     "specialPrice": "prezzo speciale",
-    "products": "Prodotti in promozione"
+    "products": "Prodotti in promozione",
+    "activeTitle": "Promozioni in corso",
+    "endedTitle": "Promozioni concluse",
+    "ended": "Conclusa",
+    "endedTime": "La promozione è scaduta il {date}",
+    "endedLimit": "Tutti i posti sono stati occupati",
+    "endedStopped": "La promozione è terminata",
+    "period": "{from} — {to}",
+    "stubTitle": "Presto qui ci saranno promozioni",
+    "stubText": "Al momento non ci sono promozioni. Torna più tardi — qui appariranno sconti e offerte speciali. Nel frattempo — il nostro menù.",
+    "noActive": "Al momento non ci sono promozioni in corso — torna più tardi."
   }
 }

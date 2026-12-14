@@ -7,7 +7,6 @@ import { fontVariables } from "@/theme/fonts";
 import { routing } from "@/i18n/routing";
 import { resolveLocaleParam } from "@/lib/i18n/server";
 import { getPublicSettings } from "@/lib/settings";
-import { hasShowcasePromos } from "@/lib/promo-showcase";
 import { getSiteUrl } from "@/lib/site-url";
 import type { MessageTree } from "@/lib/i18n/messages-utils";
 import { CartProvider } from "@/components/cart/cart-context";
@@ -74,11 +73,10 @@ const CLIENT_NAMESPACES = [
 
 export default async function LocaleLayout({ children, params }: LayoutProps<"/[locale]">) {
   const locale = await resolveLocaleParam(params);
-  const [messages, settings, t, showPromotions] = await Promise.all([
+  const [messages, settings, t] = await Promise.all([
     getMessages(),
     getPublicSettings(locale),
     getTranslations("common"),
-    hasShowcasePromos(locale),
   ]);
   const clientMessages: MessageTree = Object.fromEntries(
     CLIENT_NAMESPACES.filter((ns) => ns in messages).map((ns) => [ns, (messages as MessageTree)[ns]])
@@ -106,7 +104,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
           <ConsentProvider>
             <CartProvider>
               <AgeGateProvider>
-                <Header locale={locale} settings={settings} showPromotions={showPromotions} />
+                <Header locale={locale} settings={settings} />
                 <PromoLinkBanner />
                 <main id="main" className="flex-1 pb-24 lg:pb-0">
                   {children}

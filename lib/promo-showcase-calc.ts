@@ -3,21 +3,39 @@
  *
  * Флаг «Показывать на сайте» влияет только на витрину: скрытая акция
  * продолжает работать (скидка по коду, автоматически или по ссылке).
+ * В разделе — действующие акции и завершённые (истёк срок, закончились
+ * места или акцию выключили), пока администратор их не скроет.
  */
 import type { Prisma } from "@/lib/generated/prisma/client";
 
-/** Какие акции попадают в раздел «Акции» */
+/** Сколько завершённых акций показывать (последние по дате окончания) */
+export const ENDED_SHOWCASE_LIMIT = 12;
+
+/** Какие акции попадают в раздел «Акции» (и действующие, и завершённые) */
 export function showcaseWhere(now: Date): Prisma.PromoWhereInput {
   return {
     showOnSite: true,
-    isActive: true,
+    // Ещё не начавшиеся не показываем — о них покупателю рано знать
     startsAt: { lte: now },
-    endsAt: { gt: now },
     // «Только админка» на сайте не действует, а «только по ссылке» нельзя получить
     // ни кодом, ни сама собой — обещать её всем посетителям нельзя
     channel: { not: "STAFF" },
     linkOnly: false,
   };
+}
+
+export type EndReason = "time" | "limit" | "stopped";
+
+/** Почему акция завершена (null — действует) */
+export function showcaseEndReason(
+  promo: { isActive: boolean; endsAt: Date },
+  remaining: number | null,
+  now: Date
+): EndReason | null {
+  if (promo.endsAt <= now) return "time";
+  if (remaining === 0) return "limit";
+  if (!promo.isActive) return "stopped";
+  return null;
 }
 
 /** Можно ли включить показ на сайте: пояснение, если нельзя (null — можно) */

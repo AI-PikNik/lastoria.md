@@ -438,6 +438,16 @@
     "wholeOrder": "Pentru toată comanda",
     "groups": "Reducere la secțiunile meniului:",
     "specialPrice": "preț special",
-    "products": "Produse la promoție"
+    "products": "Produse la promoție",
+    "activeTitle": "Promoții active",
+    "endedTitle": "Promoții încheiate",
+    "ended": "Încheiată",
+    "endedTime": "Promoția a expirat pe {date}",
+    "endedLimit": "Toate locurile au fost ocupate",
+    "endedStopped": "Promoția s-a încheiat",
+    "period": "{from} — {to}",
+    "stubTitle": "În curând aici vor fi promoții",
+    "stubText": "Momentan nu sunt promoții. Reveniți mai târziu — aici vor apărea reduceri și oferte speciale. Până atunci — meniul nostru.",
+    "noActive": "Momentan nu sunt promoții active — reveniți mai târziu."
   }
 }

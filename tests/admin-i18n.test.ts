@@ -7,8 +7,9 @@ import { FULFILLMENT_LABELS, ORDER_SOURCE_LABELS, ORDER_STATUS_LABELS, PAYMENT_M
 import { ROLE_LABELS } from "@/lib/roles";
 import { guideAnchorFor, headingSlug } from "@/lib/guide";
 import { DEFAULT_EFFECTS, chisinauMonthDay, inSeason, parseEffects, snowflakeCount } from "@/lib/effects";
-import { discountBadge, showcaseBlockReason, showcaseWhere } from "@/lib/promo-showcase-calc";
+import { discountBadge, showcaseBlockReason, showcaseEndReason, showcaseWhere } from "@/lib/promo-showcase-calc";
 import { MEDIA_URL_RE, promoSchema } from "@/lib/validation";
+import { buildCsp } from "@/lib/csp";
 
 describe("язык админки", () => {
   it("у каждой строки tt(\"…\") есть английский перевод", () => {
@@ -110,12 +111,25 @@ describe("оформление: снежинки", () => {
 });
 
 describe("раздел «Акции» на сайте", () => {
-  it("в витрину попадают только действующие акции сайта с флагом показа", () => {
+  it("в раздел попадают начавшиеся акции сайта с флагом показа — и действующие, и завершённые", () => {
     const now = new Date("2026-12-14T10:00:00Z");
     const where = showcaseWhere(now);
-    expect(where).toMatchObject({ showOnSite: true, isActive: true, linkOnly: false, channel: { not: "STAFF" } });
+    expect(where).toMatchObject({ showOnSite: true, linkOnly: false, channel: { not: "STAFF" } });
     expect(where.startsAt).toEqual({ lte: now });
-    expect(where.endsAt).toEqual({ gt: now });
+    expect(where).not.toHaveProperty("endsAt");
+    expect(where).not.toHaveProperty("isActive");
+  });
+
+  it("почему акция завершена: срок, лимит, выключена", () => {
+    const now = new Date("2026-12-14T10:00:00Z");
+    const later = new Date("2026-12-31T00:00:00Z");
+    const earlier = new Date("2026-12-01T00:00:00Z");
+    expect(showcaseEndReason({ isActive: true, endsAt: later }, null, now)).toBeNull();
+    expect(showcaseEndReason({ isActive: true, endsAt: later }, 3, now)).toBeNull();
+    expect(showcaseEndReason({ isActive: true, endsAt: earlier }, 3, now)).toBe("time");
+    expect(showcaseEndReason({ isActive: true, endsAt: now }, null, now)).toBe("time");
+    expect(showcaseEndReason({ isActive: true, endsAt: later }, 0, now)).toBe("limit");
+    expect(showcaseEndReason({ isActive: false, endsAt: later }, null, now)).toBe("stopped");
   });
 
   it("акции «только админка» и «только по ссылке» показать нельзя", () => {
@@ -156,5 +170,29 @@ describe("раздел «Акции» на сайте", () => {
     expect(MEDIA_URL_RE.test("data:image/svg+xml;base64,AAAA")).toBe(false);
     expect(MEDIA_URL_RE.test("http://example.com/a.png")).toBe(false);
     expect(MEDIA_URL_RE.test('/uploads/a.png" onerror="x')).toBe(false);
+  });
+});
+
+describe("CSP", () => {
+  const directive = (csp: string, name: string) => csp.split("; ").find((d) => d.startsWith(`${name} `)) ?? "";
+
+  it("разрешает свой сайт и Google Analytics, запрещает остальное", () => {
+    const csp = buildCsp({ siteUrl: "https://lastoria.md" });
+    expect(directive(csp, "default-src")).toBe("default-src 'self'");
+    expect(directive(csp, "script-src")).toContain("https://www.googletagmanager.com");
+    expect(directive(csp, "script-src")).not.toContain("unsafe-eval");
+    expect(directive(csp, "connect-src")).toContain("https://*.google-analytics.com");
+    expect(directive(csp, "connect-src")).toContain("https://*.analytics.google.com");
+    expect(directive(csp, "object-src")).toBe("object-src 'none'");
+    expect(directive(csp, "frame-ancestors")).toBe("frame-ancestors 'self'");
+    expect(csp).toContain("upgrade-insecure-requests");
+  });
+
+  it("фото из S3, режим разработки и http-адрес", () => {
+    const csp = buildCsp({ dev: true, siteUrl: "http://localhost:3000", mediaUrl: "https://bucket.s3.eu-central-1.amazonaws.com/path" });
+    expect(directive(csp, "img-src")).toContain("https://bucket.s3.eu-central-1.amazonaws.com");
+    expect(directive(csp, "script-src")).toContain("'unsafe-eval'");
+    expect(csp).not.toContain("upgrade-insecure-requests");
+    expect(directive(buildCsp({ mediaUrl: "javascript:alert(1)" }), "img-src")).not.toContain("javascript");
   });
 });

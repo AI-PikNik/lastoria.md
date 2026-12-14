@@ -46,7 +46,8 @@ export default async function AdminPromosPage({ searchParams }: PageProps<"/admi
   const running = (p: (typeof all)[number]) =>
     p.isActive && p.startsAt <= now && p.endsAt > now && !(p.maxUses != null && (uses.get(p.id) ?? 0) >= p.maxUses);
   const runningCount = all.filter(running).length;
-  const shownCount = all.filter((p) => running(p) && p.showOnSite && !showcaseBlockReason(p)).length;
+  // На сайте — и действующие, и завершённые (раздел «Завершённые акции»)
+  const shownCount = all.filter((p) => p.showOnSite && p.startsAt <= now && !showcaseBlockReason(p)).length;
   const requested = (await searchParams).show;
   const tab = requested === "all" || requested === "active" ? requested : runningCount > 0 ? "active" : "all";
   const promos = tab === "active" ? all.filter(running) : all;

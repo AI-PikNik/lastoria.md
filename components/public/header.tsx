@@ -10,15 +10,7 @@ import { LanguageSwitcher } from "./language-switcher";
 import { HeaderCartButton } from "./header-cart-button";
 import { MobileMenu } from "./mobile-menu";
 
-export async function Header({
-  locale,
-  settings,
-  showPromotions = false,
-}: {
-  locale: AppLocale;
-  settings: PublicSettings;
-  showPromotions?: boolean;
-}) {
+export async function Header({ locale, settings }: { locale: AppLocale; settings: PublicSettings }) {
   const [t, tMeta] = await Promise.all([
     getTranslations({ locale, namespace: "nav" }),
     getTranslations({ locale, namespace: "meta" }),
@@ -28,7 +20,7 @@ export async function Header({
     <header className="sticky top-0 z-40 border-b border-border-strong/60 bg-background/95 shadow-[0_1px_0_rgba(199,161,90,0.25)] backdrop-blur supports-[backdrop-filter]:bg-background/85">
       <FlagStripe />
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:h-[72px] lg:gap-6">
-        <MobileMenu phone={settings.phone} phoneHref={telHref(settings.phone)} hours={settings.hours} showPromotions={showPromotions} />
+        <MobileMenu phone={settings.phone} phoneHref={telHref(settings.phone)} hours={settings.hours} />
         {/* Имя ссылки = видимый текст логотипа + «— Главная» для экранных дикторов
             (aria-label, не совпадающий с видимым текстом, мешает голосовому управлению) */}
         <Link href="/" className="mr-auto shrink-0 rounded-md lg:mr-0">
@@ -36,7 +28,7 @@ export async function Header({
           <span className="sr-only"> — {t("home")}</span>
         </Link>
         <nav aria-label={t("mainNav")} className="hidden flex-1 justify-center lg:flex">
-          <NavLinks className="flex items-center gap-7" itemClassName="text-[0.95rem]" showPromotions={showPromotions} />
+          <NavLinks className="flex items-center gap-7" itemClassName="text-[0.95rem]" />
         </nav>
         <div className="flex items-center gap-1 sm:gap-2">
           <a

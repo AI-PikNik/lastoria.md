@@ -26,8 +26,9 @@ export const displayFont = Playfair_Display({
 export const accentFont = Cormorant_Garamond({
   variable: "--ff-accent",
   subsets: ["latin", "latin-ext", "cyrillic"],
-  weight: ["500", "600", "700"],
-  style: ["normal", "italic"],
+  // На сайте только курсив (обычный и полужирный) — прямое начертание и 700 не грузим
+  weight: ["500", "600"],
+  style: ["italic"],
   display: "swap",
   preload: false,
 });

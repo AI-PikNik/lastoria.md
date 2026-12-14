@@ -54,6 +54,7 @@ header (English dictionary: `lib/admin-i18n/en.ts`; untranslated strings:
   - [Step 6. Prepare the database](#step-6-prepare-the-database)
   - [Step 7. Start the site](#step-7-start-the-site)
   - [Step 8. Domain and SSL](#step-8-domain-and-ssl)
+    - [Step 8.1. HTTP/2](#step-81-http2-faster-loading-pagespeed-modern-http)
   - [Step 9. Check](#step-9-check)
   - [Step 10. Photos not saving / files not found](#step-10-photos-not-saving--files-not-found)
   - [Node.js 24 and security](#nodejs-24-and-security)
@@ -879,6 +880,27 @@ If the admin sign-in page shows a domain or CSRF/Server Actions error, make sure
 reverse proxy passes `X-Forwarded-Host` with your domain (`next.config.ts` already has
 a fallback based on `NEXT_PUBLIC_SITE_URL`).
 
+### Step 8.1. HTTP/2 (faster loading, PageSpeed “Modern HTTP”)
+
+Over HTTP/1.1 the browser downloads the site's files a few at a time; over HTTP/2 —
+all at once over one connection. It is enabled in Nginx; no code changes needed.
+
+1. aaPanel → **Website** → your site → **Conf** (the Nginx config file).
+2. Find the line `listen 443 ssl;` (there may be two — also `listen [::]:443 ssl;`).
+3. Check the Nginx version: `nginx -v` in Terminal.
+   - **1.25.1 or newer:** keep `listen 443 ssl;` and add `http2 on;` on the next line.
+   - **older than 1.25.1:** append `http2` to the line itself:
+     `listen 443 ssl http2;` (and `listen [::]:443 ssl http2;`).
+4. **Save** — the panel validates the config and reloads Nginx. If it refuses to
+   save, there is a typo: revert the change.
+5. Check (from a computer):
+   `curl -sI --http2 https://lastoria.md -o /dev/null -w '%{http_version}\n'` → `2`.
+   Or rerun PageSpeed — the “Modern HTTP” item disappears.
+
+If aaPanel rewrites the config (e.g. when renewing SSL), repeat steps 2–4. HTTP/3
+(QUIC) needs Nginx built with QUIC and open UDP port 443; after HTTP/2 it gives no
+noticeable gain, so it can stay off.
+
 ## Step 9. Check
 
 - `https://your-domain/` — the home page opens.
@@ -904,7 +926,12 @@ suitable version from `/www/server/nodejs/` and stops with a hint if there is no
 **Other protections:** `npm audit` after installing libraries; npm 11 runs install
 scripts only for packages in `allowScripts`; admin sign-in lockout (5 failures per
 e-mail or 20 per IP → 15 minutes); uploaded images checked by content, SVGs with
-scripts rejected; security headers (HSTS, no framing, `nosniff`, permissions policy).
+scripts rejected; security headers (HSTS, no framing, `nosniff`, permissions policy);
+**Content-Security-Policy** (`lib/csp.ts`): scripts, images and outgoing requests only
+from the site itself and Google Analytics (+ the `S3_PUBLIC_URL` photo storage). No
+nonce, so pages stay cached (ISR); Next.js inline scripts are therefore allowed. When
+adding a new external service (map, chat, pixel), add its host to `lib/csp.ts`,
+otherwise the browser blocks it ("Refused to load … Content Security Policy").
 
 **Nginx** (aaPanel → site → Reverse proxy → configuration): IP-based limits need the
 real visitor IP. The `location /` block should contain (standard in aaPanel):

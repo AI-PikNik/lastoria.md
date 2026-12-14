@@ -590,7 +590,7 @@ export const EN_SECTIONS: Record<string, string> = {
   "Описание акции для покупателей": "Promotion description for customers",
   "Условия простыми словами: что входит, до какого числа, как получить. Пустые языки заменяются румынским.": "Terms in plain words: what is included, until what date, how to get it. Empty languages are replaced with Romanian.",
   "Картинка акции (необязательно, горизонтальная 16:9)": "Promotion image (optional, landscape 16:9)",
-  "На сайте акция показывается, пока она активна, идёт её период и остались места в лимите. Акции «только по ссылке» и «только админка» в разделе не показываются.": "The promotion is shown on the website while it is active, its period is running and places remain within the limit. “Link only” and “admin only” promotions are not shown in the section.",
+  "Пока акция действует, она в «Действующих акциях»; когда истечёт срок, закончатся места или вы её выключите — переходит в «Завершённые» (на сайте видны последние 12). Убрать карточку совсем — выключите «Показывать на сайте». Акции «только по ссылке» и «только админка» в разделе не показываются.": "While the promotion is running it is under “Current promotions”; when it expires, runs out of places or you turn it off, it moves to “Past promotions” (the latest 12 are shown on the website). To remove the card completely, turn off “Show on website”. “Link only” and “admin only” promotions are not shown in the section.",
   "Суммируется с другими промо": "Stacks with other promos",
   "Где действует": "Where it applies",
   "Сайт и заказы из админки": "Website and admin orders",

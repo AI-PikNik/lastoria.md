@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { buildCsp } from "./lib/csp";
 
 function siteHost(): string | undefined {
   try {
@@ -42,6 +43,10 @@ const nextConfig: NextConfig = {
   // Не сообщаем в заголовках, на чём сделан сайт
   poweredByHeader: false,
   experimental: {
+    // CSS встраивается в HTML: без отдельного запроса, блокирующего отрисовку
+    // (PageSpeed «Запросы, блокирующие отрисовку»). Большинство посетителей сайта —
+    // новые (реклама, QR-коды), им это быстрее; CSS — около 16 КБ в сжатом виде
+    inlineCss: true,
     // 404 для адресов вне языковых разделов (app/global-not-found.tsx)
     globalNotFound: true,
     serverActions: {
@@ -67,8 +72,14 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
           {
+            // Откуда можно загружать скрипты, картинки, шрифты и куда отправлять данные:
+            // свой сайт и Google Analytics (lib/csp.ts)
             key: "Content-Security-Policy",
-            value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
+            value: buildCsp({
+              dev: process.env.NODE_ENV === "development",
+              siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+              mediaUrl: process.env.S3_PUBLIC_URL,
+            }),
           },
         ],
       },

@@ -2,7 +2,7 @@
 
 A guide for the pizzeria owner and staff: how to work in the site's admin panel,
 what each section does and how to handle common tasks. It describes version
-**0.18**. The current version is shown at the bottom of the admin menu (`ver: …`);
+**0.19**. The current version is shown at the bottom of the admin menu (`ver: …`);
 click it to see the changelog.
 
 The admin panel can be switched to English (RU / EN in the header). The guide
@@ -95,7 +95,7 @@ that e-mail is blocked for 15 minutes.
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.18.0`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.19.0`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -431,7 +431,9 @@ a promotion that applies on the site. Then:
 ### 5.5. “Promotions” section on the website
 
 The website has a **«Акции» (Promotions)** section (a menu item next to “Menu”). It
-shows cards of the promotions you decided to show to customers.
+shows cards of the promotions you decided to show to customers, in two blocks:
+**“Current promotions”** and **“Past promotions”**. If there is nothing to show — a
+placeholder page “Promotions coming soon” with a “View the menu” button.
 
 **How to show a promotion.** In the promotion form, the **«Раздел «Акции» на сайте»
 (“Promotions” section on the website)** block:
@@ -455,12 +457,17 @@ of the promotion with prices and an “Add to cart” button.
 
 - **a hidden promotion keeps working** — automatically, by promo code or by link.
   The flag only affects the showcase;
-- a card is visible while the promotion is on, its period is running and places
-  remain; after that it disappears by itself;
+- while the promotion is on, its period is running and places remain — it is under
+  “Current”;
+- when it expires, runs out of places or you turn it off — the card moves to
+  **“Past promotions”** marked “The promotion ended on …” / “All places have been
+  taken” / “The promotion has ended”, without the promo code or buy buttons. The
+  latest 12 past promotions are shown; to remove a card completely, turn off “Show
+  on website”;
 - “ad link only” and “admin only” promotions cannot be shown: they can only be
   obtained via the link or from staff;
-- the “Promotions” menu item appears only when the section has at least one card;
-  the section is included in the sitemap for Google.
+- the “Promotions” menu item is always there; the empty placeholder page is not
+  indexed by search engines, and the section with cards is in the sitemap for Google.
 
 The promo list has two tabs: **«Действуют сейчас» (Running now)** — on, in period,
 with places left — and **«Все» (All)**. Next to them — how many promotions are on

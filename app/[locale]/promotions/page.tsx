@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { CalendarClock, ShoppingBag, Sparkles, Ticket, Users } from "lucide-react";
+import { CalendarClock, CalendarX, Gift, ShoppingBag, Sparkles, Ticket, Users } from "lucide-react";
 import { resolveLocaleParam } from "@/lib/i18n/server";
 import { getPublicSettings } from "@/lib/settings";
 import { buildMetadata } from "@/lib/seo";
 import { formatDate, formatMoney } from "@/lib/format";
-import { getShowcasePromos } from "@/lib/promo-showcase";
+import { getShowcase, type EndedPromo } from "@/lib/promo-showcase";
 import { discountBadge } from "@/lib/promo-showcase-calc";
 import { Link } from "@/i18n/navigation";
 import Image from "@/components/ui/safe-image";
@@ -16,10 +16,10 @@ import { SectionTitle } from "@/theme/decor";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/promotions">): Promise<Metadata> {
   const locale = await resolveLocaleParam(params);
-  const [settings, t, promos] = await Promise.all([
+  const [settings, t, showcase] = await Promise.all([
     getPublicSettings(locale),
     getTranslations({ locale, namespace: "promotions" }),
-    getShowcasePromos(locale),
+    getShowcase(locale),
   ]);
   const meta = buildMetadata({
     locale,
@@ -28,18 +28,20 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/promotio
     description: t("description", { brand: settings.name }),
     siteName: settings.name,
   });
-  // Пустой раздел поисковикам не показываем
-  return promos.length ? meta : { ...meta, robots: { index: false, follow: true } };
+  // Пустой раздел (заглушку) поисковикам не показываем
+  return showcase.active.length || showcase.ended.length ? meta : { ...meta, robots: { index: false, follow: true } };
 }
 
 export default async function PromotionsPage({ params }: PageProps<"/[locale]/promotions">) {
   const locale = await resolveLocaleParam(params);
-  const [t, tNav, promos] = await Promise.all([
+  const [t, tNav, { active: promos, ended }] = await Promise.all([
     getTranslations({ locale, namespace: "promotions" }),
     getTranslations({ locale, namespace: "nav" }),
-    getShowcasePromos(locale),
+    getShowcase(locale),
   ]);
   const money = (v: number) => formatMoney(v, locale);
+  const endedText = (p: EndedPromo) =>
+    p.reason === "time" ? t("endedTime", { date: formatDate(p.endsAt, locale) }) : p.reason === "limit" ? t("endedLimit") : t("endedStopped");
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-5">
@@ -53,15 +55,32 @@ export default async function PromotionsPage({ params }: PageProps<"/[locale]/pr
       />
       <SectionTitle as="h1" title={t("title")} subtitle={t("subtitle")} className="my-6" />
 
-      {promos.length === 0 ? (
-        <div className="mx-auto max-w-xl rounded-xl border border-border-strong/60 bg-card px-6 py-10 text-center">
-          <p className="text-lg">{t("empty")}</p>
-          <Link href="/menu" className="mt-5 inline-flex h-11 items-center rounded-md bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90">
+      {promos.length === 0 && ended.length === 0 ? (
+        // Заглушка: акций нет ни действующих, ни завершённых
+        <div className="mx-auto max-w-xl rounded-2xl border border-border-strong/60 bg-card px-6 py-12 text-center shadow-sm">
+          <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Gift className="size-8" aria-hidden="true" />
+          </span>
+          <h2 className="mt-5 font-display text-2xl font-bold text-primary">{t("stubTitle")}</h2>
+          <p className="mt-3 leading-relaxed text-foreground/85">{t("stubText")}</p>
+          <Link href="/menu" className="mt-6 inline-flex h-11 items-center rounded-md bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90">
             {t("toMenu")}
           </Link>
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-12">
+          <section aria-labelledby="promos-active" className="space-y-8">
+            <h2 id="promos-active" className="font-display text-2xl font-bold">
+              {t("activeTitle")}
+            </h2>
+            {promos.length === 0 && (
+              <p className="rounded-xl border border-border-strong/60 bg-card px-5 py-6 text-center">
+                {t("noActive")}{" "}
+                <Link href="/menu" className="font-semibold text-primary underline-offset-4 hover:underline">
+                  {t("toMenu")}
+                </Link>
+              </p>
+            )}
           {promos.map((promo, index) => (
             <article
               key={promo.id}
@@ -89,9 +108,9 @@ export default async function PromotionsPage({ params }: PageProps<"/[locale]/pr
                   </span>
                 </div>
                 <div className="space-y-4 p-5 sm:p-7">
-                  <h2 id={`promo-${promo.id}`} className="font-display text-2xl font-bold text-primary">
+                  <h3 id={`promo-${promo.id}`} className="font-display text-2xl font-bold text-primary">
                     {promo.title}
-                  </h2>
+                  </h3>
                   {promo.description && <p className="whitespace-pre-line leading-relaxed text-foreground/90">{promo.description}</p>}
 
                   <ul className="space-y-2 text-[0.95rem]">
@@ -165,7 +184,7 @@ export default async function PromotionsPage({ params }: PageProps<"/[locale]/pr
 
               {promo.products.length > 0 && (
                 <div className="border-t border-border bg-background/60 p-5 sm:p-7">
-                  <h3 className="mb-4 font-display text-xl font-bold">{t("products")}</h3>
+                  <h4 className="mb-4 font-display text-xl font-bold">{t("products")}</h4>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
                     {promo.products.map((product, i) => (
                       // Первые фото первой акции видны сразу — грузим их в первую очередь
@@ -176,6 +195,36 @@ export default async function PromotionsPage({ params }: PageProps<"/[locale]/pr
               )}
             </article>
           ))}
+          </section>
+
+          {ended.length > 0 && (
+            <section aria-labelledby="promos-ended" className="space-y-4">
+              <h2 id="promos-ended" className="font-display text-2xl font-bold text-foreground/80">
+                {t("endedTitle")}
+              </h2>
+              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {ended.map((promo) => (
+                  <li key={promo.id} className="flex flex-col gap-3 rounded-xl border border-border bg-card/70 p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="font-display text-lg font-bold text-foreground/80">{promo.title}</h3>
+                      <span className="shrink-0 rounded-full bg-muted px-3 py-1 font-display text-lg font-bold text-muted-foreground line-through decoration-1">
+                        {discountBadge(promo.type, promo.value, money)}
+                      </span>
+                    </div>
+                    {promo.description && <p className="line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{promo.description}</p>}
+                    <p className="mt-auto flex items-center gap-2 text-sm text-muted-foreground">
+                      <CalendarX className="size-4 shrink-0" aria-hidden="true" />
+                      {t("period", { from: formatDate(promo.startsAt, locale), to: formatDate(promo.endsAt, locale) })}
+                    </p>
+                    <p className="text-sm font-semibold text-foreground/80">
+                      <span className="mr-2 rounded bg-foreground/10 px-1.5 py-0.5 text-xs uppercase tracking-wide">{t("ended")}</span>
+                      {endedText(promo)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       )}
     </div>

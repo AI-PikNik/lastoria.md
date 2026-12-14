@@ -438,6 +438,16 @@
     "wholeOrder": "On the whole order",
     "groups": "Discount on menu sections:",
     "specialPrice": "special price",
-    "products": "Products on promotion"
+    "products": "Products on promotion",
+    "activeTitle": "Current promotions",
+    "endedTitle": "Past promotions",
+    "ended": "Ended",
+    "endedTime": "The promotion ended on {date}",
+    "endedLimit": "All places have been taken",
+    "endedStopped": "The promotion has ended",
+    "period": "{from} — {to}",
+    "stubTitle": "Promotions coming soon",
+    "stubText": "There are no promotions right now. Check back later — discounts and special offers will appear here. In the meantime — our menu.",
+    "noActive": "There are no current promotions — check back later."
   }
 }

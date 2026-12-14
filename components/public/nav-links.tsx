@@ -16,19 +16,16 @@ export function NavLinks({
   className,
   itemClassName,
   onNavigate,
-  showPromotions = false,
 }: {
   className?: string;
   itemClassName?: string;
   onNavigate?: () => void;
-  /** «Акции» — только когда в разделе есть что показать */
-  showPromotions?: boolean;
 }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
   return (
     <ul className={className}>
-      {NAV_ITEMS.filter((item) => showPromotions || item.href !== "/promotions").map((item) => {
+      {NAV_ITEMS.map((item) => {
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (
           <li key={item.href}>

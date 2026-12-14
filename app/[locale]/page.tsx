@@ -78,7 +78,8 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
                 loading="eager"
                 fetchPriority="high"
                 quality={60}
-                sizes="(max-width: 1023px) 100vw, 560px"
+                // Контейнер на телефоне и планшете — ширина экрана минус поля 2 × 16 px
+                sizes="(max-width: 1023px) calc(100vw - 2rem), 560px"
                 className="object-cover"
               />
             </div>
