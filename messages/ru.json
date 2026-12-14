@@ -47,7 +47,10 @@
       "terms": "Публичная оферта",
       "cookies": "Политика cookies",
       "promotions": "Акции"
-    }
+    },
+    "contactsTitle": "Контакты",
+    "columnInfo": "Информация",
+    "columnDocs": "Документы"
   },
   "home": {
     "heroCta": "Смотреть меню",

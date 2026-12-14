@@ -1,5 +1,6 @@
 import { requireModule } from "@/lib/auth-guard";
 import { parseOrderHours } from "@/lib/order-hours";
+import { parseFooterLayout } from "@/lib/footer-layout";
 import Link from "next/link";
 import { getSettings } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
@@ -66,6 +67,7 @@ export default async function AdminSettingsPage() {
           workingHours: toLocalized(settings.workingHours),
           minOrderAmount: String(toNumber(settings.minOrderAmount)),
           orderHours: parseOrderHours(settings.orderHours),
+          footerLayout: parseFooterLayout(settings.footerLayout),
           seoTitles: toLocalized(settings.seoTitles),
           seoDescriptions: toLocalized(settings.seoDescriptions),
           shortAnswers: toLocalized(settings.shortAnswers),

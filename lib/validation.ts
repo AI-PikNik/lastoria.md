@@ -287,6 +287,8 @@ export const settingsSchema = z.object({
   minOrderAmount: z.coerce.number().min(0),
   /** Часы приёма заказов — проверяются в parseOrderHours */
   orderHours: z.unknown().optional(),
+  /** Подвал сайта — проверяется в parseFooterLayout */
+  footerLayout: z.unknown().optional(),
   seoTitles: localizedTextSchema(200),
   seoDescriptions: localizedTextSchema(500),
   shortAnswers: localizedTextSchema(1500),

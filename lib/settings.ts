@@ -1,4 +1,5 @@
 import "server-only";
+import { parseFooterLayout, type FooterLayout } from "@/lib/footer-layout";
 import { parseEffects, type EffectsConfig } from "@/lib/effects";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
@@ -43,6 +44,7 @@ const DEFAULT_SETTINGS: Omit<Settings, "updatedAt"> = {
   receiptShiftMm: 0,
   receiptClientCopy: true,
   orderHours: {},
+  footerLayout: {},
   stockHiddenProducts: [],
   stockApprovalTypes: ["WRITE_OFF", "INVENTORY"],
   effects: {},
@@ -86,6 +88,8 @@ export interface PublicSettings {
   home: { shortAnswer: boolean; story: boolean; info: boolean };
   /** Модули оформления (снежинки и т. п.) */
   effects: EffectsConfig;
+  /** Подвал: колонки ссылок (Настройки → «Подвал сайта») */
+  footerLayout: FooterLayout;
 }
 
 export const DEFAULT_HERO_IMAGE = "/brand/poster.jpg";
@@ -113,6 +117,7 @@ export const getPublicSettings = cache(async (locale: AppLocale): Promise<Public
     copyright: pickLocalized(s.copyright, locale),
     home: { shortAnswer: s.homeShowShortAnswer, story: s.homeShowStory, info: s.homeShowInfo },
     effects: parseEffects(s.effects),
+    footerLayout: parseFooterLayout(s.footerLayout),
   };
 });
 

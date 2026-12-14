@@ -3,6 +3,8 @@
 import * as React from "react";
 import { OrderHoursEditor } from "@/components/admin/order-hours-editor";
 import type { OrderHours } from "@/lib/order-hours";
+import type { FooterLayout } from "@/lib/footer-layout";
+import { FooterLayoutEditor } from "@/components/admin/footer-layout-editor";
 import Image from "@/components/ui/safe-image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -25,6 +27,7 @@ export interface SettingsFormValues {
   workingHours: LocalizedValue;
   minOrderAmount: string;
   orderHours: OrderHours;
+  footerLayout: FooterLayout;
   seoTitles: LocalizedValue;
   seoDescriptions: LocalizedValue;
   shortAnswers: LocalizedValue;
@@ -149,6 +152,13 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
           rows={4}
           maxLength={1500}
         />
+      </Section>
+
+      <Section
+        title={tt("Подвал сайта")}
+        description={tt("Две колонки ссылок под контактами: на компьютере — рядом с контактами, на телефоне — рядом друг с другом. Здесь — порядок страниц, в какой колонке каждая, какие показывать и заголовки колонок.")}
+      >
+        <FooterLayoutEditor value={v.footerLayout} onChange={(x) => set("footerLayout", x)} />
       </Section>
 
       <Section

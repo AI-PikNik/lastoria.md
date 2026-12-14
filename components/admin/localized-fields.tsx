@@ -33,6 +33,7 @@ export function LocalizedFields({
   placeholder,
   hint,
   error,
+  optional,
 }: {
   id: string;
   label: string;
@@ -44,6 +45,8 @@ export function LocalizedFields({
   placeholder?: string;
   hint?: string;
   error?: string;
+  /** Пустое поле — это нормально (подставится стандартный текст): без пометки «нет перевода» */
+  optional?: boolean;
 }) {
   const tt = useAdminT();
   return (
@@ -59,7 +62,7 @@ export function LocalizedFields({
               <label htmlFor={fieldId} className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                 <span className="rounded bg-secondary px-1.5 py-0.5 font-semibold text-foreground">{LOCALE_SHORT[locale]}</span>
                 {tt(LOCALE_LABELS[locale])}
-                {empty && <MissingBadge />}
+                {empty && !optional && <MissingBadge />}
               </label>
               {multiline ? (
                 <Textarea

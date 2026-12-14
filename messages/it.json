@@ -47,7 +47,10 @@
       "terms": "Condizioni di vendita",
       "cookies": "Cookie policy",
       "promotions": "Promozioni"
-    }
+    },
+    "contactsTitle": "Contatti",
+    "columnInfo": "Informazioni",
+    "columnDocs": "Documenti"
   },
   "home": {
     "heroCta": "Scopri il menù",

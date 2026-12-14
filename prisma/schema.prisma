@@ -593,6 +593,8 @@ model Settings {
   receiptClientCopy   Boolean  @default(true)
   /// Часы приёма заказов на сайте: { enabled, cutoffMinutes, days: { mon: { closed, open, close } … } }
   orderHours          Json     @default("{}")
+  /// Подвал сайта: две колонки ссылок (порядок, видимость, заголовки) — lib/footer-layout.ts
+  footerLayout        Json     @default("{}")
   /// Товары, скрытые с сайта из-за склада (для сброса кеша сайта при изменении списка)
   stockHiddenProducts Json     @default("[]")
   /// Какие операции склада от неответственных сотрудников идут на подтверждение: RECEIPT, WRITE_OFF, INVENTORY

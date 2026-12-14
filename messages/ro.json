@@ -47,7 +47,10 @@
       "terms": "Termeni și condiții",
       "cookies": "Politica cookie",
       "promotions": "Promoții"
-    }
+    },
+    "contactsTitle": "Contacte",
+    "columnInfo": "Informații",
+    "columnDocs": "Documente"
   },
   "home": {
     "heroCta": "Vezi meniul",

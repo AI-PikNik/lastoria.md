@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireModule } from "@/lib/auth-guard";
 import { checkIconUpload } from "@/lib/favicon";
 import { parseOrderHours } from "@/lib/order-hours";
+import { parseFooterLayout } from "@/lib/footer-layout";
 import { flattenZodError, settingsSchema } from "@/lib/validation";
 import { uploadBrandFile, uploadImage, UploadValidationError } from "@/lib/uploads";
 import { revalidatePublicSite } from "@/lib/admin-data";
@@ -28,6 +29,7 @@ export async function updateSettings(raw: unknown): Promise<ActionResult> {
     workingHours: json(d.workingHours),
     minOrderAmount: d.minOrderAmount,
     orderHours: JSON.parse(JSON.stringify(parseOrderHours(d.orderHours))),
+    footerLayout: JSON.parse(JSON.stringify(parseFooterLayout(d.footerLayout))),
     seoTitles: json(d.seoTitles),
     seoDescriptions: json(d.seoDescriptions),
     shortAnswers: json(d.shortAnswers),

@@ -138,8 +138,9 @@ describe("иконки сайта", () => {
 describe("сайт", () => {
   it("«Алкоголь 18+» в подвале и карте сайта — только при товарах 18+; «Акции» в подвале", () => {
     const footer = readFileSync("components/public/footer.tsx", "utf8");
-    expect(footer).toContain('link.href !== "/age-policy" || showAgePolicy');
-    expect(footer).toContain('{ href: "/promotions", key: "promotions" }');
+    expect(footer).toContain("hasVisibleAgeRestricted()");
+    expect(readFileSync("lib/footer-layout.ts", "utf8")).toContain('l.key !== "agePolicy" || options.showAgePolicy');
+    expect(readFileSync("lib/footer-layout.ts", "utf8")).toContain('promotions: "/promotions"');
     const sitemap = readFileSync("app/sitemap.ts", "utf8");
     expect(sitemap).not.toMatch(/path: "\/age-policy"/);
     expect(sitemap).toContain('...(agePolicy ? entry("/age-policy"');
@@ -154,5 +155,47 @@ describe("сайт", () => {
   it("номер заказа с пробелом после №", () => {
     expect(readFileSync("lib/receipt-html.ts", "utf8")).toContain("№ ${e(data.number)}");
     expect(JSON.parse(readFileSync("messages/ru.json", "utf8")).order.title).toBe("Заказ № {number}");
+  });
+});
+
+describe("подвал сайта: колонки из настроек", async () => {
+  const { defaultFooterLayout, footerColumnsFor, parseFooterLayout, FOOTER_PAGE_KEYS } = await import("@/lib/footer-layout");
+
+  it("по умолчанию — «Информация» и «Документы», заголовки стандартные", () => {
+    const cols = footerColumnsFor(defaultFooterLayout(), "ru", { showAgePolicy: true });
+    expect(cols.map((c) => c.title)).toEqual([null, null]);
+    expect(cols[0].links.map((l) => l.key)).toEqual(["promotions", "about", "delivery", "contacts"]);
+    expect(cols[1].links.map((l) => l.href)).toEqual(["/age-policy", "/privacy", "/terms", "/cookies"]);
+  });
+
+  it("порядок, перенос, скрытие и свои заголовки; «Алкоголь 18+» — только при товарах 18+", () => {
+    const layout = parseFooterLayout({
+      columns: [
+        { title: { ru: "Гостям", ro: "Oaspeți" }, links: [{ key: "contacts" }, { key: "about", visible: false }, { key: "terms" }] },
+        { title: {}, links: [{ key: "agePolicy" }, { key: "hack" }, { key: "contacts" }] },
+      ],
+    });
+    // Каждая страница ровно один раз; недостающие — в свою стандартную колонку в конец
+    const all = layout.columns.flatMap((c) => c.links.map((l) => l.key)).sort();
+    expect(all).toEqual([...FOOTER_PAGE_KEYS].sort());
+    const ru = footerColumnsFor(layout, "ru", { showAgePolicy: false });
+    expect(ru[0].title).toBe("Гостям");
+    expect(ru[0].links.map((l) => l.key)).toEqual(["contacts", "terms", "promotions", "delivery"]);
+    expect(ru[1].links.map((l) => l.key)).not.toContain("agePolicy");
+    // Нет перевода заголовка — румынский
+    expect(footerColumnsFor(layout, "en", { showAgePolicy: true })[0].title).toBe("Oaspeți");
+  });
+
+  it("мусор в базе — стандартный подвал", () => {
+    expect(parseFooterLayout("x")).toEqual(defaultFooterLayout());
+    expect(parseFooterLayout(null)).toEqual(defaultFooterLayout());
+  });
+
+  it("подвал сайта берёт колонки из настроек, заголовки на 4 языках", () => {
+    expect(readFileSync("components/public/footer.tsx", "utf8")).toContain("footerColumnsFor(settings.footerLayout, locale, { showAgePolicy })");
+    for (const loc of ["ru", "ro", "en", "it"]) {
+      const f = JSON.parse(readFileSync(`messages/${loc}.json`, "utf8")).footer;
+      expect([f.columnInfo, f.columnDocs, f.contactsTitle].every(Boolean), loc).toBe(true);
+    }
   });
 });

@@ -103,7 +103,7 @@ sign-in lasts as long as the administrator set (30 days by default) — see
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.25.1`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.25.2`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -650,6 +650,7 @@ checkout and the fee is calculated automatically. The minimum order amount is in
 | Website ordering hours | **ordering hours** per weekday (days off, windows past midnight, "stop accepting N minutes before closing"). Outside these hours the cart and checkout show "We are not taking online orders right now" and when ordering opens; the server rejects such orders. **Orders can always be placed from the admin panel** — e.g. for events. Off — the website takes orders around the clock |
 | Brand | logo; **site icon** (square, 512×512+) — the site makes all sizes from it: tab 16/32/48 and `/favicon.ico`, iPhone 180, Android 192/512; **simplified tab icon** (optional) — a simple mark for sizes 16–48, where the full logo is unreadable; home page image |
 | Default SEO | home page title and description, "short answer" |
+| Site footer | two columns of links ("Information", "Documents"): order — drag or ↑/↓, ⇄ moves to the other column, a switch hides a link from the footer (the page still opens by its direct link), column headings in 4 languages (empty — default). "Alcohol 18+" disappears by itself when the site has no 18+ products |
 | Footer: copyright | `{year}` — current year, `{name}` — restaurant name |
 | Kitchen receipt | paper width, footer line, print shift to the right, customer copy with QR |
 | Notifications | shared Telegram chat (chat ID), forum topics for orders and "Time to restock", "Connect bot to site", "Test shared chat" |

@@ -5,17 +5,8 @@ import { renderCopyright, telHref, type PublicSettings } from "@/lib/settings";
 import type { AppLocale } from "@/lib/i18n/locales";
 import { CheckeredStrip, FlagMark, OliveBranch, TextLogo } from "@/theme/decor";
 import { hasVisibleAgeRestricted } from "@/lib/site-availability";
+import { footerColumnsFor } from "@/lib/footer-layout";
 
-const FOOTER_LINKS = [
-  { href: "/promotions", key: "promotions" },
-  { href: "/about", key: "about" },
-  { href: "/delivery", key: "delivery" },
-  { href: "/contacts", key: "contacts" },
-  { href: "/age-policy", key: "agePolicy" },
-  { href: "/privacy", key: "privacy" },
-  { href: "/terms", key: "terms" },
-  { href: "/cookies", key: "cookies" },
-] as const;
 
 export async function Footer({ locale, settings }: { locale: AppLocale; settings: PublicSettings }) {
   const [t, tMeta, showAgePolicy] = await Promise.all([
@@ -23,14 +14,17 @@ export async function Footer({ locale, settings }: { locale: AppLocale; settings
     getTranslations({ locale, namespace: "meta" }),
     hasVisibleAgeRestricted(),
   ]);
-  // «Алкоголь 18+» — только пока на сайте есть товары 18+
-  const links = FOOTER_LINKS.filter((link) => link.href !== "/age-policy" || showAgePolicy);
+  // Колонки ссылок из «Настройки → Подвал сайта»; «Алкоголь 18+» — только пока на сайте есть товары 18+
+  const defaultTitles = [t("columnInfo"), t("columnDocs")];
+  const columns = footerColumnsFor(settings.footerLayout, locale, { showAgePolicy })
+    .map((col, i) => ({ ...col, title: col.title ?? defaultTitles[i] }))
+    .filter((col) => col.links.length > 0);
 
   return (
     <footer className="mt-16 text-cream">
       <CheckeredStrip />
       <div className="bg-charcoal">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr]">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.4fr]">
           <div>
             <TextLogo
               name={settings.name}
@@ -45,7 +39,7 @@ export async function Footer({ locale, settings }: { locale: AppLocale; settings
             </div>
           </div>
           <div className="space-y-3 text-sm">
-            <p className="font-display text-base font-semibold text-fire-light">{t("info")}</p>
+            <p className="font-display text-base font-semibold text-fire-light">{t("contactsTitle")}</p>
             <a href={telHref(settings.phone)} className="flex min-h-11 items-center gap-2 text-cream/85 hover:text-cream">
               <Phone className="size-4 shrink-0" aria-hidden="true" />
               <span>
@@ -70,16 +64,22 @@ export async function Footer({ locale, settings }: { locale: AppLocale; settings
               </p>
             )}
           </div>
-          <nav aria-label={t("info")} className="text-sm">
-            <ul className="grid grid-cols-1 gap-x-4 sm:grid-cols-1">
-              {links.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href} className="inline-flex min-h-10 items-center text-cream/80 hover:text-cream hover:underline">
-                    {t(`links.${link.key}`)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          {/* На телефоне — две колонки рядом: подвал короче, группы видны сразу */}
+          <nav aria-label={t("info")} className="grid grid-cols-2 gap-x-6 gap-y-6 text-sm sm:col-span-2 lg:col-span-1">
+            {columns.map((col, i) => (
+              <div key={i}>
+                <p className="mb-1 font-display text-base font-semibold text-fire-light">{col.title}</p>
+                <ul>
+                  {col.links.map((link) => (
+                    <li key={link.key}>
+                      <Link href={link.href} className="inline-flex min-h-9 items-center text-cream/80 hover:text-cream hover:underline">
+                        {t(`links.${link.key}`)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </nav>
         </div>
         <div className="border-t border-cream/10">
