@@ -2,7 +2,7 @@
 
 A guide for the pizzeria owner and staff: how to work in the site's admin panel,
 what each section does and how to handle common tasks. It describes version
-**0.20**. The current version is shown at the bottom of the admin menu (`ver: …`);
+**0.21**. The current version is shown at the bottom of the admin menu (`ver: …`);
 click it to see the changelog.
 
 The admin panel can be switched to English (RU / EN in the header). The guide
@@ -95,7 +95,7 @@ that e-mail is blocked for 15 minutes.
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.20.0`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.21.0`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -513,9 +513,25 @@ English) → Romanian. `/go` without a link name leads to the home page.
 ### 6.2. QR code for printing
 
 The link page shows the QR code with **«SVG для печати»** (SVG for print — for the
-print shop, scales without quality loss) and **PNG** buttons. Error correction is
-high: the code can be styled or have a logo in the middle. Print it at least
-2.5 × 2.5 cm, dark code on a light background, and don't crop the white margin.
+print shop, scales without quality loss) and **PNG** buttons. Below the code — the
+design:
+
+| Field | Options |
+| --- | --- |
+| Design | **Square** or **Round with pattern** (a circle with a decorative pattern around the code) |
+| Center label | e.g. “SCAN ME” (a button fills it in), up to 2 lines; empty — no label |
+| Caption below the code | e.g. “La Storia”; empty — no caption |
+| Color | black or burgundy, as on the website |
+
+The choice is remembered in this browser. Error correction is high: the center label
+covers about 5% of the code and the scanner restores it. All variants were checked
+with two different scanners.
+
+- Print at least **2.5 × 2.5 cm**, the round one — **from 3 cm**.
+- **Don't crop the white margin around the code**: the scanner finds the code's
+  edges by contrast with it. In the round design this is the white ring between the
+  code and the pattern — the pattern is just decoration.
+- After printing, test the code with a phone camera.
 «Проверить» (check) opens the link the same way a visitor would.
 
 ### 6.3. UTM tags

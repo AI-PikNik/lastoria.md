@@ -199,3 +199,22 @@ describe("тексты акции по ссылке есть на всех яз�
     expect(readFileSync("app/robots.ts", "utf8")).toContain('"/go/"');
   });
 });
+
+describe("QR-код: дизайны", () => {
+  it("квадратный по умолчанию — белое поле 4 модуля, без надписей", () => {
+    const svg = qrSvg("https://lastoria.md/go/menu");
+    expect(svg).toMatch(/^<svg [^>]*viewBox="0 0 (\d+) \1"/);
+    expect(svg).not.toContain("<text");
+  });
+
+  it("круглый с надписью и подписью: круг, узор, экранированный текст", () => {
+    const svg = qrSvg("https://lastoria.md/go/menu", { style: "round", label: "scan me", caption: "La Storia <&>", color: "#7a1f1f" });
+    expect(svg).toContain("<circle");
+    expect(svg).toContain(">SCAN<");
+    expect(svg).toContain(">ME<");
+    expect(svg).toContain("La Storia &lt;&amp;&gt;");
+    expect(svg).toContain('fill="#7a1f1f"');
+    // Узор одинаков для одной и той же ссылки — код не «прыгает» при каждом открытии
+    expect(qrSvg("https://lastoria.md/go/menu", { style: "round" })).toBe(qrSvg("https://lastoria.md/go/menu", { style: "round" }));
+  });
+});

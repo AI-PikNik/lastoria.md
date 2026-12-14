@@ -11,6 +11,7 @@ import { CopyLinkButton, LinkQr } from "@/components/admin/link-qr";
 import { LinkAnalyticsView } from "@/components/admin/link-analytics";
 import { linkAnalytics } from "@/lib/link-visits";
 import { getAdminT } from "@/lib/admin-i18n/server";
+import { getPublicSettings } from "@/lib/settings";
 
 export const metadata = { title: "Ссылка и QR-код" };
 
@@ -79,7 +80,7 @@ export default async function PromoLinkPage({ params, searchParams }: PageProps<
         <aside className="space-y-4 lg:sticky lg:top-4">
           <section className="rounded-xl border border-border bg-card p-4">
             <h2 className="mb-3 font-semibold">{tt("QR-код")}</h2>
-            <LinkQr url={url} filename={`lastoria-qr-${link.slug}`} />
+            <LinkQr url={url} filename={`lastoria-qr-${link.slug}`} defaultCaption={(await getPublicSettings("ro")).name} />
           </section>
 
           <section className="space-y-3 rounded-xl border border-border bg-card p-4">
