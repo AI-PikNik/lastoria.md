@@ -145,8 +145,10 @@ describe("сайт", () => {
     expect(sitemap).toContain('...(agePolicy ? entry("/age-policy"');
   });
 
-  it("хлебные крошки — крупные кнопки 44 px", () => {
-    expect(readFileSync("components/public/breadcrumbs.tsx", "utf8")).toContain("min-h-11");
+  it("хлебные крошки — компактные кнопки 28 px с зоной нажатия 44 px", () => {
+    const code = readFileSync("components/public/breadcrumbs.tsx", "utf8");
+    expect(code).toContain("h-7");
+    expect(code).toContain("after:-inset-y-2");
   });
 
   it("номер заказа с пробелом после №", () => {

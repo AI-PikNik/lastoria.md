@@ -102,7 +102,13 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
 
       <Section title={tt("Бренд: логотип, иконка, главная картинка")} description={tt("Если логотип не загружен — в шапке показывается текстовый логотип темы.")}>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <BrandUpload label={tt("Логотип (PNG/SVG, прозрачный фон)")} kind="logo" value={v.logoUrl} onChange={(x) => set("logoUrl", x)} />
+          <BrandUpload
+            label={tt("Логотип (PNG/SVG, прозрачный фон)")}
+            hint={tt("Показывается в шапке сайта вместо текстового логотипа. Лучше горизонтальный PNG или SVG с прозрачным фоном, шириной от 400 px.")}
+            kind="logo"
+            value={v.logoUrl}
+            onChange={(x) => set("logoUrl", x)}
+          />
           <BrandUpload
             label={tt("Иконка сайта (квадрат от 512×512, PNG/SVG)")}
             hint={tt("Из неё сайт сам делает все размеры: iPhone (180), Android и приложение (192, 512), а если нет упрощённой иконки — и вкладку (16, 32, 48, favicon.ico).")}
@@ -117,7 +123,13 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
             value={v.faviconSmallUrl}
             onChange={(x) => set("faviconSmallUrl", x)}
           />
-          <BrandUpload label={tt("Картинка на главной (по умолчанию — постер)")} kind="hero" value={v.heroImageUrl} onChange={(x) => set("heroImageUrl", x)} />
+          <BrandUpload
+            label={tt("Картинка на главной (по умолчанию — постер)")}
+            hint={tt("Большая картинка на первом экране главной страницы. JPG, PNG или WEBP шириной от 1200 px — сайт сам уменьшит её для телефонов.")}
+            kind="hero"
+            value={v.heroImageUrl}
+            onChange={(x) => set("heroImageUrl", x)}
+          />
         </div>
         <IconPreview main={v.faviconUrl} small={v.faviconSmallUrl} />
       </Section>
@@ -379,10 +391,13 @@ function BrandUpload({
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-border p-3">
-      <p className="text-sm font-medium">{label}</p>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      <div className="relative flex h-28 items-center justify-center overflow-hidden rounded-md bg-muted">
+    // Подписи разной длины — картинка и кнопки прижаты к низу, чтобы карточки в ряду совпадали
+    <div className="flex h-full flex-col gap-2 rounded-lg border border-border p-3">
+      <div className="flex-1 space-y-1">
+        <p className="text-sm font-medium">{label}</p>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      <div className="relative flex h-28 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
         {value ? (
           <Image src={value} alt="" fill sizes="300px" className={kind === "hero" ? "object-cover" : "object-contain p-2"} unoptimized={value.endsWith(".svg") || value.endsWith(".ico")} />
         ) : (
@@ -404,7 +419,13 @@ function BrandUpload({
         ref={inputRef}
         type="file"
         className="hidden"
-        accept={kind === "hero" ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,image/svg+xml,image/x-icon,.ico"}
+        accept={
+          kind === "hero"
+            ? "image/jpeg,image/png,image/webp"
+            : kind === "logo"
+              ? "image/jpeg,image/png,image/webp,image/svg+xml,image/x-icon,.ico"
+              : "image/jpeg,image/png,image/webp,image/svg+xml"
+        }
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) void upload(file);
