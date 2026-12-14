@@ -117,7 +117,7 @@ export function AdminSidebar({ role }: { role: Role }) {
 
   return (
     <nav
-      className={cn("sticky top-0 hidden h-screen shrink-0 flex-col gap-0.5 overflow-y-auto overflow-x-hidden border-r border-border bg-card p-2 transition-[width] duration-200 md:flex", width)}
+      className={cn("no-scrollbar sticky top-0 hidden h-screen shrink-0 flex-col gap-0.5 overflow-y-auto overflow-x-hidden border-r border-border bg-card p-2 transition-[width] duration-200 md:flex", width)}
       aria-label={tt("Разделы админки")}
     >
       <div className="mb-3 flex items-center justify-between gap-1">

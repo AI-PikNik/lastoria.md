@@ -90,3 +90,54 @@
     display: none;
   }
 }
+
+/*
+ * Снежинки (components/public/effects/snowfall.tsx): анимируется только
+ * transform — браузер считает это на видеокарте, основной поток не занят.
+ * Внешний элемент падает сверху вниз, внутренний качается и вращается.
+ */
+.snowfall .snow-fall {
+  position: absolute;
+  top: 0;
+  will-change: transform;
+  animation-name: snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.snowfall .snow-flake {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: center / contain no-repeat;
+  will-change: transform;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+.snowfall .snow-dot {
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 0 0.75px rgba(80, 105, 140, 0.45);
+}
+@keyframes snow-fall {
+  from {
+    transform: translate3d(0, -10vh, 0);
+  }
+  to {
+    transform: translate3d(0, 105vh, 0);
+  }
+}
+/* Три амплитуды покачивания — без CSS-переменных в ключевых кадрах, чтобы
+   анимация гарантированно шла на видеокарте */
+@keyframes snow-sway-0 {
+  from { transform: translate3d(-10px, 0, 0) rotate(-90deg); }
+  to { transform: translate3d(10px, 0, 0) rotate(90deg); }
+}
+@keyframes snow-sway-1 {
+  from { transform: translate3d(-18px, 0, 0) rotate(-120deg); }
+  to { transform: translate3d(18px, 0, 0) rotate(120deg); }
+}
+@keyframes snow-sway-2 {
+  from { transform: translate3d(-28px, 0, 0) rotate(-60deg); }
+  to { transform: translate3d(28px, 0, 0) rotate(60deg); }
+}

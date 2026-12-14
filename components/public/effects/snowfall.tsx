@@ -3,112 +3,80 @@
 import * as React from "react";
 import { chisinauMonthDay, inSeason, snowflakeCount, type SnowConfig } from "@/lib/effects";
 
+/**
+ * Рисунки снежинок — шестилучевые кристаллы трёх видов (SVG). Один луч
+ * описан путём, остальные пять — тот же путь, повёрнутый на 60°. Белый
+ * рисунок с тонким серо-голубым контуром виден и на светлом фоне сайта.
+ */
+const ARMS = [
+  // Ветвистый: две пары веточек на луче
+  "M0 0V-28M0-12l-9-7M0-12l9-7M0-19l-6-5M0-19l6-5",
+  // Звезда с шестиугольником в центре и «пёрышком» на концах
+  "M0-9V-28M-7-4l7-5 7 5M0-22l-5 4M0-22l5 4",
+  // «Ёлочка»: веточки вдоль луча
+  "M0 0V-28M-7-11l7 3 7-3M-5-17l5 3 5-3M-3-23l3 3 3-3",
+];
+
+function crystalUrl(arm: string): string {
+  const arms = Array.from({ length: 6 }, (_, i) => `<path transform="rotate(${i * 60})" d="${arm}"/>`).join("");
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 -32 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round">` +
+    `<g stroke="rgba(80,105,140,0.55)" stroke-width="6.5">${arms}</g><g stroke="#fff" stroke-width="3.2">${arms}</g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
 interface Flake {
-  x: number;
-  y: number;
-  /** Размер снежинки, px */
+  left: number;
   size: number;
-  speed: number;
-  drift: number;
-  phase: number;
-  alpha: number;
-  angle: number;
-  spin: number;
+  /** Сколько секунд снежинка падает через весь экран */
+  fall: number;
+  /** Отрицательная задержка — на старте снежинки уже на разной высоте */
+  delay: number;
+  /** Амплитуда покачивания: 0, 1, 2 (ключевые кадры snow-sway-N в theme/decor.css) */
+  sway: number;
+  swayTime: number;
+  opacity: number;
   /** Номер рисунка; -1 — мелкая круглая снежинка «вдали» */
   sprite: number;
 }
 
-const SPRITE = 64;
-
-/**
- * Рисунки снежинок (шестилучевые кристаллы) — рисуются один раз в маленькие
- * холсты, дальше на каждом кадре только копируются (дёшево даже на телефоне).
- * Белый рисунок с тонким серо-голубым контуром виден и на светлом фоне сайта.
- */
-function makeSprites(ratio: number): HTMLCanvasElement[] {
-  const designs: ((ctx: CanvasRenderingContext2D, r: number) => void)[] = [
-    // Ветвистый кристалл: две пары веточек на каждом луче
-    (ctx, r) => {
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, -r);
-      for (const [at, len] of [[0.42, 0.3], [0.68, 0.22]] as const) {
-        ctx.moveTo(0, -r * at);
-        ctx.lineTo(-r * len, -r * (at + len * 0.75));
-        ctx.moveTo(0, -r * at);
-        ctx.lineTo(r * len, -r * (at + len * 0.75));
-      }
-    },
-    // Звезда с шестиугольником в центре и «пёрышком» на концах
-    (ctx, r) => {
-      ctx.moveTo(0, -r * 0.3);
-      ctx.lineTo(0, -r);
-      ctx.moveTo(-r * 0.26, -r * 0.15);
-      ctx.lineTo(0, -r * 0.3);
-      ctx.lineTo(r * 0.26, -r * 0.15);
-      ctx.moveTo(0, -r * 0.78);
-      ctx.lineTo(-r * 0.16, -r * 0.92);
-      ctx.moveTo(0, -r * 0.78);
-      ctx.lineTo(r * 0.16, -r * 0.92);
-    },
-    // Пластинчатый: веточки-«ёлочка» вдоль луча
-    (ctx, r) => {
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, -r);
-      for (const at of [0.3, 0.5, 0.7]) {
-        const len = 0.28 * (1 - at) + 0.06;
-        ctx.moveTo(-r * len, -r * (at + len * 0.6));
-        ctx.lineTo(0, -r * at);
-        ctx.lineTo(r * len, -r * (at + len * 0.6));
-      }
-    },
-  ];
-  return designs.map((design) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = SPRITE * ratio;
-    const ctx = canvas.getContext("2d")!;
-    ctx.scale(ratio, ratio);
-    ctx.translate(SPRITE / 2, SPRITE / 2);
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    const r = SPRITE / 2 - 4;
-    const path = () => {
-      ctx.beginPath();
-      for (let i = 0; i < 6; i++) {
-        ctx.save();
-        ctx.rotate((i * Math.PI) / 3);
-        design(ctx, r);
-        ctx.restore();
-      }
+function makeFlakes(count: number): Flake[] {
+  return Array.from({ length: count }, () => {
+    // Каждая четвёртая — мелкая круглая «вдали», остальные — кристаллы разного размера
+    const far = Math.random() < 0.25;
+    const size = far ? 2 + Math.random() * 2.5 : 9 + Math.random() * 15;
+    // Крупные падают чуть быстрее — так снег выглядит объёмным
+    const fall = far ? 16 + Math.random() * 10 : 7 + (24 - size) * 0.35 + Math.random() * 5;
+    return {
+      left: Math.random() * 100,
+      size,
+      fall,
+      delay: -Math.random() * fall,
+      sway: Math.floor(Math.random() * 3),
+      swayTime: 3 + Math.random() * 4,
+      opacity: far ? 0.55 + Math.random() * 0.3 : 0.75 + Math.random() * 0.25,
+      sprite: far ? -1 : Math.floor(Math.random() * ARMS.length),
     };
-    // Контур для светлого фона, затем сам рисунок
-    path();
-    ctx.strokeStyle = "rgba(80,105,140,0.55)";
-    ctx.lineWidth = 6.5;
-    ctx.stroke();
-    path();
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 3.2;
-    ctx.stroke();
-    return canvas;
   });
 }
 
 /**
- * Падающие снежинки поверх сайта. Лёгкий canvas: запускается после загрузки
- * страницы (не влияет на скорость и PageSpeed), ставится на паузу во
- * фоновой вкладке, не мешает нажатиям, выключается у тех, кто в системе
- * просил «уменьшить движение».
+ * Падающие снежинки поверх сайта. Только CSS-анимации transform: их считает
+ * видеоподсистема, а не основной поток браузера — снег не тормозит прокрутку
+ * и нажатия (раньше рисовали скриптом на canvas: на телефоне это добавляло
+ * ~2 с работы основного потока в PageSpeed). Запускается после загрузки
+ * страницы, не мешает нажатиям, выключается у тех, кто в системе просил
+ * «уменьшить движение». В фоновой вкладке браузер сам ставит анимации на паузу.
  */
 export function Snowfall({ config }: { config: SnowConfig }) {
-  const ref = React.useRef<HTMLCanvasElement>(null);
-  const [active, setActive] = React.useState(false);
+  const [flakes, setFlakes] = React.useState<Flake[] | null>(null);
 
   React.useEffect(() => {
     if (!config.enabled || !inSeason(chisinauMonthDay(), config.from, config.to)) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (!config.mobile && window.matchMedia("(max-width: 767px)").matches) return;
     // После загрузки и простоя — чтобы не мешать первой отрисовке
-    const start = () => setActive(true);
+    const start = () => setFlakes(makeFlakes(snowflakeCount(config.intensity, window.innerWidth)));
     const idle = window.requestIdleCallback?.(start, { timeout: 3000 });
     const timer = idle === undefined ? window.setTimeout(start, 1500) : undefined;
     return () => {
@@ -117,101 +85,26 @@ export function Snowfall({ config }: { config: SnowConfig }) {
     };
   }, [config]);
 
-  React.useEffect(() => {
-    if (!active) return;
-    const canvas = ref.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-
-    let width = 0;
-    let height = 0;
-    let flakes: Flake[] = [];
-    let frame = 0;
-    let last = performance.now();
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-
-    const sprites = makeSprites(ratio);
-    const make = (anywhere: boolean): Flake => {
-      // Каждая четвёртая — мелкая круглая «вдали», остальные — кристаллы разного размера
-      const far = Math.random() < 0.25;
-      const size = far ? 2 + Math.random() * 2.5 : 9 + Math.random() * 15;
-      return {
-        x: Math.random() * width,
-        y: anywhere ? Math.random() * height : -size,
-        size,
-        // Крупные падают чуть быстрее — так снег выглядит объёмным
-        speed: far ? 14 + Math.random() * 16 : 22 + size * 1.6 + Math.random() * 18,
-        drift: 8 + Math.random() * 22,
-        phase: Math.random() * Math.PI * 2,
-        alpha: far ? 0.55 + Math.random() * 0.3 : 0.75 + Math.random() * 0.25,
-        angle: Math.random() * Math.PI,
-        spin: (Math.random() - 0.5) * 1.2,
-        sprite: far ? -1 : Math.floor(Math.random() * sprites.length),
-      };
-    };
-
-    const resize = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = width * ratio;
-      canvas.height = height * ratio;
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const count = snowflakeCount(config.intensity, width);
-      flakes = Array.from({ length: count }, (_, i) => flakes[i] ?? make(true));
-    };
-
-    const draw = (now: number) => {
-      const dt = Math.min((now - last) / 1000, 0.05);
-      last = now;
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.clearRect(0, 0, width, height);
-      for (const f of flakes) {
-        f.y += f.speed * dt;
-        f.phase += dt;
-        f.angle += f.spin * dt;
-        const x = f.x + Math.sin(f.phase) * f.drift;
-        if (f.y > height + f.size) Object.assign(f, make(false));
-        ctx.globalAlpha = f.alpha;
-        if (f.sprite < 0) {
-          ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-          ctx.beginPath();
-          ctx.arc(x, f.y, f.size / 2, 0, Math.PI * 2);
-          ctx.fillStyle = "#ffffff";
-          ctx.fill();
-          ctx.lineWidth = 0.75;
-          ctx.strokeStyle = "rgba(80,105,140,0.45)";
-          ctx.stroke();
-        } else {
-          // Поворот вокруг центра снежинки без save/restore — быстрее
-          const cos = Math.cos(f.angle) * ratio;
-          const sin = Math.sin(f.angle) * ratio;
-          ctx.setTransform(cos, sin, -sin, cos, x * ratio, f.y * ratio);
-          ctx.drawImage(sprites[f.sprite], -f.size / 2, -f.size / 2, f.size, f.size);
-        }
-      }
-      ctx.globalAlpha = 1;
-      frame = requestAnimationFrame(draw);
-    };
-
-    const onVisibility = () => {
-      cancelAnimationFrame(frame);
-      if (!document.hidden) {
-        last = performance.now();
-        frame = requestAnimationFrame(draw);
-      }
-    };
-
-    resize();
-    frame = requestAnimationFrame(draw);
-    window.addEventListener("resize", resize);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", resize);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [active, config.intensity]);
-
-  if (!active) return null;
-  return <canvas ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[45] size-full" />;
+  const sprites = React.useMemo(() => ARMS.map(crystalUrl), []);
+  if (!flakes) return null;
+  return (
+    <div aria-hidden="true" className="snowfall pointer-events-none fixed inset-0 z-[45] overflow-hidden">
+      {flakes.map((f, i) => (
+        <span
+          key={i}
+          className="snow-fall"
+          style={{ left: `${f.left}%`, width: f.size, height: f.size, opacity: f.opacity, animationDuration: `${f.fall}s`, animationDelay: `${f.delay}s` }}
+        >
+          <span
+            className={f.sprite < 0 ? "snow-flake snow-dot" : "snow-flake"}
+            style={{
+              backgroundImage: f.sprite < 0 ? undefined : sprites[f.sprite],
+              animationName: `snow-sway-${f.sway}`,
+              animationDuration: `${f.swayTime}s`,
+            }}
+          />
+        </span>
+      ))}
+    </div>
+  );
 }

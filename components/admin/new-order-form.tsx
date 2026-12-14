@@ -197,6 +197,13 @@ export function NewOrderForm({
       setPending(false);
       setErrors(result.fieldErrors ?? {});
       toast.error(tt(result.error));
+      // На телефоне форма ниже товаров: показываем первое поле с ошибкой и ставим в него курсор
+      requestAnimationFrame(() => {
+        const panel = document.getElementById("order-panel");
+        const field = panel?.querySelector<HTMLElement>('[aria-invalid="true"]');
+        (field ?? panel)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        field?.focus({ preventScroll: true });
+      });
       return;
     }
     toast.success(tt(result.confirmed ? tt("Заказ оформлен и подтверждён") : tt("Заказ оформлен")));
@@ -331,7 +338,7 @@ export function NewOrderForm({
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           <label className="block space-y-1 text-sm font-medium">
-            <span className="flex items-center gap-1.5"><Phone className="size-4" /> {tt("Телефон")}{" "}{source === "PHONE" || fulfillment === "DELIVERY" ? "*" : tt("(необязательно)")}</span>
+            <span className={cn("flex items-end gap-1.5", CAPTION)}><Phone className="mb-0.5 size-4 shrink-0" /> <span>{tt("Телефон")}{" "}{source === "PHONE" || fulfillment === "DELIVERY" ? "*" : <OptionalMark tt={tt} />}</span></span>
             <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="069 123 456" className="h-11" aria-invalid={!!errors.phone} />
             {errors.phone && <span className="block text-xs text-destructive">{tt(errors.phone)}</span>}
             {known && (
@@ -341,7 +348,9 @@ export function NewOrderForm({
             )}
           </label>
           <label className="block space-y-1 text-sm font-medium">
-            {tt("Имя")}{" "}{source === "PHONE" || fulfillment === "DELIVERY" ? "*" : tt("(необязательно)")}
+            <span className={cn("flex items-end", CAPTION)}>
+              <span>{tt("Имя")}{" "}{source === "PHONE" || fulfillment === "DELIVERY" ? "*" : <OptionalMark tt={tt} />}</span>
+            </span>
             <Input value={name} onChange={(e) => setName(e.target.value)} className="h-11" aria-invalid={!!errors.customerName} />
             {errors.customerName && <span className="block text-xs text-destructive">{tt(errors.customerName)}</span>}
           </label>
@@ -386,7 +395,7 @@ export function NewOrderForm({
 
         {pricing?.requiresAgeCheck && (
           <label className={cn("flex items-start gap-3 rounded-lg border-2 p-3 text-sm", ageChecked ? "border-success bg-success/10" : "border-destructive bg-destructive/5")}>
-            <Checkbox checked={ageChecked} onCheckedChange={(v) => setAgeChecked(v === true)} />
+            <Checkbox checked={ageChecked} onCheckedChange={(v) => setAgeChecked(v === true)} aria-invalid={!!errors.ageChecked && !ageChecked} />
             <span>
               <b>{tt("Возраст проверен (18+)")}</b>
               <span className="block text-xs text-muted-foreground">{tt("В заказе алкоголь")}</span>
@@ -520,4 +529,15 @@ export function NewOrderForm({
       </Dialog>
     </div>
   );
+}
+
+/**
+ * Подписи «Телефон» и «Имя» стоят рядом (две колонки): одинаковая высота
+ * подписи, чтобы поля ввода были на одной линии, даже если одна подпись
+ * перенеслась на вторую строку. В одну колонку (lg) — без запаса.
+ */
+const CAPTION = "sm:min-h-10 lg:min-h-0 xl:min-h-10";
+
+function OptionalMark({ tt }: { tt: (text: string) => string }) {
+  return <span className="text-xs font-normal text-muted-foreground">{tt("(необязательно)")}</span>;
 }

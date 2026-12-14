@@ -140,7 +140,7 @@ export default async function AdminOrdersPage({
         </div>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto">
+      <div className="no-scrollbar flex gap-2 overflow-x-auto">
         {TABS.map((t) => (
           <Link
             key={t.key}
