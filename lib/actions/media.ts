@@ -4,7 +4,7 @@ import { audit } from "@/lib/audit";
 import { readdir, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
-import { requireAdminSession } from "@/lib/auth-guard";
+import { requireAnyModule, requireModule } from "@/lib/auth-guard";
 
 const UPLOADS_ROOT = path.join(process.cwd(), "public", "uploads");
 
@@ -16,7 +16,7 @@ export interface MediaFile {
 }
 
 export async function listMediaFiles(): Promise<MediaFile[]> {
-  await requireAdminSession();
+  await requireAnyModule(["media", "products", "locations", "promos", "settings", "categories"], "VIEW");
 
   async function walk(dir: string, prefix: string): Promise<MediaFile[]> {
     let entries;
@@ -51,7 +51,7 @@ export async function listMediaFiles(): Promise<MediaFile[]> {
 }
 
 export async function deleteMediaFile(key: string): Promise<{ ok: boolean; error?: string }> {
-  const me = await requireAdminSession();
+  const me = await requireModule("media", "EDIT");
   try {
     await unlink(path.join(UPLOADS_ROOT, key));
   } catch {

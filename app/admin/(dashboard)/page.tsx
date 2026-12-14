@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { SortToggle, type SortOrder } from "@/components/admin/sort-toggle";
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "@/lib/auth-guard";
+import { hasAccess, requireModule } from "@/lib/auth-guard";
 import { resolvePeriod, getSummary } from "@/lib/analytics";
 import { getOrdersStampServer } from "@/lib/orders-data";
 import { formatMoney, formatDateTime } from "@/lib/format";
@@ -24,7 +24,7 @@ const SORT_COOKIES = { pending: "adm_sort_pending", active: "adm_sort_active" } 
 
 export default async function AdminDashboardPage() {
   const tt = await getAdminT();
-  await requireStaff();
+  const me = await requireModule("dashboard");
   const range = resolvePeriod("today");
   // Порядок колонок — из cookie этого браузера (переключатель в заголовке колонки)
   const jar = await cookies();
@@ -54,9 +54,11 @@ export default async function AdminDashboardPage() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <LiveOrders initialStamp={stamp.stamp} initialPending={stamp.pending} />
-          <Link href="/admin/orders/new" className={buttonVariants({ size: "lg" })}>
-            <Plus /> {tt("Новый заказ")}
-          </Link>
+          {hasAccess(me, "orders", "EDIT") && (
+            <Link href="/admin/orders/new" className={buttonVariants({ size: "lg" })}>
+              <Plus /> {tt("Новый заказ")}
+            </Link>
+          )}
         </div>
       </div>
 

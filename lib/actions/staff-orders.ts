@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { newOrderToken } from "@/lib/order-token";
-import { requireStaff } from "@/lib/auth-guard";
+import { requireModule } from "@/lib/auth-guard";
 import { resolveCartPricing } from "@/lib/cart-server";
 import { fetchActivePromos, staffSelectablePromos } from "@/lib/pricing-data";
 import { isAgeRestricted } from "@/lib/catalog";
@@ -120,7 +120,7 @@ async function priceStaffItems(items: StaffItem[], staff: { role: string; promoI
 
 /** Предварительный расчёт для экрана «Новый заказ» */
 export async function previewStaffOrder(items: StaffItem[], promoIds: string[] = [], rawPhone?: string | null): Promise<StaffPricing> {
-  const me = await requireStaff();
+  const me = await requireModule("orders", "EDIT");
   const priced = await priceStaffItems(
     Array.isArray(items) ? items.slice(0, 50) : [],
     { role: me.role, promoIds: Array.isArray(promoIds) ? promoIds.slice(0, 10).map(String) : [] },
@@ -153,7 +153,7 @@ export interface KnownCustomer {
 
 /** Клиент по телефону: имя и адрес из последнего заказа */
 export async function findCustomerByPhone(rawPhone: string): Promise<KnownCustomer | null> {
-  await requireStaff();
+  await requireModule("orders", "EDIT");
   const phone = normalizeMoldovanPhone(String(rawPhone ?? ""));
   if (!phone) return null;
   const [last, count] = await Promise.all([
@@ -183,7 +183,7 @@ export type StaffOrderResult =
 
 /** Создать заказ из админки (по телефону или в зале) */
 export async function createStaffOrder(raw: StaffOrderInput): Promise<StaffOrderResult> {
-  const staff = await requireStaff();
+  const staff = await requireModule("orders", "EDIT");
   const parsed = staffOrderSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const input = parsed.data;
@@ -316,7 +316,7 @@ export interface StaffPromoOption {
 
 /** Скидки, которые этот сотрудник может выбрать в «Новом заказе» */
 export async function getStaffPromoOptions(): Promise<StaffPromoOption[]> {
-  const me = await requireStaff();
+  const me = await requireModule("orders", "EDIT");
   const promos = staffSelectablePromos(await fetchActivePromos(), me.role);
   const scopeLabel: Record<string, string> = { CART: "на весь заказ", PRODUCT: "на товары", CATEGORY: "на группы", PRODUCT_TYPE: "на тип товаров" };
   return promos.map((p) => ({

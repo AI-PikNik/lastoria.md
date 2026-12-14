@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/auth-guard";
 import { telegramConfigured } from "@/lib/telegram";
-import { canManage } from "@/lib/roles";
 import { StaffNotifyForm } from "@/components/admin/staff-notify-form";
 import { getAdminT } from "@/lib/admin-i18n/server";
 
@@ -24,7 +23,7 @@ export default async function ProfilePage() {
         key={user.updatedAt.toISOString()}
         userId={null}
         telegramReady={telegramConfigured()}
-        stockAlerts={canManage(me.role)}
+        stockAlerts={me.access.stock !== "NONE"}
         initial={{
           telegramChatId: user.telegramChatId ?? "",
           notifyEmail: user.notifyEmail ?? "",

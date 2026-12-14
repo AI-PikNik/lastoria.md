@@ -85,6 +85,7 @@ describe("Telegram: куда уходят уведомления", () => {
     const { prisma } = (await import("@/lib/prisma")) as unknown as { prisma: Record<string, unknown> };
     prisma.settings = { findUnique: async () => settings };
     prisma.user = { findMany: async () => [] };
+    prisma.rolePermission = { findMany: async () => [] };
     prisma.notificationLog = { create: async () => ({}) };
     return import("@/lib/notifications");
   }

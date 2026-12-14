@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
@@ -16,6 +17,7 @@ import { getPublicSettings } from "@/lib/settings";
 export const metadata = { title: "Ссылка и QR-код" };
 
 export default async function PromoLinkPage({ params, searchParams }: PageProps<"/admin/links/[id]">) {
+  await requireModule("links");
   const tt = await getAdminT();
   const { id } = await params;
   const query = await searchParams;

@@ -85,7 +85,7 @@ export function StockManager({
             <Plus /> {tt("Добавить позицию")}
           </Button>
         )}
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tt("Поиск позиции")} className="max-w-xs" aria-label={tt("Поиск позиции")} />
+        <Input data-view-ok value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tt("Поиск позиции")} className="max-w-xs" aria-label={tt("Поиск позиции")} />
         <label className="flex items-center gap-2 text-sm">
           <Switch checked={showHidden} onCheckedChange={setShowHidden} /> {tt("Показать скрытые")}
         </label>

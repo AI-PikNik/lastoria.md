@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { Plus, QrCode, Unlink } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -19,6 +20,7 @@ import { formatDate } from "@/lib/format";
 export const metadata = { title: "Ссылки и QR" };
 
 export default async function AdminLinksPage() {
+  await requireModule("links");
   const tt = await getAdminT();
   const links = await prisma.promoLink.findMany({
     orderBy: { createdAt: "desc" },

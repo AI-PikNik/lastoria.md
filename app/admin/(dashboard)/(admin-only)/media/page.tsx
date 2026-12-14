@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { listMediaFiles } from "@/lib/actions/media";
 import { MediaGrid } from "@/components/admin/media-grid";
@@ -19,6 +20,7 @@ const FOLDER_LABELS: Record<string, string> = {
 };
 
 export default async function AdminMediaPage({ searchParams }: PageProps<"/admin/media">) {
+  await requireModule("media");
   const tt = await getAdminT();
   const params = await searchParams;
   const all = await listMediaFiles();

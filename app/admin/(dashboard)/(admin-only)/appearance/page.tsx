@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import { getSettings } from "@/lib/settings";
 import { parseEffects } from "@/lib/effects";
 import { getAdminT } from "@/lib/admin-i18n/server";
@@ -7,6 +8,7 @@ export const metadata = { title: "Оформление" };
 
 /** Модули оформления сайта: каждый включается отдельно (сейчас — снежинки) */
 export default async function AppearancePage() {
+  await requireModule("appearance");
   const tt = await getAdminT();
   const settings = await getSettings();
   return (

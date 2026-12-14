@@ -33,15 +33,19 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CURRENT_RELEASE } from "@/lib/releases";
-import { canManage, isSuperAdmin, type StaffRole } from "@/lib/roles";
+import { isSuperAdmin, type StaffRole } from "@/lib/roles";
+import { moduleForPath, type AccessMap } from "@/lib/permissions";
 import { useAdminT } from "@/components/admin/admin-i18n";
 
 type Role = StaffRole;
 
-/** staff: true — пункт виден и оператору; superAdmin: true — только администратору; остальное — администратору и менеджеру зала */
+/**
+ * Пункты меню. Видимость — по правам сотрудника на раздел (см. lib/permissions.ts);
+ * superAdmin — только администратору; always — всем (профиль, руководство).
+ */
 const NAV = [
-  { href: "/admin", label: "Дашборд", icon: LayoutDashboard, exact: true, staff: true },
-  { href: "/admin/orders", label: "Заказы", icon: ClipboardList, staff: true },
+  { href: "/admin", label: "Дашборд", icon: LayoutDashboard, exact: true },
+  { href: "/admin/orders", label: "Заказы", icon: ClipboardList },
   { href: "/admin/products", label: "Товары", icon: Pizza },
   { href: "/admin/stock", label: "Склад", icon: Warehouse },
   { href: "/admin/categories", label: "Группы товаров", icon: Tags },
@@ -61,12 +65,17 @@ const NAV = [
   { href: "/admin/data", label: "Очистка данных", icon: Eraser, superAdmin: true },
   { href: "/admin/settings", label: "Настройки", icon: Settings },
   { href: "/admin/appearance", label: "Оформление", icon: Sparkles },
-  { href: "/admin/profile", label: "Мои уведомления", icon: BellRing, staff: true },
-  { href: "/admin/guide", label: "Руководство", icon: BookOpen, staff: true },
+  { href: "/admin/profile", label: "Мои уведомления", icon: BellRing, always: true },
+  { href: "/admin/guide", label: "Руководство", icon: BookOpen, always: true },
 ];
 
-function navFor(role: Role) {
-  return NAV.filter((item) => (item.superAdmin ? isSuperAdmin(role) : item.staff || canManage(role)));
+function navFor(role: Role, access: AccessMap) {
+  return NAV.filter((item) => {
+    if (item.superAdmin) return isSuperAdmin(role);
+    if (item.always) return true;
+    const key = moduleForPath(item.href);
+    return key ? access[key] !== "NONE" : true;
+  });
 }
 
 function useActive() {
@@ -82,7 +91,7 @@ const SIDEBAR_KEY = "lastoria:admin-sidebar";
  * больше места под таблицы и формы; на широком экране развёрнуто. Кнопка
  * вверху меню закрепляет выбор (запоминается в браузере).
  */
-export function AdminSidebar({ role }: { role: Role }) {
+export function AdminSidebar({ role, access }: { role: Role; access: AccessMap }) {
   const tt = useAdminT();
   const isActive = useActive();
   const [mode, setMode] = React.useState<SidebarMode>("auto");
@@ -142,7 +151,7 @@ export function AdminSidebar({ role }: { role: Role }) {
           )}
         </button>
       </div>
-      {navFor(role).map((item) => {
+      {navFor(role, access).map((item) => {
         const Icon = item.icon;
         return (
           <Link
@@ -180,12 +189,12 @@ export function AdminSidebar({ role }: { role: Role }) {
 }
 
 /** Навигация админки на телефоне — горизонтальная лента (с 768 px — боковое меню) */
-export function AdminMobileNav({ role }: { role: Role }) {
+export function AdminMobileNav({ role, access }: { role: Role; access: AccessMap }) {
   const isActive = useActive();
   const tt = useAdminT();
   return (
     <nav className="no-scrollbar flex gap-1 overflow-x-auto border-b border-border bg-card px-3 py-2 md:hidden">
-      {navFor(role).map((item) => (
+      {navFor(role, access).map((item) => (
         <Link
           key={item.href}
           href={item.href}

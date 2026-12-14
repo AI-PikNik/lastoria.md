@@ -4,7 +4,7 @@ import { audit } from "@/lib/audit";
 import { addressColumns } from "@/lib/address";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth-guard";
+import { requireModule } from "@/lib/auth-guard";
 import { customerEditSchema, flattenZodError } from "@/lib/validation";
 import type { ActionResult } from "@/lib/action-result";
 
@@ -13,7 +13,7 @@ import type { ActionResult } from "@/lib/action-result";
  * Изменение данных применяется ко всем заказам с этим телефоном.
  */
 export async function updateCustomer(phone: string, raw: unknown): Promise<ActionResult & { phone?: string }> {
-  const me = await requireAdmin();
+  const me = await requireModule("customers", "EDIT");
   const parsed = customerEditSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const count = await prisma.order.count({ where: { phone } });
@@ -38,7 +38,7 @@ export async function updateCustomer(phone: string, raw: unknown): Promise<Actio
  * Суммы и состав заказов остаются, чтобы не ломать выручку и аналитику.
  */
 export async function deleteCustomer(phone: string): Promise<ActionResult> {
-  const me = await requireAdmin();
+  const me = await requireModule("customers", "EDIT");
   const active = await prisma.order.count({
     where: { phone, status: { notIn: ["COMPLETED", "CANCELLED"] } },
   });

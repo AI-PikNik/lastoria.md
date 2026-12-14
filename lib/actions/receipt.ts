@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "@/lib/auth-guard";
+import { requireModule } from "@/lib/auth-guard";
 import { audit } from "@/lib/audit";
 import { orderNumber } from "@/lib/notifications";
 import { getSettings } from "@/lib/settings";
@@ -10,7 +10,7 @@ import type { ActionResult } from "@/lib/action-result";
 
 /** Отметка в истории заказа: чек отправлен на печать (кем и когда) */
 export async function recordReceiptPrint(orderId: string, auto = false): Promise<ActionResult> {
-  const staff = await requireStaff();
+  const staff = await requireModule("orders", "EDIT");
   const order = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true, status: true } });
   if (!order) return { ok: false, error: "Заказ не найден" };
   const printed = await prisma.orderEvent.count({ where: { orderId, note: { startsWith: "Чек" } } });
@@ -33,7 +33,7 @@ export async function recordReceiptPrint(orderId: string, auto = false): Promise
  * размеры в точках принтера 203 dpi, протяжка ленты перед обрезкой.
  */
 export async function getReceiptPrintHtml(orderId: string): Promise<{ ok: boolean; html?: string; error?: string }> {
-  const staff = await requireStaff();
+  const staff = await requireModule("orders", "VIEW");
   const [order, settings] = await Promise.all([
     prisma.order.findUnique({ where: { id: orderId }, include: { items: true } }),
     getSettings(),

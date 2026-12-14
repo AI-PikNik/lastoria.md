@@ -1,7 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { getStaffUser } from "@/lib/auth-guard";
-import { canManage } from "@/lib/roles";
+import { getStaffUser, hasAccess } from "@/lib/auth-guard";
 import { audit } from "@/lib/audit";
 import { clientIpFrom } from "@/lib/client-ip";
 import { rateLimit } from "@/lib/rate-limit";
@@ -27,7 +26,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/export/[
     if (!tokenValid(request.headers.get("authorization")!.slice(7).trim())) return json({ error: "Неверный токен" }, 401);
   } else {
     actor = await getStaffUser();
-    if (!actor || !canManage(actor.role)) return json({ error: "Нужен вход администратора или менеджера зала" }, 401);
+    if (!actor || !hasAccess(actor, "export")) return json({ error: "Нужен вход сотрудника с доступом к разделу «Выгрузка в 1С»" }, 401);
   }
 
   const params = request.nextUrl.searchParams;

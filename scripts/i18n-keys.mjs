@@ -19,6 +19,7 @@ const CYR = /[А-Яа-яЁё]/;
 export const LIB_SOURCES = [
   "lib/constants.ts",
   "lib/roles.ts",
+  "lib/permissions.ts",
   "lib/link-visit.ts",
   "lib/promo-link.ts",
   "lib/stock-calc.ts",

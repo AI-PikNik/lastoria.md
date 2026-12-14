@@ -77,7 +77,7 @@ export function OrdersFilterBar({
   };
 
   return (
-    <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-4 lg:grid-cols-7">
+    <div role="search" className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-4 lg:grid-cols-7">
       <Input
         placeholder={tt("Поиск: имя, телефон, №")}
         value={q}

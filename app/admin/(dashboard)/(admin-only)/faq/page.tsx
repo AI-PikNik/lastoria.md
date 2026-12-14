@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { toLocalized } from "@/lib/admin-forms";
@@ -7,6 +8,7 @@ import { getAdminT } from "@/lib/admin-i18n/server";
 export const metadata = { title: "Вопросы и ответы" };
 
 export default async function AdminFaqPage() {
+  await requireModule("faq");
   const tt = await getAdminT();
   const rows = await prisma.faqItem.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
   const items: FaqRow[] = rows.map((r) => ({

@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { LineChart } from "lucide-react";
 import {
@@ -38,6 +39,7 @@ interface AnalyticsSearchParams {
 const TOP_LIMIT = 15;
 
 export default async function AdminAnalyticsPage({ searchParams }: { searchParams: Promise<AnalyticsSearchParams> }) {
+  await requireModule("analytics");
   const tt = await getAdminT();
   const params = await searchParams;
   const period = params.period ?? "this_month";

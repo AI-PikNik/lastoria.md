@@ -3,7 +3,7 @@
 import { audit, auditName } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/auth-guard";
+import { requireModule } from "@/lib/auth-guard";
 import { promoSchema } from "@/lib/validation";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { revalidatePublicSite } from "@/lib/admin-data";
@@ -70,7 +70,7 @@ function parsePromoForm(formData: FormData) {
 }
 
 export async function createPromo(formData: FormData): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("promos", "EDIT");
   const parsed = parsePromoForm(formData);
   if (!parsed.success) {
     return { ok: false, error: "Проверьте поля формы", fieldErrors: flatten(parsed.error) };
@@ -102,7 +102,7 @@ export async function createPromo(formData: FormData): Promise<ActionResult> {
 }
 
 export async function updatePromo(id: string, formData: FormData): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("promos", "EDIT");
   const parsed = parsePromoForm(formData);
   if (!parsed.success) {
     return { ok: false, error: "Проверьте поля формы", fieldErrors: flatten(parsed.error) };
@@ -137,7 +137,7 @@ export async function updatePromo(id: string, formData: FormData): Promise<Actio
 }
 
 export async function togglePromoActive(id: string, isActive: boolean): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("promos", "EDIT");
   await prisma.promo.update({ where: { id }, data: { isActive } });
   await audit(me, { section: "promos", action: "update", summary: `Промо ${await auditName.promo(id)} ${isActive ? "включено" : "выключено"}`, entityId: id });
   revalidatePath("/admin/promos");
@@ -147,7 +147,7 @@ export async function togglePromoActive(id: string, isActive: boolean): Promise<
 
 /** Показ в разделе «Акции» на сайте (на работу скидки не влияет) */
 export async function togglePromoShowcase(id: string, showOnSite: boolean): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("promos", "EDIT");
   const promo = await prisma.promo.findUnique({ where: { id }, select: { channel: true, linkOnly: true } });
   if (!promo) return { ok: false, error: "Промо не найдено" };
   const blocked = showOnSite ? showcaseBlockReason(promo) : null;
@@ -165,7 +165,7 @@ export async function togglePromoShowcase(id: string, showOnSite: boolean): Prom
 }
 
 export async function deletePromo(id: string): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("promos", "EDIT");
   await audit(me, { section: "promos", action: "delete", summary: `Удалено промо ${await auditName.promo(id)}`, entityId: id });
   await prisma.promo.delete({ where: { id } });
   revalidatePath("/admin/promos");

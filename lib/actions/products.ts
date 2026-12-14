@@ -5,7 +5,7 @@ import { toNumber } from "@/lib/format";
 import { revalidatePath } from "next/cache";
 import { refreshStockVisibility } from "@/lib/stock-visibility";
 import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/auth-guard";
+import { requireAnyModule, requireModule } from "@/lib/auth-guard";
 import { flattenZodError, productSchema, type ProductInput } from "@/lib/validation";
 import { getStorageAdapter, uploadImage, uploadKeyFromUrl, UploadValidationError } from "@/lib/uploads";
 import { LOCALES } from "@/lib/i18n/locales";
@@ -86,7 +86,7 @@ async function removeUnusedImages(urls: string[]) {
 }
 
 export async function createProduct(raw: unknown): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("products", "EDIT");
   const parsed = productSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
 
@@ -102,7 +102,7 @@ export async function createProduct(raw: unknown): Promise<ActionResult> {
 }
 
 export async function updateProduct(id: string, raw: unknown): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("products", "EDIT");
   const parsed = productSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
 
@@ -143,7 +143,7 @@ export async function updateProduct(id: string, raw: unknown): Promise<ActionRes
 }
 
 export async function toggleProductActive(id: string, isActive: boolean): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("products", "EDIT");
   await prisma.product.update({ where: { id }, data: { isActive } });
   await audit(me, { section: "products", action: "update", summary: `Товар ${await auditName.product(id)} ${isActive ? "в продаже" : "снят с продажи"}`, entityId: id });
   done();
@@ -151,7 +151,7 @@ export async function toggleProductActive(id: string, isActive: boolean): Promis
 }
 
 export async function deleteProduct(id: string): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("products", "EDIT");
   const usedInOrders = await prisma.orderItem.count({ where: { productId: id } });
   if (usedInOrders > 0) {
     return { ok: false, error: "Нельзя удалить товар: он есть в истории заказов. Скройте его вместо удаления." };
@@ -168,7 +168,7 @@ export async function deleteProduct(id: string): Promise<ActionResult> {
 
 /** Загрузка фото сразу при выборе файла (форма товара потом сохраняет только ссылки) */
 export async function uploadProductImages(formData: FormData): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireAnyModule(["products", "locations", "promos", "settings", "media", "categories"], "EDIT");
   const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
   if (files.length === 0) return { ok: false, error: "Файлы не выбраны" };
   if (files.length > 10) return { ok: false, error: "За один раз — не больше 10 фото" };

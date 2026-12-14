@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { BASE_MESSAGES } from "@/lib/i18n/messages";
@@ -13,6 +14,7 @@ export const metadata = { title: "Переводы" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminTranslationsPage() {
+  await requireModule("translations");
   const tt = await getAdminT();
   const [overrideRows, products, categories, zones, promos] = await Promise.all([
     prisma.uiTranslation.findMany(),

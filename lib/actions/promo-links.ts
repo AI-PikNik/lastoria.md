@@ -2,10 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth-guard";
+import { requireModule } from "@/lib/auth-guard";
 import { audit } from "@/lib/audit";
 import { flattenZodError, promoLinkSchema } from "@/lib/validation";
 import type { ActionResult } from "@/lib/action-result";
+import { LINK_SLUG_RE } from "@/lib/promo-link";
+import { formerSlugAuditWhere, missHistory } from "@/lib/link-misses";
+import { daysAgo } from "@/lib/promo-links-data";
 
 function parseLinkForm(formData: FormData) {
   return promoLinkSchema.safeParse({
@@ -38,7 +41,7 @@ function done(id?: string) {
 }
 
 export async function createPromoLink(formData: FormData): Promise<ActionResult> {
-  const me = await requireAdmin();
+  const me = await requireModule("links", "EDIT");
   const parsed = parseLinkForm(formData);
   if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
   const data = parsed.data;
@@ -56,7 +59,7 @@ export async function createPromoLink(formData: FormData): Promise<ActionResult>
 }
 
 export async function updatePromoLink(id: string, formData: FormData): Promise<ActionResult> {
-  const me = await requireAdmin();
+  const me = await requireModule("links", "EDIT");
   const parsed = parseLinkForm(formData);
   if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
   const data = parsed.data;
@@ -82,7 +85,7 @@ export async function updatePromoLink(id: string, formData: FormData): Promise<A
 }
 
 export async function togglePromoLink(id: string, isActive: boolean): Promise<ActionResult> {
-  const me = await requireAdmin();
+  const me = await requireModule("links", "EDIT");
   const link = await prisma.promoLink.update({ where: { id }, data: { isActive } });
   await audit(me, { section: "links", action: "update", summary: `Ссылка «${link.name}» ${isActive ? "включена" : "выключена"}`, entityId: id });
   done(id);
@@ -90,11 +93,43 @@ export async function togglePromoLink(id: string, isActive: boolean): Promise<Ac
 }
 
 export async function deletePromoLink(id: string): Promise<ActionResult> {
-  const me = await requireAdmin();
+  const me = await requireModule("links", "EDIT");
   const link = await prisma.promoLink.findUnique({ where: { id } });
   if (!link) return { ok: true };
   await prisma.promoLink.delete({ where: { id } });
   await audit(me, { section: "links", action: "delete", summary: `Удалена ссылка «${link.name}» (/go/${link.slug}, переходов: ${link.clicks})`, entityId: id });
   done();
   return { ok: true };
+}
+
+export type SlugCheck =
+  | { status: "invalid" }
+  | { status: "free" }
+  | { status: "taken"; name: string; id: string }
+  | { status: "former"; kind: "deleted" | "renamed"; at: string; to?: string; misses: number };
+
+/**
+ * Проверка адреса ссылки при вводе: свободен, занят другой ссылкой или раньше
+ * принадлежал удалённой / переименованной ссылке (тогда старые напечатанные
+ * QR-коды начнут вести на новую ссылку).
+ */
+export async function checkLinkSlug(raw: string, excludeId?: string): Promise<SlugCheck> {
+  await requireModule("links", "EDIT");
+  const slug = String(raw ?? "").trim().toLowerCase();
+  if (!LINK_SLUG_RE.test(slug)) return { status: "invalid" };
+  const taken = await prisma.promoLink.findUnique({ where: { slug }, select: { id: true, name: true } });
+  if (taken && taken.id !== excludeId) return { status: "taken", name: taken.name, id: taken.id };
+  if (taken) return { status: "free" };
+  const [audits, misses] = await Promise.all([
+    prisma.auditLog.findMany({
+      where: formerSlugAuditWhere(slug),
+      orderBy: { createdAt: "desc" },
+      select: { action: true, summary: true, createdAt: true },
+      take: 5,
+    }),
+    prisma.promoLinkMiss.aggregate({ where: { slug, day: { gte: daysAgo(30) } }, _sum: { hits: true } }),
+  ]);
+  const history = missHistory(slug, audits);
+  if (!history) return { status: "free" };
+  return { status: "former", kind: history.kind, at: history.at.toISOString(), to: history.to, misses: misses._sum.hits ?? 0 };
 }

@@ -3,9 +3,9 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin, requireStaff } from "@/lib/auth-guard";
+import { accessOf, requireModule, requireStaff } from "@/lib/auth-guard";
 import { audit, auditName } from "@/lib/audit";
-import { canManage, canManageStaff } from "@/lib/roles";
+import { canManageStaff } from "@/lib/roles";
 import { flattenZodError, staffNotifySchema } from "@/lib/validation";
 import { getEmailProvider } from "@/lib/email";
 import { getSiteUrl } from "@/lib/site-url";
@@ -16,7 +16,7 @@ import type { ActionResult } from "@/lib/action-result";
 async function targetUser(userId: string | null) {
   const me = await requireStaff();
   if (!userId || userId === me.id) return { id: me.id, me };
-  await requireAdmin();
+  await requireModule("users", "EDIT");
   // Уведомления администратора меняет только администратор (иначе их можно перенаправить себе)
   const target = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
   if (!target || !canManageStaff(me.role, target.role)) return { id: "", me, denied: "Уведомления администратора меняет только администратор" };
@@ -39,8 +39,9 @@ export async function saveStaffNotify(userId: string | null, raw: unknown): Prom
   const parsed = staffNotifySchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const d = parsed.data;
-  // Оператору склад недоступен — «Пора закупить» не включается
-  const role = (await prisma.user.findUnique({ where: { id }, select: { role: true } }))?.role ?? "MANAGER";
+  // Кому склад не виден — «Пора закупить» не включается
+  const target = await prisma.user.findUnique({ where: { id }, select: { role: true, permissions: true } });
+  const seesStock = !!target && (await accessOf(target)).stock !== "NONE";
   await prisma.user.update({
     where: { id },
     data: {
@@ -48,7 +49,7 @@ export async function saveStaffNotify(userId: string | null, raw: unknown): Prom
       notifyEmail: d.notifyEmail || null,
       notifyNewOrders: d.notifyNewOrders,
       notifyCancelled: d.notifyCancelled,
-      notifyLowStock: d.notifyLowStock && canManage(role),
+      notifyLowStock: d.notifyLowStock && seesStock,
     },
   });
   await audit(me, { section: "users", action: "notify", summary: `Изменены ${await whom(id, me)} уведомления`, entityId: id });
@@ -121,7 +122,7 @@ export async function sendTestNotification(userId: string | null): Promise<Actio
 
 /** Подключить webhook бота (нужно один раз, чтобы работала кнопка «Подключить Telegram») */
 export async function connectTelegramBot(): Promise<ActionResult> {
-  const me = await requireAdmin();
+  const me = await requireModule("settings", "EDIT");
   if (!telegramConfigured()) return { ok: false, error: "Нет TELEGRAM_BOT_TOKEN в .env" };
   const url = `${getSiteUrl()}/api/telegram/webhook`;
   if (!url.startsWith("https://")) return { ok: false, error: `Telegram принимает только HTTPS-адрес, а сайт: ${getSiteUrl()} (NEXT_PUBLIC_SITE_URL в .env)` };
@@ -144,7 +145,7 @@ export async function connectTelegramBot(): Promise<ActionResult> {
  * чат и темы из формы (можно до сохранения). Пустой chat ID — из .env.
  */
 export async function sendGroupTest(raw: { chatId: string; threadId: string; stockThreadId: string }): Promise<ActionResult> {
-  await requireAdmin();
+  await requireModule("settings", "EDIT");
   if (!telegramConfigured()) return { ok: false, error: "Бот не настроен: нет TELEGRAM_BOT_TOKEN в .env" };
   const chatId = raw.chatId.trim() || process.env.TELEGRAM_ADMIN_CHAT_ID?.trim() || "";
   if (!chatId) return { ok: false, error: "Не указан chat ID общего чата" };

@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { isPlaceholderPhone } from "@/lib/staff-order-utils";
 import { Pencil } from "lucide-react";
@@ -18,6 +19,7 @@ import { getAdminT } from "@/lib/admin-i18n/server";
 export const metadata = { title: "Клиенты" };
 
 export default async function AdminCustomersPage() {
+  await requireModule("customers");
   const tt = await getAdminT();
   const orders = await prisma.order.findMany({
     select: {

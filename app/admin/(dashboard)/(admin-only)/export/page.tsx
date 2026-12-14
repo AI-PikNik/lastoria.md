@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import { ExportForm } from "@/components/admin/export-form";
 import { getSiteUrl } from "@/lib/site-url";
 import { getAdminT } from "@/lib/admin-i18n/server";
@@ -5,6 +6,7 @@ import { getAdminT } from "@/lib/admin-i18n/server";
 export const metadata = { title: "Выгрузка в 1С" };
 
 export default async function ExportPage() {
+  await requireModule("export");
   const tt = await getAdminT();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Chisinau" }).format(new Date());
   const tokenReady = (process.env.EXPORT_API_TOKEN?.trim().length ?? 0) >= 24;

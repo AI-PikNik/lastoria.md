@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -11,6 +12,7 @@ import { getAdminT } from "@/lib/admin-i18n/server";
 export const metadata = { title: "Клиент" };
 
 export default async function AdminCustomerPage({ params }: PageProps<"/admin/customers/[phone]">) {
+  await requireModule("customers");
   const tt = await getAdminT();
   const phone = decodeURIComponent((await params).phone);
   const orders = await prisma.order.findMany({ where: { phone }, orderBy: { createdAt: "desc" } });

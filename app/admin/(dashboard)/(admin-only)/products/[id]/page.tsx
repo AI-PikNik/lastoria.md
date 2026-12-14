@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -14,6 +15,7 @@ import { getAdminT } from "@/lib/admin-i18n/server";
 export const metadata = { title: "Редактирование товара" };
 
 export default async function EditProductPage({ params }: PageProps<"/admin/products/[id]">) {
+  await requireModule("products");
   const tt = await getAdminT();
   const { id } = await params;
   const [product, categories, stockItems] = await Promise.all([

@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatDateTime } from "@/lib/format";
@@ -18,6 +19,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const str = (v: string | string[] | undefined) => (typeof v === "string" ? v.trim() : "");
 
 export default async function AuditLogPage({ searchParams }: PageProps<"/admin/log">) {
+  await requireModule("log");
   const tt = await getAdminT();
   const params = await searchParams;
   const section = isAuditSection(str(params.section)) ? str(params.section) : "";

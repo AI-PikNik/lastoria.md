@@ -21,12 +21,35 @@ export async function recordLinkMiss(slug: string, reason: LinkMissReason, now: 
   const day = new Date(`${chisinauToday(now)}T00:00:00Z`);
   const where = { slug_day: { slug, day } };
   const existing = await prisma.promoLinkMiss.findUnique({ where, select: { slug: true } });
-  if (!existing && (await prisma.promoLinkMiss.count({ where: { day } })) >= MISS_DAILY_SLUG_CAP) return;
+  if (
+    !existing &&
+    (await prisma.promoLinkMiss.count({ where: { day } })) >= MISS_DAILY_SLUG_CAP &&
+    // Предел — только для чужих адресов: свои бывшие ссылки записываем всегда
+    !(reason === "DISABLED" || (await isFormerSlug(slug)))
+  ) {
+    return;
+  }
   await prisma.promoLinkMiss.upsert({
     where,
     create: { slug, day, reason, hits: 1, lastAt: now },
     update: { reason, hits: { increment: 1 }, lastAt: now },
   });
+}
+
+/** Условия поиска в журнале действий: ссылку с этим адресом удаляли или переименовывали */
+export function formerSlugAuditWhere(slug: string) {
+  return {
+    section: "links",
+    OR: [
+      { action: "delete", summary: { contains: `(/go/${slug},` } },
+      { action: "update", summary: { contains: `адрес изменён: /go/${slug} →` } },
+    ],
+  };
+}
+
+/** Адрес когда-то был нашей ссылкой (по журналу действий) */
+export async function isFormerSlug(slug: string): Promise<boolean> {
+  return !!(await prisma.auditLog.findFirst({ where: formerSlugAuditWhere(slug), select: { id: true } }));
 }
 
 export interface LinkMissRow {

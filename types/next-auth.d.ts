@@ -6,5 +6,7 @@ declare module "next-auth" {
       id: string;
       role: string;
     } & DefaultSession["user"];
+    /** Время входа (мс) — от него считается срок сеанса */
+    loginAt?: number;
   }
 }

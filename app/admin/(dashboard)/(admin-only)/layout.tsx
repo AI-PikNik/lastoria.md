@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
-import { requireAdmin } from "@/lib/auth-guard";
+import { requireStaff } from "@/lib/auth-guard";
 
-/** Разделы только для администратора. Оператора перенаправляем к заказам. */
+/**
+ * Разделы управления. Доступ к каждому проверяет его layout (ModuleGate) по
+ * правам сотрудника; «Очистка данных» — только администратор (в самой странице).
+ */
 export default async function AdminOnlyLayout({ children }: { children: ReactNode }) {
-  await requireAdmin();
+  await requireStaff();
   return <>{children}</>;
 }

@@ -1,15 +1,21 @@
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth-guard";
+import { requireModule } from "@/lib/auth-guard";
 import { UsersManager } from "@/components/admin/users-manager";
 import { telegramConfigured } from "@/lib/telegram";
 import { ROLE_ORDER } from "@/lib/roles";
 import { getAdminT } from "@/lib/admin-i18n/server";
+import { accessOf, getRoleDefaults } from "@/lib/auth-guard";
+import { chisinauDayStart } from "@/lib/audit-labels";
+import { chisinauToday } from "@/lib/promo-link";
+import { isOnline, isSessionPolicy, parseOverrides } from "@/lib/permissions";
+import { isSuperAdmin } from "@/lib/roles";
+import { RolePermissionsForm } from "@/components/admin/staff-access";
 
 export const metadata = { title: "Сотрудники" };
 
 export default async function AdminUsersPage() {
   const tt = await getAdminT();
-  const me = await requireAdmin();
+  const me = await requireModule("users");
   const rows = await prisma.user.findMany({
     orderBy: { createdAt: "asc" },
     select: {
@@ -26,8 +32,19 @@ export default async function AdminUsersPage() {
       notifyCancelled: true,
       notifyLowStock: true,
       stockResponsible: true,
+      lastSeenAt: true,
+      sessionPolicy: true,
+      permissions: true,
     },
   });
+  const dayStart = chisinauDayStart(chisinauToday()) ?? new Date();
+  const [roleDefaults, today, lastActions] = await Promise.all([
+    getRoleDefaults(),
+    prisma.auditLog.groupBy({ by: ["userId"], where: { userId: { not: null }, createdAt: { gte: dayStart } }, _count: { _all: true } }),
+    // Последнее действие — без записей о входе
+    prisma.auditLog.groupBy({ by: ["userId"], where: { userId: { not: null }, action: { notIn: ["login", "login_failed"] } }, _max: { createdAt: true } }),
+  ]);
+  const stockAccess = new Map(await Promise.all(rows.map(async (u) => [u.id, (await accessOf(u, roleDefaults)).stock] as const)));
 
   // От старшей роли к младшей (порядок значений enum в базе другой)
   const users = rows.sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
@@ -45,8 +62,16 @@ export default async function AdminUsersPage() {
         currentUserId={me.id}
         currentRole={me.role}
         telegramReady={telegramConfigured()}
-        users={users.map(({ telegramChatId, notifyEmail, notifyNewOrders, notifyCancelled, notifyLowStock, ...u }) => ({
+        roleDefaults={roleDefaults}
+        users={users.map(({ telegramChatId, notifyEmail, notifyNewOrders, notifyCancelled, notifyLowStock, lastSeenAt, sessionPolicy, permissions, ...u }) => ({
           ...u,
+          lastSeenAt: lastSeenAt?.toISOString() ?? null,
+          online: isOnline(lastSeenAt),
+          actionsToday: today.find((t) => t.userId === u.id)?._count._all ?? 0,
+          lastActionAt: lastActions.find((t) => t.userId === u.id)?._max.createdAt?.toISOString() ?? null,
+          sessionPolicy: isSessionPolicy(sessionPolicy) ? sessionPolicy : "D30",
+          permissions: parseOverrides(permissions),
+          stockAccess: stockAccess.get(u.id) ?? "NONE",
           lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
           createdAt: u.createdAt.toISOString(),
           notify: {
@@ -58,6 +83,7 @@ export default async function AdminUsersPage() {
           },
         }))}
       />
+      {isSuperAdmin(me.role) && <RolePermissionsForm roleDefaults={roleDefaults} />}
     </div>
   );
 }

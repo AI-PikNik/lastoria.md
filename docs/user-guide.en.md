@@ -2,7 +2,7 @@
 
 A guide for the pizzeria owner and staff: how to work in the site's admin panel,
 what each section does and how to handle common tasks. It describes version
-**0.23**. The current version is shown at the bottom of the admin menu (`ver: …`);
+**0.24**. The current version is shown at the bottom of the admin menu (`ver: …`);
 click it to see the changelog.
 
 The admin panel can be switched to English (RU / EN in the header). The guide
@@ -56,6 +56,8 @@ one — useful when the admin panel is in Russian.
 - [11. Export to 1C](#11-export-to-1c)
 - [12. Activity log](#12-activity-log)
 - [13. Staff and data cleanup](#13-staff-and-data-cleanup)
+  - [13.1. Access by section](#131-access-by-section)
+  - [13.2. Session length and activity](#132-session-length-and-activity)
 - [14. Step-by-step scenarios](#14-step-by-step-scenarios)
   - [14.1. "First 100" Instagram promotion](#141-first-100-instagram-promotion)
   - [14.2. QR sticker on a table](#142-qr-sticker-on-a-table)
@@ -81,6 +83,11 @@ that e-mail is blocked for 15 minutes.
 | **Hall manager** («Менеджер зала») | everything except data cleanup and administrator accounts: catalog, prices, stock, promotions, links, delivery, texts, settings, analytics, export, staff (operators and hall managers) |
 | **Operator** («Оператор») | dashboard, orders (new orders, confirmation, statuses, editing, receipt printing) and their own notifications. The operator does not see stock: ingredients are deducted automatically by recipe |
 
+These are the **default** permissions. The administrator can change them for a
+whole role or for an individual employee — see [13.1](#131-access-by-section). A
+sign-in lasts as long as the administrator set (30 days by default) — see
+[13.2](#132-session-length-and-activity).
+
 ### 1.2. The admin interface
 
 - **Left menu** — sections. On a tablet (screen width 768–1279 px) the menu is
@@ -96,7 +103,7 @@ that e-mail is blocked for 15 minutes.
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.23.0`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.24.0`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -702,7 +709,7 @@ rotate over the website.
 
 ## 12. Activity log
 
-**«Журнал действий»** (Activity log, administrator) — who did what and when: orders
+**«Журнал действий»** (Activity log, administrator; other roles if given "View" access) — who did what and when: orders
 (statuses, cancellations with reasons, edits, receipt prints), stock (operations,
 requests, recipes), products and prices, promotions, links, texts, settings, staff,
 customers, exports, admin sign-ins (and wrong passwords with IP). Filters: section,
@@ -716,6 +723,52 @@ Also: change password, disable (sign-in is blocked immediately), delete, the sta
 member's notifications, and the **«Склад»** switch (stock manager, assigned by the
 administrator). You cannot delete or disable yourself, change your own role, or
 delete the last administrator.
+
+### 13.1. Access by section
+
+Each admin section has three levels:
+
+| Level | Meaning |
+| --- | --- |
+| **Hidden** («Скрыто») | the section is not in the menu and the page does not open |
+| **View** («Просмотр») | everything is visible but buttons and fields are disabled; a "View only" banner is shown. Search, filters, copying a link and downloading a QR code still work |
+| **Change** («Изменение») | full access to the section |
+
+- **Role permissions** («Права ролей») — a table at the bottom of the Staff page
+  (administrator only): what hall managers and operators get by default. "Reset to
+  original" restores the initial permissions.
+- **Personal access** — the **«Доступ»** (Access) button next to an employee: for
+  any section choose "As for the role" or a personal value. Example: «Выгрузка в
+  1С» (1C export) is hidden for the hall manager role, but the accountant manager
+  personally gets "View".
+- Analytics, export and the activity log can only be viewed — they have no "Change"
+  level. The administrator always sees everything; data cleanup is
+  administrator-only.
+- Only the administrator changes permissions. Changes apply immediately, without
+  signing in again. The server checks permissions too: a disabled button cannot be
+  bypassed.
+- Only an employee with "Change" access to stock can be the stock manager; "Time to
+  restock" alerts go only to those who can see stock.
+
+### 13.2. Session length and activity
+
+In the **Access** dialog you set how long a sign-in lasts: **until midnight (00:00
+Chișinău time)**, 8 or 12 hours, 24 hours, 7 or 30 days, or **no limit**. It counts
+from sign-in; when it expires the admin panel asks to sign in again ("Session
+ended"). **End all sessions** signs the employee out on all devices. Changing another
+employee's password ends their sessions automatically.
+
+After updating to version 0.24 every employee has to sign in once more.
+
+Activity in the staff list:
+
+- **online** — used the admin panel within the last 5 minutes; otherwise, when they
+  were last seen;
+- **actions today** and **last action** — from the activity log;
+- **log** — opens the activity log filtered by this employee;
+- session length and a "personal access" mark if set.
+
+### 13.3. Data cleanup
 
 **«Очистка данных»** (Data cleanup, administrator only) — e.g. after test orders,
 before launch: all order history, all customers, all staff except administrators.

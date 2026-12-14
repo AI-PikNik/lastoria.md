@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { LOCALES, type AppLocale } from "@/lib/i18n/locales";
@@ -11,6 +12,7 @@ import { getAdminT } from "@/lib/admin-i18n/server";
 export const metadata = { title: "Группы товаров" };
 
 export default async function AdminCategoriesPage() {
+  await requireModule("categories");
   const tt = await getAdminT();
   const rows = await prisma.category.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],

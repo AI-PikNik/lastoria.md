@@ -125,6 +125,14 @@ model User {
   stockResponsible    Boolean   @default(false)
   /// Язык админки сотрудника: ru / en
   adminLocale         String    @default("ru")
+  /// Личные права по разделам админки: { "export": "NONE", … } — перекрывают права роли
+  permissions         Json      @default("{}")
+  /// Время жизни сеанса: MIDNIGHT, H8, H12, D1, D7, D30, NEVER
+  sessionPolicy       String    @default("D30")
+  /// «Завершить все сеансы»: сеансы, начатые раньше, недействительны
+  sessionsValidFrom   DateTime?
+  /// Последнее действие в админке (обновляется не чаще раза в минуту)
+  lastSeenAt          DateTime?
   /// Одноразовая ссылка привязки Telegram через бота (/start <token>)
   telegramLinkToken   String?   @unique
   telegramLinkExpires DateTime?
@@ -132,6 +140,17 @@ model User {
   updatedAt    DateTime @updatedAt
 
   @@map("users")
+}
+
+/// Права роли по разделам админки (меняет администратор); не заданный раздел — встроенное значение
+model RolePermission {
+  role   UserRole
+  module String
+  /// NONE, VIEW, EDIT
+  level  String
+
+  @@id([role, module])
+  @@map("role_permissions")
 }
 
 /// Группа товаров (Pizza, Băuturi, Alcool, Altele и любые новые из админки)

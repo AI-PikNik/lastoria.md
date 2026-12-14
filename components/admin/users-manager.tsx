@@ -3,11 +3,14 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { BellRing, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import { BellRing, History, KeyRound, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { UserAccessForm, type RoleDefaults } from "./staff-access";
+import { SESSION_LABELS, type AccessOverrides, type SessionPolicy } from "@/lib/permissions";
 import { StaffNotifyForm, type StaffNotifyValues } from "./staff-notify-form";
 import { createUser, deleteUser, setStockResponsible, updateUser } from "@/lib/actions/users";
 import { formatDateTime } from "@/lib/format";
-import { ROLE_HINTS, ROLE_LABELS, assignableRoles, canManage, canManageStaff, isSuperAdmin, type StaffRole } from "@/lib/roles";
+import { ROLE_HINTS, ROLE_LABELS, assignableRoles, canManageStaff, isSuperAdmin, type StaffRole } from "@/lib/roles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,6 +32,15 @@ export interface StaffRow {
   createdAt: string;
   notify: StaffNotifyValues;
   stockResponsible: boolean;
+  /** Активность: последний запрос в админке, «в сети», действия сегодня, последнее действие */
+  lastSeenAt: string | null;
+  online: boolean;
+  actionsToday: number;
+  lastActionAt: string | null;
+  sessionPolicy: SessionPolicy;
+  permissions: AccessOverrides;
+  /** Склад виден / можно менять — для уведомлений «Пора закупить» и ответственного */
+  stockAccess: "NONE" | "VIEW" | "EDIT";
 }
 
 export function UsersManager({
@@ -36,16 +48,19 @@ export function UsersManager({
   currentUserId,
   currentRole,
   telegramReady,
+  roleDefaults,
 }: {
   users: StaffRow[];
   currentUserId: string;
   currentRole: Role;
   telegramReady: boolean;
+  roleDefaults: RoleDefaults;
 }) {
   const tt = useAdminT();
   const router = useRouter();
   const [editing, setEditing] = React.useState<StaffRow | "new" | null>(null);
   const [notifyFor, setNotifyFor] = React.useState<StaffRow | null>(null);
+  const [accessFor, setAccessFor] = React.useState<StaffRow | null>(null);
 
   const remove = async (user: StaffRow) => {
     if (!(await askConfirm(tt("Удалить сотрудника {0} ({1})?", { 0: user.name, 1: user.email })))) return;
@@ -75,12 +90,38 @@ export function UsersManager({
               <p className="text-xs text-muted-foreground">
                 {user.email} {tt("· последний вход:")}{" "}{user.lastLoginAt ? formatDateTime(user.lastLoginAt) : tt("ещё не входил")}
               </p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                {user.online ? (
+                  <span className="inline-flex items-center gap-1 font-medium text-success">
+                    <span className="size-2 rounded-full bg-success" aria-hidden /> {tt("в сети")}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">
+                    {tt("был в админке:")}{" "}{user.lastSeenAt ? formatDateTime(user.lastSeenAt) : "—"}
+                  </span>
+                )}
+                <span className="text-muted-foreground">
+                  {tt("· действий сегодня:")}{" "}<b className="text-foreground">{user.actionsToday}</b>
+                </span>
+                {user.lastActionAt && (
+                  <span className="text-muted-foreground">
+                    {tt("· последнее действие:")}{" "}{formatDateTime(user.lastActionAt)}
+                  </span>
+                )}
+                <Link href={`/admin/log?user=${user.id}`} className="inline-flex items-center gap-0.5 text-primary hover:underline">
+                  <History className="size-3" aria-hidden /> {tt("журнал")}
+                </Link>
+                <span className="text-muted-foreground">
+                  {tt("· сеанс:")}{" "}{tt(SESSION_LABELS[user.sessionPolicy]).toLowerCase()}
+                </span>
+                {Object.keys(user.permissions).length > 0 && <Badge variant="outline">{tt("личные права")}</Badge>}
+              </p>
               <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
                 {user.notify.telegramChatId && <Badge variant="outline">Telegram</Badge>}
                 {user.notify.notifyEmail && <Badge variant="outline">e-mail</Badge>}
                 {user.notify.notifyNewOrders && <Badge variant="outline">{tt("новые заказы")}</Badge>}
                 {user.notify.notifyCancelled && <Badge variant="outline">{tt("отмены")}</Badge>}
-                {user.notify.notifyLowStock && canManage(user.role) && <Badge variant="outline">{tt("закупка")}</Badge>}
+                {user.notify.notifyLowStock && user.stockAccess !== "NONE" && <Badge variant="outline">{tt("закупка")}</Badge>}
               </p>
             </div>
             {!canManageStaff(currentRole, user.role) && user.id !== currentUserId ? (
@@ -95,7 +136,12 @@ export function UsersManager({
                 </Button>
               </>
             )}
-            {isSuperAdmin(currentRole) && canManage(user.role) && (
+            {isSuperAdmin(currentRole) && (
+              <Button variant="outline" size="sm" onClick={() => setAccessFor(user)}>
+                <ShieldCheck /> {tt("Доступ")}
+              </Button>
+            )}
+            {isSuperAdmin(currentRole) && user.stockAccess === "EDIT" && (
               <label className="flex items-center gap-2 text-xs" title={tt("Проводит списания и инвентаризацию сам и подтверждает заявки остальных")}>
                 <Switch
                   checked={user.stockResponsible}
@@ -130,10 +176,25 @@ export function UsersManager({
                 userId={notifyFor.id}
                 initial={notifyFor.notify}
                 telegramReady={telegramReady}
-                stockAlerts={canManage(notifyFor.role)}
+                stockAlerts={notifyFor.stockAccess !== "NONE"}
                 onSaved={() => setNotifyFor(null)}
               />
             </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={accessFor !== null} onOpenChange={(open) => !open && setAccessFor(null)}>
+        <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+          {accessFor && (
+            <UserAccessForm
+              user={accessFor}
+              roleDefaults={roleDefaults}
+              onDone={() => {
+                setAccessFor(null);
+                router.refresh();
+              }}
+            />
           )}
         </DialogContent>
       </Dialog>

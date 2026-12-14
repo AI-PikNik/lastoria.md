@@ -26,6 +26,7 @@ export function CopyLinkButton({ url, label = "Копировать" }: { url: s
   return (
     <Button
       type="button"
+      data-view-ok
       variant="outline"
       size="sm"
       onClick={async () => {
@@ -115,7 +116,8 @@ export function LinkQr({ url, filename, defaultCaption = "" }: { url: string; fi
   };
 
   return (
-    <div className="space-y-3">
+    // Скачать QR и подобрать дизайн можно и в режиме просмотра — данные не меняются
+    <div className="space-y-3" data-view-ok>
       <div
         className="mx-auto w-full max-w-[260px] overflow-hidden rounded-lg border border-border bg-white [&>svg]:h-auto [&>svg]:w-full"
         role="img"

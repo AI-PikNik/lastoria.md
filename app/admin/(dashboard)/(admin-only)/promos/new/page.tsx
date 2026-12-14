@@ -1,8 +1,10 @@
+import { requireModule } from "@/lib/auth-guard";
 import { getCategoryOptions, getProductOptions } from "@/lib/admin-data";
 import { PromoForm } from "@/components/admin/promo-form";
 import { getAdminT } from "@/lib/admin-i18n/server";
 
 export default async function NewPromoPage() {
+  await requireModule("promos", "EDIT");
   const tt = await getAdminT();
   const [products, categories] = await Promise.all([
     getProductOptions(),

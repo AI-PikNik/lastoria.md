@@ -8,12 +8,13 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { NativeSelect } from "@/components/ui/native-select";
-import { createPromoLink, updatePromoLink } from "@/lib/actions/promo-links";
+import { checkLinkSlug, createPromoLink, updatePromoLink, type SlugCheck } from "@/lib/actions/promo-links";
 import { LINK_TARGET_LABELS, type LinkTargetValue } from "@/lib/promo-link";
 import { slugify } from "@/lib/slug";
 import { useAdminT } from "@/components/admin/admin-i18n";
-import { Lock, TriangleAlert, X } from "lucide-react";
+import { CircleCheck, Lock, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/format";
 
 interface Option {
   id: string;
@@ -154,6 +155,29 @@ export function PromoLinkForm({
   const utmChanged =
     !!link && used && (utmSource !== link.utmSource || utmMedium !== link.utmMedium || utmCampaign !== (link.utmCampaign ?? ""));
 
+  // Проверка адреса при вводе (с паузой 400 мс): занят ли, был ли раньше чужой ссылкой
+  const [slugCheck, setSlugCheck] = React.useState<SlugCheck | null>(null);
+  React.useEffect(() => {
+    if (!slug || (link && slug === link.slug)) {
+      queueMicrotask(() => setSlugCheck(null));
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await checkLinkSlug(slug, link?.id);
+        if (!cancelled) setSlugCheck(result);
+      } catch {
+        // проверка — подсказка; сервер всё равно проверит при сохранении
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [slug, link]);
+  const slugTaken = slugCheck?.status === "taken";
+
   const unlockSlug = () => {
     const ok = window.confirm(
       tt(
@@ -239,6 +263,31 @@ export function PromoLinkForm({
               </Button>
             )}
           </div>
+          {slugCheck?.status === "taken" && (
+            <p className="mt-2 flex gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-xs text-destructive" role="alert">
+              <TriangleAlert className="size-4 shrink-0" aria-hidden />
+              <span>
+                {tt("Адрес уже занят ссылкой «{0}». Придумайте другой.", { 0: slugCheck.name })}
+              </span>
+            </p>
+          )}
+          {slugCheck?.status === "former" && (
+            <p className="mt-2 flex gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+              <TriangleAlert className="size-4 shrink-0" aria-hidden />
+              <span>
+                {slugCheck.kind === "deleted"
+                  ? tt("Этот адрес раньше был у ссылки, удалённой {0}.", { 0: formatDate(slugCheck.at) })
+                  : tt("С этого адреса ссылку переименовали {0} в /go/{1}.", { 0: formatDate(slugCheck.at), 1: slugCheck.to ?? "" })}{" "}
+                {tt("Напечатанные со старым адресом QR-коды начнут вести на эту ссылку.")}
+                {slugCheck.misses > 0 && <> {tt("За 30 дней по нему было переходов: {0}.", { 0: slugCheck.misses })}</>}
+              </span>
+            </p>
+          )}
+          {slugCheck?.status === "free" && (
+            <p className="mt-1 flex items-center gap-1 text-xs text-success">
+              <CircleCheck className="size-3.5" aria-hidden /> {tt("Адрес свободен")}
+            </p>
+          )}
           {used && (
             <p
               id="slug-lock"
@@ -348,7 +397,7 @@ export function PromoLinkForm({
         )}
       </div>
 
-      <Button type="submit" size="lg" disabled={pending}>
+      <Button type="submit" size="lg" disabled={pending || slugTaken}>
         {pending ? tt("Сохранение…") : link ? tt("Сохранить") : tt("Создать ссылку")}
       </Button>
     </form>

@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { BASE_MESSAGES } from "@/lib/i18n/messages";
@@ -12,6 +13,7 @@ export const metadata = { title: "Тексты страницы" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminPageTexts({ params }: PageProps<"/admin/pages/[id]">) {
+  await requireModule("pages");
   const tt = await getAdminT();
   const { id } = await params;
   const group = findPageTextGroup(id);

@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { FileText } from "lucide-react";
 import { PAGE_TEXT_GROUPS } from "@/lib/page-texts";
@@ -6,6 +7,7 @@ import { getAdminT } from "@/lib/admin-i18n/server";
 export const metadata = { title: "Тексты страниц" };
 
 export default async function AdminPagesList() {
+  await requireModule("pages");
   const tt = await getAdminT();
   return (
     <div className="space-y-4">

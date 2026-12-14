@@ -25,7 +25,7 @@ import { OrderRowLink } from "@/components/admin/order-row-link";
 import { PrintReceiptButton } from "@/components/admin/print-receipt-button";
 import { isPlaceholderPhone } from "@/lib/staff-order-utils";
 import { LiveOrders } from "@/components/admin/live-orders";
-import { requireStaff } from "@/lib/auth-guard";
+import { hasAccess, requireModule } from "@/lib/auth-guard";
 import { getOrdersStampServer } from "@/lib/orders-data";
 import type { CategoryKind, Prisma } from "@/lib/generated/prisma/client";
 import { getCategoryOptions } from "@/lib/admin-data";
@@ -61,7 +61,7 @@ export default async function AdminOrdersPage({
   searchParams: Promise<OrdersSearchParams>;
 }) {
   const tt = await getAdminT();
-  await requireStaff();
+  const me = await requireModule("orders");
   const params = await searchParams;
   const tab = params.tab ?? "all";
 
@@ -134,9 +134,11 @@ export default async function AdminOrdersPage({
         <h1 className="font-display text-2xl font-bold">{tt("Заказы")}</h1>
         <div className="flex flex-wrap items-center gap-3">
           <LiveOrders initialStamp={stamp.stamp} initialPending={stamp.pending} />
-          <Link href="/admin/orders/new" className={buttonVariants({ size: "lg" })}>
-            <Plus /> {tt("Новый заказ")}
-          </Link>
+          {hasAccess(me, "orders", "EDIT") && (
+            <Link href="/admin/orders/new" className={buttonVariants({ size: "lg" })}>
+              <Plus /> {tt("Новый заказ")}
+            </Link>
+          )}
         </div>
       </div>
 

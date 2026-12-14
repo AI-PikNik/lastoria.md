@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { getSettings } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
@@ -10,6 +11,7 @@ import { getAdminT } from "@/lib/admin-i18n/server";
 export const metadata = { title: "Настройки" };
 
 export default async function AdminSettingsPage() {
+  await requireModule("settings");
   const tt = await getAdminT();
   const [settings, products] = await Promise.all([
     getSettings(),

@@ -3,7 +3,7 @@
 import { audit, auditName, nameFromTranslations } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/auth-guard";
+import { requireModule } from "@/lib/auth-guard";
 import { categorySchema, flattenZodError } from "@/lib/validation";
 import { LOCALES } from "@/lib/i18n/locales";
 import { revalidatePublicSite } from "@/lib/admin-data";
@@ -27,7 +27,7 @@ function done(): ActionResult {
 }
 
 export async function createCategory(raw: unknown): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("categories", "EDIT");
   const parsed = categorySchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
 
@@ -53,7 +53,7 @@ export async function createCategory(raw: unknown): Promise<ActionResult> {
 }
 
 export async function updateCategory(id: string, raw: unknown): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("categories", "EDIT");
   const parsed = categorySchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
 
@@ -91,14 +91,14 @@ export async function updateCategory(id: string, raw: unknown): Promise<ActionRe
 }
 
 export async function setCategoryOnHome(id: string, showOnHome: boolean): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("categories", "EDIT");
   await prisma.category.update({ where: { id }, data: { showOnHome } });
   await audit(me, { section: "categories", action: "update", summary: `Группа ${await auditName.category(id)}: ${showOnHome ? "показана" : "скрыта"} на главной`, entityId: id });
   return done();
 }
 
 export async function setCategoryActive(id: string, isActive: boolean): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("categories", "EDIT");
   await prisma.category.update({ where: { id }, data: { isActive } });
   await audit(me, { section: "categories", action: "update", summary: `Группа ${await auditName.category(id)} ${isActive ? "показана на сайте" : "скрыта с сайта"}`, entityId: id });
   return done();
@@ -106,7 +106,7 @@ export async function setCategoryActive(id: string, isActive: boolean): Promise<
 
 /** Порядок групп на сайте = порядок id в массиве */
 export async function reorderCategories(ids: string[]): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("categories", "EDIT");
   if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string")) return { ok: false, error: "Неверные данные" };
   await prisma.$transaction(ids.map((id, index) => prisma.category.update({ where: { id }, data: { sortOrder: index + 1 } })));
   await audit(me, { section: "categories", action: "reorder", summary: "Изменён порядок групп товаров" });
@@ -115,7 +115,7 @@ export async function reorderCategories(ids: string[]): Promise<ActionResult> {
 
 /** Удалить можно только пустую и не системную группу; иначе — скрыть */
 export async function deleteCategory(id: string): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("categories", "EDIT");
   const category = await prisma.category.findUnique({
     where: { id },
     include: { _count: { select: { products: true } } },

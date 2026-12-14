@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "@/lib/auth-guard";
+import { requireModule } from "@/lib/auth-guard";
 import { getSettings } from "@/lib/settings";
 import { orderNumber } from "@/lib/notifications";
 import { receiptBodyHtml, receiptCss } from "@/lib/receipt-html";
@@ -11,7 +11,7 @@ export const metadata = { title: "Чек" };
 
 /** Служебный чек для кухни и курьера (лента 58 или 80 мм) */
 export default async function ReceiptPage({ params, searchParams }: PageProps<"/admin/receipt/[id]">) {
-  const staff = await requireStaff();
+  const staff = await requireModule("orders");
   const { id } = await params;
   const query = await searchParams;
   const embed = query.embed === "1";

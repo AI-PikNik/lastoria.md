@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { toLocalized } from "@/lib/admin-forms";
@@ -7,6 +8,7 @@ import { getAdminT } from "@/lib/admin-i18n/server";
 export const metadata = { title: "Заведения" };
 
 export default async function AdminLocationsPage() {
+  await requireModule("locations");
   const tt = await getAdminT();
   const rows = await prisma.location.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],

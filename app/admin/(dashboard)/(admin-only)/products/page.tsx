@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Image from "@/components/ui/safe-image";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -18,6 +19,7 @@ import { getAdminT } from "@/lib/admin-i18n/server";
 export const metadata = { title: "Товары" };
 
 export default async function AdminProductsPage({ searchParams }: PageProps<"/admin/products">) {
+  await requireModule("products");
   const tt = await getAdminT();
   const params = await searchParams;
   const group = typeof params.group === "string" ? params.group : "";

@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/format";
 import { toLocalized } from "@/lib/admin-forms";
@@ -7,6 +8,7 @@ import { getAdminT } from "@/lib/admin-i18n/server";
 export const metadata = { title: "Доставка" };
 
 export default async function AdminDeliveryPage() {
+  await requireModule("delivery");
   const tt = await getAdminT();
   const rows = await prisma.deliveryCity.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],

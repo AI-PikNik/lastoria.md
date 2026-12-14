@@ -1,6 +1,7 @@
 import "server-only";
 import { createTranslator } from "next-intl";
 import { prisma } from "@/lib/prisma";
+import { accessOf, getRoleDefaults } from "@/lib/staff-access";
 import { getEmailProvider } from "@/lib/email";
 import { FULFILLMENT_LABELS, ORDER_SOURCE_LABELS, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/constants";
 import { orderAddressText } from "@/lib/address";
@@ -79,7 +80,7 @@ async function recipients(event: StaffEvent | null) {
   const generalChat = settings?.telegramChatId || process.env.TELEGRAM_ADMIN_CHAT_ID || null;
   // «Пора закупить» — в свою тему, если задана; остальное — в тему заказов
   const generalThread = (event === "lowStock" && settings?.telegramStockThreadId) || settings?.telegramThreadId || null;
-  const staff = event
+  let staff = event
     ? await prisma.user.findMany({
         where: {
           isActive: true,
@@ -87,12 +88,17 @@ async function recipients(event: StaffEvent | null) {
             ? { notifyNewOrders: true }
             : event === "cancelled"
               ? { notifyCancelled: true }
-              : // «Пора закупить» — только тем, у кого есть доступ к складу (не оператору)
-                { notifyLowStock: true, role: { in: ["ADMIN", "HALL_MANAGER"] } }),
+              : { notifyLowStock: true }),
         },
-        select: { telegramChatId: true, notifyEmail: true },
+        select: { telegramChatId: true, notifyEmail: true, role: true, permissions: true },
       })
     : [];
+  // «Пора закупить» — только тем, кому виден склад
+  if (event === "lowStock") {
+    const defaults = await getRoleDefaults();
+    const allowed = await Promise.all(staff.map(async (u) => (await accessOf(u, defaults)).stock !== "NONE"));
+    staff = staff.filter((_, i) => allowed[i]);
+  }
   const all: TelegramTarget[] = [
     ...(generalChat ? [{ chatId: generalChat, threadId: generalThread }] : []),
     ...staff.filter((u) => u.telegramChatId).map((u) => ({ chatId: u.telegramChatId! })),

@@ -12,10 +12,10 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       <Suspense>
         <NavHistoryTracker />
       </Suspense>
-      <AdminSidebar role={user.role} />
+      <AdminSidebar role={user.role} access={user.access} />
       <div className="flex min-w-0 flex-1 flex-col">
         <AdminTopbar name={user.name} email={user.email} role={user.role} />
-        <AdminMobileNav role={user.role} />
+        <AdminMobileNav role={user.role} access={user.access} />
         <main className="flex-1 overflow-x-auto p-4 md:p-6">{children}</main>
       </div>
     </div>

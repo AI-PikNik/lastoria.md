@@ -62,7 +62,7 @@ export function UiTranslationsTable({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Input className="h-9 w-64" placeholder={tt("Поиск по ключу или тексту")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Input data-view-ok className="h-9 w-64" placeholder={tt("Поиск по ключу или тексту")} value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="w-48">
           <NativeSelect className="h-9" value={ns} onChange={(e) => setNs(e.target.value)}>
             <option value="">{tt("Все разделы")}</option>

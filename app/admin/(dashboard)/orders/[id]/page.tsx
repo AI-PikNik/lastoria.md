@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { OrderActions } from "@/components/admin/order-actions";
 import { OrderEditor } from "@/components/admin/order-editor";
 import { BackButton } from "@/components/admin/back-button";
-import { requireStaff } from "@/lib/auth-guard";
+import { requireModule } from "@/lib/auth-guard";
 import { getProductPickerOptions } from "@/lib/admin-data";
 import { LOCALE_LABELS, isLocale } from "@/lib/i18n/locales";
 import { getAdminT } from "@/lib/admin-i18n/server";
@@ -30,7 +30,7 @@ export default async function AdminOrderDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const tt = await getAdminT();
-  await requireStaff();
+  await requireModule("orders");
   const { id } = await params;
   const [order, products] = await Promise.all([
     prisma.order.findUnique({

@@ -18,7 +18,10 @@ export class LoginRateLimited extends CredentialsSignin {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  session: { strategy: "jwt" },
+  // Cookie живёт год и продлевается при работе; сколько действует сеанс на
+  // самом деле, решает настройка сотрудника (sessionPolicy) — проверяется на
+  // каждом запросе в lib/auth-guard.ts
+  session: { strategy: "jwt", maxAge: 365 * 24 * 60 * 60 },
   pages: { signIn: "/admin/login" },
   // Приложение почти всегда работает за обратным прокси (Nginx в aaPanel и т.п.),
   // поэтому доверяем заголовку host от прокси. Прокси обязан безопасно
@@ -80,6 +83,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     jwt: async ({ token, user }) => {
       if (user) {
         token.role = (user as { role: string }).role;
+        // Время входа: от него считается срок сеанса (до полуночи, 8 часов…)
+        token.loginAt = Date.now();
       }
       return token;
     },
@@ -87,6 +92,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user) {
         session.user.id = token.sub as string;
         session.user.role = token.role as string;
+        session.loginAt = typeof token.loginAt === "number" ? token.loginAt : undefined;
       }
       return session;
     },

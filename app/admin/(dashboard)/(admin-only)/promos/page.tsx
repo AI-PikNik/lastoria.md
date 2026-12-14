@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import Link from "next/link";
 import { ExternalLink, Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -35,6 +36,7 @@ const SCOPE_LABELS: Record<string, string> = {
 };
 
 export default async function AdminPromosPage({ searchParams }: PageProps<"/admin/promos">) {
+  await requireModule("promos");
   const tt = await getAdminT();
   const all = await prisma.promo.findMany({
     orderBy: { createdAt: "desc" },

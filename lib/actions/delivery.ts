@@ -3,7 +3,7 @@
 import { audit } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/auth-guard";
+import { requireModule } from "@/lib/auth-guard";
 import { deliveryCitySchema, deliveryZoneSchema, flattenZodError } from "@/lib/validation";
 import { revalidatePublicSite } from "@/lib/admin-data";
 import type { ActionResult } from "@/lib/action-result";
@@ -20,7 +20,7 @@ function done(): ActionResult {
 /* ── Города ── */
 
 export async function saveCity(id: string | null, raw: unknown): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("delivery", "EDIT");
   const parsed = deliveryCitySchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const clash = await prisma.deliveryCity.findFirst({ where: { slug: parsed.data.slug, ...(id ? { NOT: { id } } : {}) } });
@@ -38,7 +38,7 @@ export async function saveCity(id: string | null, raw: unknown): Promise<ActionR
 }
 
 export async function deleteCity(id: string): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("delivery", "EDIT");
   const zones = await prisma.deliveryZone.count({ where: { cityId: id } });
   if (zones > 0) return { ok: false, error: "Сначала удалите или перенесите районы этого города (или просто скройте город)." };
   await audit(me, { section: "delivery", action: "delete", summary: "Удалён город доставки", entityId: id });
@@ -47,7 +47,7 @@ export async function deleteCity(id: string): Promise<ActionResult> {
 }
 
 export async function reorderCities(ids: string[]): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("delivery", "EDIT");
   await prisma.$transaction(ids.map((id, i) => prisma.deliveryCity.update({ where: { id }, data: { sortOrder: i + 1 } })));
   await audit(me, { section: "delivery", action: "reorder", summary: "Изменён порядок городов доставки" });
   return done();
@@ -56,7 +56,7 @@ export async function reorderCities(ids: string[]): Promise<ActionResult> {
 /* ── Районы ── */
 
 export async function saveZone(id: string | null, raw: unknown): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("delivery", "EDIT");
   const parsed = deliveryZoneSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const data = {
@@ -78,7 +78,7 @@ export async function saveZone(id: string | null, raw: unknown): Promise<ActionR
 
 /** Район удаляется из списка; в старых заказах название района сохранено отдельно */
 export async function deleteZone(id: string): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("delivery", "EDIT");
   await prisma.$transaction([
     prisma.order.updateMany({ where: { deliveryZoneId: id }, data: { deliveryZoneId: null } }),
     prisma.deliveryZone.delete({ where: { id } }),
@@ -88,7 +88,7 @@ export async function deleteZone(id: string): Promise<ActionResult> {
 }
 
 export async function reorderZones(ids: string[]): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("delivery", "EDIT");
   await prisma.$transaction(ids.map((id, i) => prisma.deliveryZone.update({ where: { id }, data: { sortOrder: i + 1 } })));
   await audit(me, { section: "delivery", action: "reorder", summary: "Изменён порядок районов доставки" });
   return done();

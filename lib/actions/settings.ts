@@ -3,7 +3,7 @@
 import { audit } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/auth-guard";
+import { requireModule } from "@/lib/auth-guard";
 import { flattenZodError, settingsSchema } from "@/lib/validation";
 import { uploadBrandFile, uploadImage, UploadValidationError } from "@/lib/uploads";
 import { revalidatePublicSite } from "@/lib/admin-data";
@@ -13,7 +13,7 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 const json = (value: unknown) => value as Prisma.InputJsonValue;
 
 export async function updateSettings(raw: unknown): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("settings", "EDIT");
   const parsed = settingsSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля формы", fieldErrors: flattenZodError(parsed.error) };
   const d = parsed.data;
@@ -58,7 +58,7 @@ export async function updateSettings(raw: unknown): Promise<ActionResult> {
 
 /** Логотип / favicon (JPG, PNG, WEBP, SVG, ICO) или картинка героя главной */
 export async function uploadBrandAsset(formData: FormData): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("settings", "EDIT");
   const file = formData.get("file");
   const kind = formData.get("kind");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Файл не выбран" };
@@ -75,7 +75,7 @@ export async function uploadBrandAsset(formData: FormData): Promise<ActionResult
 
 /** Модули оформления сайта (снежинки и т. п.) — отдельно от основной формы настроек */
 export async function saveEffects(raw: unknown): Promise<ActionResult> {
-  const me = await requireAdminSession();
+  const me = await requireModule("appearance", "EDIT");
   const { parseEffects, isMonthDay } = await import("@/lib/effects");
   const input = (raw && typeof raw === "object" ? raw : {}) as { snow?: { from?: unknown; to?: unknown } };
   if (input.snow && (!isMonthDay(input.snow.from) || !isMonthDay(input.snow.to))) {

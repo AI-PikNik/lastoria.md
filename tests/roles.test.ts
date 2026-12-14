@@ -23,14 +23,13 @@ describe("роли сотрудников", () => {
     expect(assignableRoles("MANAGER")).toEqual([]);
   });
 
-  it("склад — только администратору и менеджеру зала", () => {
-    expect(readFileSync("app/admin/(dashboard)/(admin-only)/stock/page.tsx", "utf8")).toContain("await requireAdmin()");
+  it("склад — по праву на раздел (по умолчанию администратор и менеджер зала)", () => {
+    expect(readFileSync("app/admin/(dashboard)/(admin-only)/stock/page.tsx", "utf8")).toContain('await requireModule("stock")');
     const actions = readFileSync("lib/actions/stock.ts", "utf8");
     expect(actions).not.toContain("requireStaff");
-    const nav = readFileSync("components/admin/sidebar.tsx", "utf8").split("\n").find((l) => l.includes('"/admin/stock"'))!;
-    expect(nav).not.toContain("staff: true");
-    // «Пора закупить» не уходит операторам
-    expect(readFileSync("lib/notifications.ts", "utf8")).toContain('notifyLowStock: true, role: { in: ["ADMIN", "HALL_MANAGER"] }');
+    expect(actions).toContain('requireModule("stock", "EDIT")');
+    // «Пора закупить» — только тем, кому виден склад
+    expect(readFileSync("lib/notifications.ts", "utf8")).toMatch(/\(await accessOf\(u, defaults\)\)\.stock !== "NONE"/);
   });
 
   it("роли в базе совпадают с подписями", () => {

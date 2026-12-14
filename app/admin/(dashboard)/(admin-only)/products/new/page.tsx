@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import { getCategoryOptions } from "@/lib/admin-data";
 import { ProductForm } from "@/components/admin/product-form";
 import { emptyProductForm } from "@/lib/admin-forms";
@@ -6,6 +7,7 @@ import { getAdminT } from "@/lib/admin-i18n/server";
 export const metadata = { title: "Новый товар" };
 
 export default async function NewProductPage({ searchParams }: PageProps<"/admin/products/new">) {
+  await requireModule("products", "EDIT");
   const tt = await getAdminT();
   const params = await searchParams;
   const categories = await getCategoryOptions();

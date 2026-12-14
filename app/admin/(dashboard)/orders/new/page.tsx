@@ -1,4 +1,4 @@
-import { requireStaff } from "@/lib/auth-guard";
+import { requireModule } from "@/lib/auth-guard";
 import { getProductPickerOptions } from "@/lib/admin-data";
 import { getDeliveryCities } from "@/lib/delivery-data";
 import { BackButton } from "@/components/admin/back-button";
@@ -11,7 +11,7 @@ export const metadata = { title: "Новый заказ" };
 /** Заказ по телефону или в зале — администратор и оператор */
 export default async function NewOrderPage() {
   const tt = await getAdminT();
-  await requireStaff();
+  await requireModule("orders", "EDIT");
   const [products, cities, promos] = await Promise.all([getProductPickerOptions(), getDeliveryCities("ru"), getStaffPromoOptions()]);
   return (
     <div className="space-y-4">

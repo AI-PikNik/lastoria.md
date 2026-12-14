@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { syncOrderStock } from "@/lib/stock";
 import { addressColumns, orderAddressText } from "@/lib/address";
-import { requireStaff } from "@/lib/auth-guard";
+import { requireAnyModule, requireModule } from "@/lib/auth-guard";
 import { notifyOrderEdited, notifyOrderStatusChange, orderNumber } from "@/lib/notifications";
 import { audit } from "@/lib/audit";
 import { flattenZodError, orderEditSchema } from "@/lib/validation";
@@ -28,7 +28,7 @@ async function transitionOrder(
   toStatus: OrderStatus,
   note?: string
 ): Promise<ActionResult> {
-  const staff = await requireStaff();
+  const staff = await requireModule("orders", "EDIT");
 
   const order = await prisma.order.findUnique({ where: { id } });
   if (!order) return { ok: false, error: "Заказ не найден" };
@@ -80,7 +80,7 @@ export async function cancelOrder(id: string, note?: string): Promise<ActionResu
 }
 
 export async function advanceOrder(id: string): Promise<ActionResult> {
-  await requireStaff();
+  await requireModule("orders", "EDIT");
   const order = await prisma.order.findUnique({ where: { id } });
   if (!order) return { ok: false, error: "Заказ не найден" };
   const next = NEXT_ORDER_STATUS[order.status];
@@ -93,7 +93,7 @@ export async function advanceOrder(id: string): Promise<ActionResult> {
  * появлении нового заказа или изменении любого существующего.
  */
 export async function getOrdersStamp(): Promise<{ stamp: string; pending: number }> {
-  await requireStaff();
+  await requireAnyModule(["orders", "dashboard"], "VIEW");
   const [agg, pending] = await Promise.all([
     prisma.order.aggregate({ _count: true, _max: { updatedAt: true } }),
     prisma.order.count({ where: { status: "PENDING_CONFIRMATION" } }),
@@ -106,7 +106,7 @@ export async function getOrdersStamp(): Promise<{ stamp: string; pending: number
  * Доступно администратору и оператору, пока заказ не завершён и не отменён.
  */
 export async function updateOrderContent(id: string, raw: unknown): Promise<ActionResult & { fieldErrors?: Record<string, string> }> {
-  const staff = await requireStaff();
+  const staff = await requireModule("orders", "EDIT");
   const parsed = orderEditSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const input = parsed.data;

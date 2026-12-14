@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth-guard";
+import { requireModule } from "@/lib/auth-guard";
 import { toNumber, formatDateTime } from "@/lib/format";
 import { adminName } from "@/lib/admin-data";
 import { parseVariants } from "@/lib/variants";
 import { formatQty, portionsAvailable, recipeFor, round3, type RecipeLineLite, type StockUnitCode } from "@/lib/stock-calc";
 import { cn } from "@/lib/utils";
-import { canManage, isSuperAdmin } from "@/lib/roles";
+import { isSuperAdmin } from "@/lib/roles";
 import { getStockPolicy } from "@/lib/stock-approval";
 import { MANUAL_STOCK_OPS, needsStockApproval, type ManualStockOp } from "@/lib/stock-calc";
 import { ApprovalSettings, StockRequests, type StockRequestRow } from "@/components/admin/stock-requests";
@@ -38,7 +38,7 @@ const MOVE_LABELS: Record<StockMovementType, string> = {
 export default async function StockPage({ searchParams }: PageProps<"/admin/stock">) {
   const tt = await getAdminT();
   // Склад — администратор и менеджер зала; у оператора расход списывается автоматически по рецептам
-  const me = await requireAdmin();
+  const me = await requireModule("stock");
   const params = await searchParams;
   const tab: Tab = TABS.some((t) => t.key === params.tab) ? (params.tab as Tab) : "stock";
   const itemFilter = typeof params.item === "string" ? params.item : "";
@@ -62,7 +62,7 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
   const byId = new Map(items.map((i) => [i.id, i]));
   // Названия товаров каталога — подсказки для позиций «для перепродажи» (напитки и т. п.)
   const catalogNames =
-    tab === "stock" && canManage(me.role)
+    tab === "stock" && me.access.stock === "EDIT"
       ? (await prisma.product.findMany({ select: { slug: true, translations: true } })).map((p) => adminName(p.translations, p.slug))
       : [];
   const sections = [...new Set(items.map((i) => i.section).filter(Boolean))].sort();
@@ -150,7 +150,7 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
       {tab === "stock" && (
         <StockManager
           items={items}
-          isAdmin={canManage(me.role)}
+          isAdmin={me.access.stock === "EDIT"}
           sections={sections}
           catalogNames={catalogNames}
           suppliers={suppliers}

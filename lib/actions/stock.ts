@@ -3,7 +3,7 @@
 import { audit, auditName } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth-guard";
+import { requireAnyModule, requireModule } from "@/lib/auth-guard";
 import { adjustStock, checkLowStock } from "@/lib/stock";
 import { refreshStockVisibility } from "@/lib/stock-visibility";
 import { needsStockApproval, normalizeStockName, parseApprovalTypes, UNIT_LABELS, type ManualStockOp } from "@/lib/stock-calc";
@@ -28,7 +28,7 @@ async function doneWithSite() {
 
 /** Создать или изменить позицию склада (администратор) */
 export async function saveStockItem(id: string | null, raw: unknown): Promise<ActionResult> {
-  const me = await requireAdmin();
+  const me = await requireModule("stock", "EDIT");
   const parsed = stockItemSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const d = parsed.data;
@@ -67,7 +67,7 @@ export async function saveStockItem(id: string | null, raw: unknown): Promise<Ac
 
 /** Удалить можно только позицию без движений; с историей — скрыть */
 export async function deleteStockItem(id: string): Promise<ActionResult> {
-  const me = await requireAdmin();
+  const me = await requireModule("stock", "EDIT");
   const [moves, recipes] = await Promise.all([
     prisma.stockMovement.count({ where: { stockItemId: id } }),
     prisma.recipeLine.count({ where: { stockItemId: id } }),
@@ -97,7 +97,7 @@ function opText(type: ManualStockOp, amount: number, unit?: keyof typeof UNIT_LA
  * списка «требуют подтверждения» не проводятся сразу — создаётся заявка.
  */
 export async function adjustStockItem(id: string, raw: unknown): Promise<ActionResult & { pending?: boolean }> {
-  const staff = await requireAdmin();
+  const staff = await requireModule("stock", "EDIT");
   const parsed = stockAdjustSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const { type, amount, comment, supplier } = parsed.data;
@@ -217,7 +217,7 @@ export async function rejectStockRequest(id: string, reason: string): Promise<Ac
 
 /** Автор отзывает свою заявку, пока её не рассмотрели */
 export async function cancelStockRequest(id: string): Promise<ActionResult> {
-  const me = await requireAdmin();
+  const me = await requireModule("stock", "EDIT");
   const claimed = await prisma.stockRequest.updateMany({
     where: { id, status: "PENDING", requestedById: me.id },
     data: { status: "REJECTED", decidedByName: me.name, decidedAt: new Date(), decisionNote: "Отозвана автором" },
@@ -230,7 +230,7 @@ export async function cancelStockRequest(id: string): Promise<ActionResult> {
 
 /** Какие операции требуют подтверждения — меняет только администратор */
 export async function saveStockApprovalTypes(types: string[]): Promise<ActionResult> {
-  const me = await requireAdmin();
+  const me = await requireModule("stock", "EDIT");
   if (!isSuperAdmin(me.role)) return { ok: false, error: "Правила подтверждения меняет только администратор." };
   const value = parseApprovalTypes(types);
   await prisma.settings.upsert({ where: { id: "main" }, create: { id: "main", stockApprovalTypes: value }, update: { stockApprovalTypes: value } });
@@ -245,14 +245,14 @@ export async function saveStockApprovalTypes(types: string[]): Promise<ActionRes
 
 /** Ответственный за склад — текущий сотрудник (или null) */
 async function requireStockResponsible(): Promise<StaffUser | null> {
-  const me = await requireAdmin();
+  const me = await requireModule("stock", "EDIT");
   const policy = await getStockPolicy();
   return policy.responsibleIds.includes(me.id) ? me : null;
 }
 
 /** Рецепт товара для варианта (или для всех вариантов) — администратор */
 export async function saveRecipe(productId: string, raw: unknown): Promise<ActionResult> {
-  const me = await requireAdmin();
+  const me = await requireAnyModule(["products", "stock"], "EDIT");
   const parsed = recipeSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте рецепт", fieldErrors: flattenZodError(parsed.error) };
   const { variantKey, lines } = parsed.data;
@@ -275,7 +275,7 @@ export async function saveRecipe(productId: string, raw: unknown): Promise<Actio
  * Новое имя уже есть — разделы объединяются; пустое — позиции «Без раздела».
  */
 export async function renameStockSection(from: string, to: string): Promise<ActionResult & { count?: number }> {
-  const me = await requireAdmin();
+  const me = await requireModule("stock", "EDIT");
   const source = from.trim();
   const target = to.trim().replace(/\s+/g, " ").slice(0, 60);
   if (!source) return { ok: false, error: "Раздел не выбран" };

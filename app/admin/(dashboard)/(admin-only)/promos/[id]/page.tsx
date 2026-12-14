@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/auth-guard";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCategoryOptions, getProductOptions } from "@/lib/admin-data";
@@ -10,6 +11,7 @@ export default async function EditPromoPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireModule("promos");
   const tt = await getAdminT();
   const { id } = await params;
   const [promo, products, categories] = await Promise.all([

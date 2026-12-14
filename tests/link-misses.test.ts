@@ -4,8 +4,15 @@ import { readFileSync } from "node:fs";
 vi.mock("server-only", () => ({}));
 
 const store = new Map<string, { hits: number; reason: string }>();
+const formerSlugs = new Set<string>();
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    auditLog: {
+      findFirst: vi.fn(async ({ where }) => {
+        const texts: string[] = where.OR.map((o: { summary: { contains: string } }) => o.summary.contains);
+        return [...formerSlugs].some((slug) => texts.some((t) => t.includes(`/go/${slug}`))) ? { id: "a" } : null;
+      }),
+    },
     promoLinkMiss: {
       findUnique: vi.fn(async ({ where }) => (store.has(where.slug_day.slug) ? { slug: where.slug_day.slug } : null)),
       count: vi.fn(async () => store.size),
@@ -22,7 +29,10 @@ vi.mock("@/lib/prisma", () => ({
 const { missHistory, recordLinkMiss, MISS_DAILY_SLUG_CAP } = await import("@/lib/link-misses");
 
 describe("переходы по удалённым и выключенным ссылкам", () => {
-  beforeEach(() => store.clear());
+  beforeEach(() => {
+    store.clear();
+    formerSlugs.clear();
+  });
 
   it("считает переходы по адресу и запоминает причину", async () => {
     await recordLinkMiss("flyer", "UNKNOWN");
@@ -41,6 +51,14 @@ describe("переходы по удалённым и выключенным с�
     // Уже записанный адрес считается и после предела
     await recordLinkMiss("scan-0", "UNKNOWN");
     expect(store.get("scan-0")?.hits).toBe(2);
+    // Свои бывшие ссылки (удалённые, переименованные, выключенные) — без предела
+    formerSlugs.add("flyer-winter");
+    await recordLinkMiss("flyer-winter", "UNKNOWN");
+    await recordLinkMiss("menu", "DISABLED");
+    await recordLinkMiss("random-xyz", "UNKNOWN");
+    expect(store.get("flyer-winter")?.hits).toBe(1);
+    expect(store.get("menu")?.hits).toBe(1);
+    expect(store.has("random-xyz")).toBe(false);
   });
 
   it("по журналу действий видно, что ссылку удалили или переименовали", () => {
