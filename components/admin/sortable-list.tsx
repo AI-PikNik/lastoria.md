@@ -65,24 +65,25 @@ export function SortableList<T extends { id: string }>({
           )}
         >
           <GripVertical className="size-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />
-          <div className="flex flex-col">
+          {/* Кнопки 32×32 — удобно пальцем на планшете (минимум доступности — 24×24) */}
+          <div className="flex">
             <button
               type="button"
-              className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-30"
+              className="flex size-8 items-center justify-center rounded text-muted-foreground hover:bg-muted disabled:opacity-30"
               onClick={() => move(index, index - 1)}
               disabled={index === 0}
               aria-label={tt("Выше")}
             >
-              <ArrowUp className="size-3.5" />
+              <ArrowUp className="size-4" />
             </button>
             <button
               type="button"
-              className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-30"
+              className="flex size-8 items-center justify-center rounded text-muted-foreground hover:bg-muted disabled:opacity-30"
               onClick={() => move(index, index + 1)}
               disabled={index === items.length - 1}
               aria-label={tt("Ниже")}
             >
-              <ArrowDown className="size-3.5" />
+              <ArrowDown className="size-4" />
             </button>
           </div>
           <div className="min-w-0 flex-1">{renderItem(item, index)}</div>

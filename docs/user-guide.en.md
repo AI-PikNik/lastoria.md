@@ -104,7 +104,7 @@ sign-in lasts as long as the administrator set (30 days by default) — see
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.26.0`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.26.1`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)

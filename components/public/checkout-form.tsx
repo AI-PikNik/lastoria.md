@@ -6,7 +6,8 @@ import * as React from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Bike, Check, Store } from "lucide-react";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
+import { buttonVariants } from "@/components/ui/button";
 import { PromoNotices } from "./promo-notices";
 import { useCart } from "@/components/cart/cart-context";
 import { usePricedCart } from "@/components/cart/use-priced-cart";
@@ -39,6 +40,7 @@ export function CheckoutForm({
 }) {
   const t = useTranslations("checkout");
   const tRoot = useTranslations();
+  const tCart = useTranslations("cart");
   const locale = useLocale() as AppLocale;
   const router = useRouter();
   const { items, promoCode, clear, hydrated } = useCart();
@@ -66,9 +68,6 @@ export function CheckoutForm({
   const grandTotal = itemsTotal + deliveryFee;
   const belowMin = data ? data.subtotal < minOrderAmount : false;
 
-  React.useEffect(() => {
-    if (hydrated && items.length === 0 && !pending) router.replace("/cart");
-  }, [hydrated, items.length, pending, router]);
 
   const ordering = useOrderingStatus();
   const closed = ordering ? !ordering.open : false;
@@ -130,6 +129,23 @@ export function CheckoutForm({
     clear();
     router.push(`/order/${result.orderToken}`);
   };
+
+  // Корзина читается в браузере: до этого — пустое место высотой с экран, чтобы
+  // форма или сообщение появились без сдвига подвала (CLS)
+  if (!hydrated) return <div className="min-h-[100svh]" aria-busy="true" />;
+  if (items.length === 0 && !pending) {
+    return (
+      <div className="min-h-[100svh]">
+        <div className="mx-auto max-w-md rounded-xl bg-card p-6 text-center shadow-card gold-frame">
+          <p className="font-display text-xl font-bold text-primary">{tCart("empty")}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{tCart("emptyText")}</p>
+          <Link href="/menu" className={cn(buttonVariants({ size: "lg" }), "mt-4")}>
+            {tCart("toMenu")}
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start">

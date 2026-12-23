@@ -232,7 +232,7 @@ export function PromoForm({
           <div>
             <Label>{tt("Тип скидки")}</Label>
             <Select value={type} onValueChange={setType}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={tt("Тип скидки")}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="PERCENT">{tt("Процент")}</SelectItem>
                 <SelectItem value="FIXED">{tt("Фиксированная сумма")}</SelectItem>
@@ -252,7 +252,7 @@ export function PromoForm({
         <div>
           <Label>{tt("Область действия")}</Label>
           <Select value={scope} onValueChange={(v) => { setScope(v); setTargetIds([]); }}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label={tt("Область действия")}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="PRODUCT">{tt("Отдельные товары")}</SelectItem>
               <SelectItem value="CATEGORY">{tt("Группы товаров (разделы меню)")}</SelectItem>

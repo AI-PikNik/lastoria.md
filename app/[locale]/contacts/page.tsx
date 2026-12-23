@@ -58,14 +58,15 @@ export default async function ContactsPage({ params }: Props) {
 
 function Item({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
-    <div className="flex gap-3 rounded-lg bg-card p-4 gold-frame">
-      <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-olive text-cream [&_svg]:size-5">
-        {icon}
-      </span>
-      <div>
-        <dt className="text-sm text-muted-foreground">{label}</dt>
-        <dd>{children}</dd>
-      </div>
+    // В <dl> внутри группы допустимы только <dt>/<dd> — значок внутри <dt>, сдвинут влево
+    <div className="relative min-h-[4.5rem] rounded-lg bg-card py-4 pl-[4.25rem] pr-4 gold-frame">
+      <dt className="text-sm text-muted-foreground">
+        <span aria-hidden="true" className="absolute left-4 top-4 flex size-10 items-center justify-center rounded-full bg-olive text-cream [&_svg]:size-5">
+          {icon}
+        </span>
+        {label}
+      </dt>
+      <dd>{children}</dd>
     </div>
   );
 }

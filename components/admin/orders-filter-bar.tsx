@@ -94,7 +94,7 @@ export function OrdersFilterBar({
       <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} aria-label={tt("Дата по")} />
 
       <Select value={fulfillment} onValueChange={setFulfillment}>
-        <SelectTrigger><SelectValue placeholder={tt("Получение")} /></SelectTrigger>
+        <SelectTrigger aria-label={tt("Получение")}><SelectValue placeholder={tt("Получение")} /></SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>{tt("Доставка/самовывоз")}</SelectItem>
           <SelectItem value="DELIVERY">{tt("Доставка")}</SelectItem>
@@ -103,7 +103,7 @@ export function OrdersFilterBar({
       </Select>
 
       <Select value={productType} onValueChange={setProductType}>
-        <SelectTrigger><SelectValue placeholder={tt("Тип группы")} /></SelectTrigger>
+        <SelectTrigger aria-label={tt("Тип группы")}><SelectValue placeholder={tt("Тип группы")} /></SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>{tt("Все типы групп")}</SelectItem>
           {Object.entries(CATEGORY_KIND_LABELS).map(([value, label]) => (
@@ -113,7 +113,7 @@ export function OrdersFilterBar({
       </Select>
 
       <Select value={categoryId} onValueChange={setCategoryId}>
-        <SelectTrigger><SelectValue placeholder={tt("Группа")} /></SelectTrigger>
+        <SelectTrigger aria-label={tt("Группа")}><SelectValue placeholder={tt("Группа")} /></SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>{tt("Все группы")}</SelectItem>
           {categories.map((c) => (
@@ -123,7 +123,7 @@ export function OrdersFilterBar({
       </Select>
 
       <Select value={promoId} onValueChange={setPromoId}>
-        <SelectTrigger><SelectValue placeholder={tt("Промо")} /></SelectTrigger>
+        <SelectTrigger aria-label={tt("Промо")}><SelectValue placeholder={tt("Промо")} /></SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>{tt("Любое промо")}</SelectItem>
           {promos.map((p) => (
@@ -134,7 +134,7 @@ export function OrdersFilterBar({
 
       {locations.length > 0 && (
         <Select value={locationId} onValueChange={setLocationId}>
-          <SelectTrigger><SelectValue placeholder={tt("Заведение")} /></SelectTrigger>
+          <SelectTrigger aria-label={tt("Заведение")}><SelectValue placeholder={tt("Заведение")} /></SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>{tt("Все заведения")}</SelectItem>
             {locations.map((l) => (

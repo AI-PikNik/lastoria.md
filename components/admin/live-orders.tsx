@@ -33,12 +33,14 @@ export function LiveOrders({ initialStamp }: { initialStamp: string; initialPend
   }, [router]);
 
   return (
-    <p className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
+    // Строка не переносится и «проверено в …» на телефоне скрыто — иначе после загрузки шапка растёт и сдвигает страницу
+    <p className="flex items-center gap-2 whitespace-nowrap text-xs text-muted-foreground" aria-live="polite">
       <span className="relative flex size-2">
         <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
         <span className="relative inline-flex size-2 rounded-full bg-success" />
       </span>
-      {tt("Автообновление каждые 15 с")}{lastCheck ? tt(" · проверено в {0}", { 0: lastCheck }) : ""}
+      {tt("Автообновление каждые 15 с")}
+      <span className="hidden min-w-[9.5rem] sm:inline">{lastCheck ? tt(" · проверено в {0}", { 0: lastCheck }) : ""}</span>
     </p>
   );
 }

@@ -54,3 +54,4 @@ next-env.d.ts
 
 # база «страна по IP» — скачивается на сервере (lib/geoip-update.ts)
 /data/geoip/
+.lighthouse/
