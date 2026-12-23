@@ -15,6 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { StockMovementType } from "@/lib/generated/prisma/client";
 import { getAdminT } from "@/lib/admin-i18n/server";
+import { defaultWarehouseId, getWarehouses, warehouseBalances } from "@/lib/warehouses";
+import { WarehousesManager } from "@/components/admin/warehouses-manager";
 
 export const metadata = { title: "Склад" };
 
@@ -24,6 +26,7 @@ const TABS = [
   { key: "portions", label: "Хватит на" },
   { key: "journal", label: "Журнал" },
   { key: "requests", label: "Заявки" },
+  { key: "warehouses", label: "Склады" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -33,6 +36,8 @@ const MOVE_LABELS: Record<StockMovementType, string> = {
   INVENTORY: "Инвентаризация",
   ORDER: "Заказ",
   ORDER_RETURN: "Возврат",
+  TRANSFER_OUT: "Перемещение →",
+  TRANSFER_IN: "Перемещение ←",
 };
 
 export default async function StockPage({ searchParams }: PageProps<"/admin/stock">) {
@@ -43,17 +48,32 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
   const tab: Tab = TABS.some((t) => t.key === params.tab) ? (params.tab as Tab) : "stock";
   const itemFilter = typeof params.item === "string" ? params.item : "";
 
-  const rows = await prisma.stockItem.findMany({
-    orderBy: [{ section: "asc" }, { name: "asc" }],
-    include: { _count: { select: { recipeLines: true } } },
-  });
+  // Склад: из адреса, иначе склад заведения сотрудника, иначе основной
+  const warehouses = await getWarehouses();
+  const myLocation = await prisma.user.findUnique({ where: { id: me.id }, select: { location: { select: { warehouseId: true } } } });
+  const requestedWh = typeof params.wh === "string" ? params.wh : "";
+  const wh =
+    warehouses.find((w) => w.id === requestedWh)?.id ??
+    warehouses.find((w) => w.id === myLocation?.location?.warehouseId && w.isActive)?.id ??
+    (await defaultWarehouseId());
+  const whName = warehouses.find((w) => w.id === wh)?.name ?? "";
+  const multi = warehouses.length > 1;
+  const href = (next: Record<string, string>) => `/admin/stock?${new URLSearchParams({ tab, wh, ...next })}`;
+
+  const [rows, balances] = await Promise.all([
+    prisma.stockItem.findMany({
+      orderBy: [{ section: "asc" }, { name: "asc" }],
+      include: { _count: { select: { recipeLines: true } } },
+    }),
+    warehouseBalances(wh),
+  ]);
   const items: StockRow[] = rows.map((r) => ({
     id: r.id,
     name: r.name,
     section: r.section ?? "",
     unit: r.unit,
-    quantity: toNumber(r.quantity),
-    minQuantity: r.minQuantity != null ? toNumber(r.minQuantity) : null,
+    quantity: balances.get(r.id)?.quantity ?? 0,
+    minQuantity: balances.get(r.id)?.minQuantity ?? null,
     isActive: r.isActive,
     note: r.note ?? "",
     externalCode: r.externalCode ?? "",
@@ -76,10 +96,10 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
     ? (await prisma.user.findMany({ where: { id: { in: policy.responsibleIds } }, select: { name: true } })).map((u) => u.name)
     : [];
   const requestRows = await prisma.stockRequest.findMany({
-    where: tab === "requests" ? {} : { status: "PENDING" },
+    where: { warehouseId: wh, ...(tab === "requests" ? {} : { status: "PENDING" }) },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     take: 200,
-    include: { stockItem: { select: { name: true, unit: true, quantity: true } } },
+    include: { stockItem: { select: { name: true, unit: true } } },
   });
   const requests: StockRequestRow[] = requestRows.map((r) => ({
     id: r.id,
@@ -88,7 +108,7 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
     type: r.type as ManualStockOp,
     amount: toNumber(r.amount),
     quantityAtRequest: toNumber(r.quantityAtRequest),
-    quantityNow: toNumber(r.stockItem.quantity),
+    quantityNow: balances.get(r.stockItemId)?.quantity ?? 0,
     comment: r.comment,
     supplier: r.supplier,
     requestedById: r.requestedById,
@@ -123,17 +143,41 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold">{tt("Склад")}</h1>
+        <h1 className="font-display text-2xl font-bold">
+          {tt("Склад")}
+          {multi && <span className="text-muted-foreground"> · {whName}</span>}
+        </h1>
         <p className="text-sm text-muted-foreground">
           {tt("Остатки ингредиентов и товаров. При подтверждении заказа расход списывается по рецептам (блок «Рецепт» в карточке товара), при отмене — возвращается.")}
         </p>
       </div>
 
+      {multi && tab !== "warehouses" && (
+        <nav className="flex flex-wrap items-center gap-1.5" aria-label={tt("Склад")}>
+          <span className="mr-1 text-sm text-muted-foreground">{tt("Склад:")}</span>
+          {warehouses
+            .filter((w) => w.isActive || w.id === wh)
+            .map((w) => (
+              <Link
+                key={w.id}
+                href={href({ wh: w.id })}
+                aria-current={w.id === wh ? "page" : undefined}
+                className={cn(
+                  "rounded-md border px-3 py-1 text-sm font-medium",
+                  w.id === wh ? "border-primary bg-primary/10 text-primary" : "border-border bg-card hover:border-primary"
+                )}
+              >
+                {w.name}
+              </Link>
+            ))}
+        </nav>
+      )}
+
       <nav className="flex flex-wrap gap-2">
         {TABS.map((t) => (
           <Link
             key={t.key}
-            href={`/admin/stock?tab=${t.key}`}
+            href={href({ tab: t.key })}
             className={cn(
               "rounded-full border-2 px-4 py-1.5 text-sm font-semibold",
               tab === t.key ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card hover:border-primary"
@@ -157,8 +201,11 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
           lastSupplier={lastSupplier}
           approvalTypes={myApprovalTypes}
           responsibleNames={responsibleNames}
+          warehouseId={wh}
+          warehouses={warehouses}
         />
       )}
+      {tab === "warehouses" && <WarehousesTab canEdit={me.access.stock === "EDIT"} />}
       {tab === "requests" && (
         <div className="grid gap-4 lg:grid-cols-[1fr_320px] lg:items-start">
           <StockRequests requests={requests} currentUserId={me.id} isResponsible={isResponsible} />
@@ -167,7 +214,7 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
       )}
       {tab === "buy" && <BuyList items={items} />}
       {tab === "portions" && <Portions stock={new Map(items.map((i) => [i.id, i.quantity]))} />}
-      {tab === "journal" && <Journal itemFilter={itemFilter} byId={byId} />}
+      {tab === "journal" && <Journal itemFilter={itemFilter} byId={byId} warehouseId={wh} baseHref={href({ tab: "journal", item: "" })} />}
     </div>
   );
 }
@@ -299,10 +346,10 @@ async function Portions({ stock }: { stock: Map<string, number> }) {
 }
 
 /** Журнал движения (последние 300 записей) */
-async function Journal({ itemFilter, byId }: { itemFilter: string; byId: Map<string, StockRow> }) {
+async function Journal({ itemFilter, byId, warehouseId, baseHref }: { itemFilter: string; byId: Map<string, StockRow>; warehouseId: string; baseHref: string }) {
   const tt = await getAdminT();
   const moves = await prisma.stockMovement.findMany({
-    where: itemFilter ? { stockItemId: itemFilter } : {},
+    where: { warehouseId, ...(itemFilter ? { stockItemId: itemFilter } : {}) },
     orderBy: { createdAt: "desc" },
     take: 300,
   });
@@ -311,7 +358,7 @@ async function Journal({ itemFilter, byId }: { itemFilter: string; byId: Map<str
     <div className="space-y-3">
       {filtered && (
         <p className="text-sm">
-          {tt("Позиция:")}{" "}<b>{filtered.name}</b> · <Link href="/admin/stock?tab=journal" className="text-primary hover:underline">{tt("все позиции")}</Link>
+          {tt("Позиция:")}{" "}<b>{filtered.name}</b> · <Link href={baseHref} className="text-primary hover:underline">{tt("все позиции")}</Link>
         </p>
       )}
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
@@ -336,7 +383,7 @@ async function Journal({ itemFilter, byId }: { itemFilter: string; byId: Map<str
                   <TableCell className="whitespace-nowrap text-sm">{formatDateTime(m.createdAt)}</TableCell>
                   <TableCell>{item?.name ?? "—"}</TableCell>
                   <TableCell>
-                    <Badge variant={m.type === "ORDER" || m.type === "WRITE_OFF" ? "outline" : "secondary"}>{tt(MOVE_LABELS[m.type])}</Badge>
+                    <Badge variant={m.type === "ORDER" || m.type === "WRITE_OFF" || m.type === "TRANSFER_OUT" ? "outline" : "secondary"}>{tt(MOVE_LABELS[m.type])}</Badge>
                   </TableCell>
                   <TableCell className={cn("text-right tabular-nums", delta < 0 ? "text-destructive" : "text-success")}>
                     {delta > 0 ? "+" : ""}
@@ -369,5 +416,23 @@ async function Journal({ itemFilter, byId }: { itemFilter: string; byId: Map<str
         </Table>
       </div>
     </div>
+  );
+}
+
+/** Склады и привязка заведений */
+async function WarehousesTab({ canEdit }: { canEdit: boolean }) {
+  const [warehouses, locations] = await Promise.all([
+    prisma.warehouse.findMany({
+      orderBy: [{ isDefault: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
+      include: { _count: { select: { locations: true, balances: true } } },
+    }),
+    prisma.location.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, isActive: true, warehouseId: true } }),
+  ]);
+  return (
+    <WarehousesManager
+      canEdit={canEdit}
+      warehouses={warehouses.map((w) => ({ id: w.id, name: w.name, isDefault: w.isDefault, isActive: w.isActive, locations: w._count.locations, items: w._count.balances }))}
+      locations={locations.map((l) => ({ id: l.id, name: (l.name as Record<string, string>)?.ru || (l.name as Record<string, string>)?.ro || "—", isActive: l.isActive, warehouseId: l.warehouseId }))}
+    />
   );
 }

@@ -88,6 +88,8 @@ export async function createOrder(rawInput: unknown): Promise<CheckoutActionStat
   // Доставка: район обязателен, если в админке заведены районы
   let deliveryFee = 0;
   let zoneSnapshot: { id: string; cityName: string; zoneName: string } | null = null;
+  // Заведение заказа: склад, с которого спишутся ингредиенты
+  let locationId: string | null = null;
   if (input.fulfillment === "DELIVERY") {
     const activeZones = await prisma.deliveryZone.count({
       where: { isActive: true, city: { isActive: true } },
@@ -106,12 +108,24 @@ export async function createOrder(rawInput: unknown): Promise<CheckoutActionStat
         { fee: toNumber(zone.fee), freeFrom: zone.freeFrom != null ? toNumber(zone.freeFrom) : null },
         result.total
       );
+      locationId = zone.locationId;
       zoneSnapshot = {
         id: zone.id,
         // В заказе сохраняем названия на русском — их читает оператор
         cityName: pickLocalized(zone.city.names, "ru", zone.city.slug),
         zoneName: pickLocalized(zone.names, "ru", "—"),
       };
+    }
+  }
+
+  if (input.fulfillment === "PICKUP") {
+    // Точка самовывоза: если работает больше одной — покупатель обязан выбрать
+    const points = await prisma.location.findMany({ where: { isActive: true, pickupEnabled: true }, select: { id: true } });
+    const chosen = points.find((p) => p.id === input.locationId);
+    if (chosen) locationId = chosen.id;
+    else if (points.length === 1) locationId = points[0].id;
+    else if (points.length > 1) {
+      return { ok: false, error: "validation.pickupRequired", fieldErrors: { pickupId: "validation.pickupRequired" } };
     }
   }
 
@@ -128,6 +142,7 @@ export async function createOrder(rawInput: unknown): Promise<CheckoutActionStat
     email: input.email || null,
     ...addressColumns(input.fulfillment === "DELIVERY" ? input : null),
     deliveryZoneId: zoneSnapshot?.id ?? null,
+    location: locationId ? { connect: { id: locationId } } : undefined,
     deliveryCityName: zoneSnapshot?.cityName ?? null,
     deliveryZoneName: zoneSnapshot?.zoneName ?? null,
     comment: input.comment || null,

@@ -31,6 +31,7 @@ import type { CategoryKind, Prisma } from "@/lib/generated/prisma/client";
 import { getCategoryOptions } from "@/lib/admin-data";
 import { LOCALE_SHORT, isLocale } from "@/lib/i18n/locales";
 import { getAdminT } from "@/lib/admin-i18n/server";
+import { pickLocalized } from "@/lib/i18n/translate";
 
 type Tab = "all" | "pending" | "confirmed" | "cancelled" | "completed";
 
@@ -42,6 +43,7 @@ interface OrdersSearchParams {
   productType?: string;
   categoryId?: string;
   promoId?: string;
+  locationId?: string;
   q?: string;
 }
 
@@ -84,6 +86,8 @@ export default async function AdminOrdersPage({
     where.fulfillment = params.fulfillment as Prisma.OrderWhereInput["fulfillment"];
   }
 
+  if (params.locationId) where.locationId = params.locationId;
+
   if (params.q) {
     where.OR = [
       { customerName: { contains: params.q, mode: "insensitive" } },
@@ -92,7 +96,7 @@ export default async function AdminOrdersPage({
     ];
   }
 
-  const [orders, categories] = await Promise.all([
+  const [orders, categories, locationRows] = await Promise.all([
     prisma.order.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -100,7 +104,10 @@ export default async function AdminOrdersPage({
       take: 200,
     }),
     getCategoryOptions(),
+    prisma.location.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, address: true } }),
   ]);
+  const locations = locationRows.map((l) => ({ id: l.id, name: pickLocalized(l.name, "ru") || l.address || l.id }));
+  const locationNames = new Map(locations.map((l) => [l.id, l.name]));
 
   let filtered = orders;
   if (params.productType) {
@@ -159,7 +166,7 @@ export default async function AdminOrdersPage({
         ))}
       </div>
 
-      <OrdersFilterBar categories={categories} promos={promos} />
+      <OrdersFilterBar categories={categories} promos={promos} locations={locations.length > 1 ? locations : []} />
 
       <div className="rounded-xl border border-border bg-card">
         <Table>
@@ -195,6 +202,9 @@ export default async function AdminOrdersPage({
                   {tt(FULFILLMENT_LABELS[order.fulfillment])}
                   {order.deliveryZoneName && (
                     <div className="text-xs text-muted-foreground">{order.deliveryZoneName}</div>
+                  )}
+                  {locations.length > 1 && order.locationId && (
+                    <div className="text-xs text-muted-foreground">{locationNames.get(order.locationId)}</div>
                   )}
                 </TableCell>
                 <TableCell>{isLocale(order.locale) ? LOCALE_SHORT[order.locale] : order.locale}</TableCell>

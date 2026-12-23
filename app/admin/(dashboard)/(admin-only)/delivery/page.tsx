@@ -25,7 +25,12 @@ export default async function AdminDeliveryPage() {
       fee: toNumber(z.fee),
       freeFrom: z.freeFrom != null ? toNumber(z.freeFrom) : null,
       isActive: z.isActive,
+      locationId: z.locationId,
     })),
+  }));
+  const locations = (await prisma.location.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, name: true } })).map((l) => ({
+    id: l.id,
+    name: (l.name as Record<string, string>)?.ru || (l.name as Record<string, string>)?.ro || "—",
   }));
 
   return (
@@ -36,7 +41,7 @@ export default async function AdminDeliveryPage() {
           {tt("Город → районы. У каждого района своя цена доставки. Клиент выбирает район при оформлении заказа; список и цены также видны на странице «Доставка» сайта. Порядок районов меняется перетаскиванием.")}
         </p>
       </div>
-      <DeliveryManager cities={cities} />
+      <DeliveryManager cities={cities} locations={locations} />
     </div>
   );
 }

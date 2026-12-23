@@ -243,3 +243,30 @@ export async function updateOrderContent(id: string, raw: unknown): Promise<Acti
   revalidatePath(`/admin/orders/${id}`);
   return { ok: true };
 }
+
+/**
+ * Заведение заказа. У подтверждённого заказа ингредиенты возвращаются на склад
+ * прежнего заведения и списываются со склада нового.
+ */
+export async function setOrderLocation(id: string, locationId: string): Promise<ActionResult> {
+  const staff = await requireModule("orders", "EDIT");
+  const order = await prisma.order.findUnique({ where: { id }, select: { id: true, status: true, locationId: true, publicToken: true } });
+  if (!order) return { ok: false, error: "Заказ не найден" };
+  if (TERMINAL_STATUSES.includes(order.status)) return { ok: false, error: "Заказ уже завершён или отменён" };
+  const location = await prisma.location.findUnique({ where: { id: locationId }, select: { id: true, name: true } });
+  if (!location) return { ok: false, error: "Заведение не найдено — обновите страницу" };
+  if (order.locationId === location.id) return { ok: true };
+
+  await prisma.order.update({ where: { id }, data: { locationId: location.id } });
+  await syncOrderStock(id, staff.name);
+  await audit(staff, {
+    section: "orders",
+    action: "update",
+    summary: `Заказ № ${orderNumber(order)}: заведение — ${pickLocalized(location.name, "ru") || "без названия"}`,
+    entityId: id,
+  });
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${id}`);
+  revalidatePath("/admin/stock");
+  return { ok: true };
+}

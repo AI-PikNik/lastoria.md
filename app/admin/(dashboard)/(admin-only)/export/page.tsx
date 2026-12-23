@@ -2,6 +2,7 @@ import { requireModule } from "@/lib/auth-guard";
 import { ExportForm } from "@/components/admin/export-form";
 import { getSiteUrl } from "@/lib/site-url";
 import { getAdminT } from "@/lib/admin-i18n/server";
+import { getWarehouses } from "@/lib/warehouses";
 
 export const metadata = { title: "Выгрузка в 1С" };
 
@@ -20,7 +21,7 @@ export default async function ExportPage() {
         </p>
       </div>
 
-      <ExportForm defaultFrom={`${today.slice(0, 8)}01`} defaultTo={today} />
+      <ExportForm defaultFrom={`${today.slice(0, 8)}01`} defaultTo={today} warehouses={(await getWarehouses()).map((w) => ({ id: w.id, name: w.name }))} />
 
       <section className="space-y-2 rounded-xl border border-border bg-card p-5 text-sm">
         <h2 className="font-semibold">{tt("Автоматическая загрузка (обмен по расписанию)")}</h2>
@@ -36,7 +37,7 @@ Authorization: Bearer <EXPORT_API_TOKEN>`}
         <p className="text-muted-foreground">
           {tt("Наборы:")}{" "}<code>sales</code>, <code>orders</code>, <code>consumption</code>, <code>movements</code>,{" "}
           <code>stock</code>{tt(". Параметры:")}{" "}<code>format=csv|json</code>, <code>status=active|completed</code>,{" "}
-          <code>sep=semicolon|comma|tab</code>, <code>enc=utf8|cp1251</code>{tt(". В JSON ключи латиницей и не меняются между версиями — на них настраивается обработка в 1С (HTTP-запрос + чтение JSON).")}
+          <code>sep=semicolon|comma|tab</code>, <code>enc=utf8|cp1251</code>, <code>wh=…</code>{tt(" (склад)")}{tt(". В JSON ключи латиницей и не меняются между версиями — на них настраивается обработка в 1С (HTTP-запрос + чтение JSON).")}
         </p>
       </section>
     </div>

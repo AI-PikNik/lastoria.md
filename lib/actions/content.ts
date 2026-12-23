@@ -1,6 +1,7 @@
 "use server";
 
 import { audit } from "@/lib/audit";
+import { defaultWarehouseId } from "@/lib/warehouses";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireModule } from "@/lib/auth-guard";
@@ -70,13 +71,15 @@ export async function saveLocation(id: string | null, raw: unknown): Promise<Act
     phone: d.phone,
     mapUrl: d.mapUrl,
     isActive: d.isActive,
+    pickupEnabled: d.pickupEnabled,
   };
   let savedId = id;
   if (id) {
     await prisma.location.update({ where: { id }, data });
   } else {
     const last = await prisma.location.aggregate({ _max: { sortOrder: true } });
-    savedId = (await prisma.location.create({ data: { ...data, sortOrder: (last._max.sortOrder ?? 0) + 1 } })).id;
+    // Новое заведение берёт с основного склада — поменять можно в «Склад → Склады»
+    savedId = (await prisma.location.create({ data: { ...data, sortOrder: (last._max.sortOrder ?? 0) + 1, warehouseId: await defaultWarehouseId() } })).id;
   }
   await audit(me, { section: "content", action: id ? "update" : "create", summary: `${id ? "Изменено" : "Добавлено"} заведение «${(parsed.data.name.ru || parsed.data.name.ro || "")}»`, entityId: savedId });
   return { ...done("/admin/locations"), id: savedId ?? undefined };

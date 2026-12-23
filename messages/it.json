@@ -202,7 +202,8 @@
     "floor": "Piano",
     "intercom": "Citofono / codice",
     "optional": "facoltativo",
-    "streetPlaceholder": "str. Ștefan cel Mare"
+    "streetPlaceholder": "str. Ștefan cel Mare",
+    "pickupPoint": "Dove ritirerai l'ordine"
   },
   "validation": {
     "nameRequired": "Inserisci il nome",
@@ -222,7 +223,8 @@
     "priceChanged": "Il totale dell’ordine è cambiato. Controlla il totale e invia di nuovo l’ordine.",
     "promoLimit": "L’offerta è appena terminata: tutti i posti sono esauriti. Controlla il nuovo totale.",
     "promoUsed": "Questo numero di telefono ha già usufruito dell’offerta. Controlla il nuovo totale.",
-    "closed": "Al momento non accettiamo ordini online — vedi gli orari sopra."
+    "closed": "Al momento non accettiamo ordini online — vedi gli orari sopra.",
+    "pickupRequired": "Scegli il punto di ritiro"
   },
   "order": {
     "title": "Ordine n. {number}",
@@ -250,7 +252,8 @@
       "CANCELLED": "Annullato"
     },
     "pageTitle": "Stato dell'ordine",
-    "slices": "fette"
+    "slices": "fette",
+    "pickupPoint": "Punto di ritiro"
   },
   "ageGate": {
     "title": "Conferma dell'età 18+",

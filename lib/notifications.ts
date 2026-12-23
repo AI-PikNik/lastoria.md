@@ -1,4 +1,5 @@
 import "server-only";
+import { receiptLocation } from "@/lib/locations";
 import { createTranslator } from "next-intl";
 import { prisma } from "@/lib/prisma";
 import { accessOf, getRoleDefaults } from "@/lib/staff-access";
@@ -14,7 +15,11 @@ import { LOCALE_LABELS, isLocale, localizedPath, type AppLocale } from "@/lib/i1
 import { getSiteUrl } from "@/lib/site-url";
 import type { Order, OrderItem, OrderStatus, Prisma } from "@/lib/generated/prisma/client";
 
-type OrderForNotification = Order & { items: OrderItem[] };
+type OrderForNotification = Order & {
+  items: OrderItem[];
+  /** Заведение заказа — подписывается, когда заведений несколько */
+  locationLabel?: string | null;
+};
 
 export function orderNumber(order: Pick<Order, "id">): string {
   return order.id.slice(-8).toUpperCase();
@@ -133,6 +138,7 @@ export function buildOrderTelegramText(order: OrderForNotification, headline: st
     `Телефон: ${isPlaceholderPhone(order.phone) ? "без телефона" : e(order.phone)}`,
     `Язык клиента: ${isLocale(order.locale) ? LOCALE_LABELS[order.locale] : order.locale}`,
     `Получение: ${FULFILLMENT_LABELS[order.fulfillment]}`,
+    ...(order.locationLabel ? [`Заведение: ${e(order.locationLabel)}`] : []),
     ...(order.source !== "SITE" ? [`Источник: ${ORDER_SOURCE_LABELS[order.source]}${order.createdByName ? ` (${e(order.createdByName)})` : ""}`] : []),
     `Оплата: ${PAYMENT_METHOD_LABELS[order.paymentMethod]}`,
   ];
@@ -261,7 +267,8 @@ function adminEmail(order: OrderForNotification, headline = "Новый зака
   return { subject: `${headline} № ${orderNumber(order)}`, html, text };
 }
 
-export async function notifyNewOrder(order: OrderForNotification): Promise<void> {
+export async function notifyNewOrder(rawOrder: OrderForNotification): Promise<void> {
+  const order = { ...rawOrder, locationLabel: (await receiptLocation(rawOrder.locationId))?.name ?? null };
   const to = await recipients("new");
   const headline =
     order.source === "SITE"
@@ -310,12 +317,15 @@ export async function notifyOrderEdited(order: OrderForNotification, editor: str
 
 /** «Пора закупить»: остатки ниже минимума — общий чат и подписанные сотрудники */
 export async function notifyLowStock(
-  items: { name: string; unit: StockUnitCode; quantity: number; minQuantity: number }[]
+  items: { name: string; unit: StockUnitCode; quantity: number; minQuantity: number }[],
+  where: { warehouseId?: string; warehouseName?: string } = {}
 ): Promise<void> {
   if (items.length === 0) return;
   const e = escapeHtml;
   const lines = items.map((i) => `• ${e(i.name)}: осталось ${formatQty(i.quantity, i.unit)} (минимум ${formatQty(i.minQuantity, i.unit)})`);
-  const text = ["<b>⚠️ Пора закупить</b>", ...lines, "", `${getSiteUrl()}/admin/stock?tab=buy`].join("\n");
+  const title = where.warehouseName ? `<b>⚠️ Пора закупить — ${e(where.warehouseName)}</b>` : "<b>⚠️ Пора закупить</b>";
+  const link = `${getSiteUrl()}/admin/stock?tab=buy${where.warehouseId ? `&wh=${encodeURIComponent(where.warehouseId)}` : ""}`;
+  const text = [title, ...lines, "", link].join("\n");
   const to = await recipients("lowStock");
   try {
     await sendTelegramMessage(text, to.chats);
@@ -330,7 +340,7 @@ export async function notifyLowStock(
     try {
       await getEmailProvider().send({
         to: email,
-        subject: `Пора закупить: ${items.map((i) => i.name).join(", ")}`.slice(0, 150),
+        subject: `Пора закупить${where.warehouseName ? ` (${where.warehouseName})` : ""}: ${items.map((i) => i.name).join(", ")}`.slice(0, 150),
         text: plain,
         html: `<pre style="font-family: Arial, sans-serif; white-space: pre-wrap;">${text}</pre>`,
       });

@@ -3,27 +3,33 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/format";
 import { parseVariants } from "@/lib/variants";
-import { productAvailability, type ProductAvailability } from "@/lib/stock-calc";
+import { mergeAvailability, productAvailability, type ProductAvailability } from "@/lib/stock-calc";
+import { siteWarehouseIds, stockByWarehouse } from "@/lib/warehouses";
 
 /**
  * Какие товары показывать на сайте с учётом склада (lib/stock-calc.ts →
  * productAvailability). Считается один раз на запрос.
  */
-export const getSiteAvailability = cache(async (): Promise<Map<string, ProductAvailability>> => {
+/**
+ * Видимость товаров на сайте без кеша: по каждому складу, обслуживающему
+ * заведения, и объединённо (товар виден, если его можно приготовить хоть где-то).
+ */
+export async function computeSiteAvailability(): Promise<Map<string, ProductAvailability>> {
+  const warehouseIds = await siteWarehouseIds();
   const [products, lines, stock] = await Promise.all([
     prisma.product.findMany({
       where: { isActive: true, showOnSite: true },
       select: { id: true, forceShowOnSite: true, variants: true },
     }),
     prisma.recipeLine.findMany({ select: { productId: true, variantKey: true, stockItemId: true, quantity: true } }),
-    prisma.stockItem.findMany({ select: { id: true, quantity: true } }),
+    stockByWarehouse(warehouseIds),
   ]);
-  return productAvailability(
-    products.map((p) => ({ id: p.id, forceShow: p.forceShowOnSite, variantKeys: parseVariants(p.variants).map((v) => v.key) })),
-    lines.map((l) => ({ ...l, quantity: toNumber(l.quantity) })),
-    new Map(stock.map((s) => [s.id, toNumber(s.quantity)]))
-  );
-});
+  const input = products.map((p) => ({ id: p.id, forceShow: p.forceShowOnSite, variantKeys: parseVariants(p.variants).map((v) => v.key) }));
+  const recipe = lines.map((l) => ({ ...l, quantity: toNumber(l.quantity) }));
+  return mergeAvailability(warehouseIds.map((id) => productAvailability(input, recipe, stock.get(id) ?? new Map())));
+}
+
+export const getSiteAvailability = cache(computeSiteAvailability);
 
 /** Товары, скрытые с сайта из-за склада */
 export async function getStockHiddenProductIds(): Promise<string[]> {

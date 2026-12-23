@@ -26,7 +26,7 @@ function Field({ label, children, hint }: { label: string; children: React.React
 }
 
 /** Форма выгрузки: собирает адрес /api/export/… и скачивает файл */
-export function ExportForm({ defaultFrom, defaultTo }: { defaultFrom: string; defaultTo: string }) {
+export function ExportForm({ defaultFrom, defaultTo, warehouses = [] }: { defaultFrom: string; defaultTo: string; warehouses?: { id: string; name: string }[] }) {
   const tt = useAdminT();
   const [dataset, setDataset] = React.useState("sales");
   const [from, setFrom] = React.useState(defaultFrom);
@@ -35,8 +35,9 @@ export function ExportForm({ defaultFrom, defaultTo }: { defaultFrom: string; de
   const [sep, setSep] = React.useState("semicolon");
   const [enc, setEnc] = React.useState("utf8");
   const [format, setFormat] = React.useState("csv");
+  const [wh, setWh] = React.useState("");
 
-  const query = new URLSearchParams({ from, to, status, format, ...(format === "csv" ? { sep, enc } : {}) });
+  const query = new URLSearchParams({ from, to, status, format, ...(format === "csv" ? { sep, enc } : {}), ...(wh ? { wh } : {}) });
   const url = `/api/export/${dataset}?${query}`;
   const info = DATASETS.find((d) => d[0] === dataset);
 
@@ -66,6 +67,21 @@ export function ExportForm({ defaultFrom, defaultTo }: { defaultFrom: string; de
           <NativeSelect value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="active">{tt("Все, кроме отменённых")}</option>
             <option value="completed">{tt("Только выполненные")}</option>
+          </NativeSelect>
+        </Field>
+      )}
+      {warehouses.length > 1 && (
+        <Field
+          label={tt("Склад")}
+          hint={tt("Продажи и заказы — заказы заведений этого склада; расход, движения и остатки — этого склада. В файле есть колонка «Склад» / «Заведение».")}
+        >
+          <NativeSelect value={wh} onChange={(e) => setWh(e.target.value)}>
+            <option value="">{tt("Все склады")}</option>
+            {warehouses.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+              </option>
+            ))}
           </NativeSelect>
         </Field>
       )}

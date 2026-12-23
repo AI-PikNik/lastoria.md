@@ -28,6 +28,33 @@ export interface ExportQuery {
   to: Date;
   /** completed — только выполненные; active — все, кроме отменённых */
   status: "completed" | "active";
+  /** Только этот склад (и заказы его заведений); пусто — все склады */
+  warehouseId?: string | null;
+}
+
+/** Склады: id → название; основной склад */
+async function warehouseNames() {
+  const list = await prisma.warehouse.findMany({ select: { id: true, name: true, isDefault: true } });
+  return { names: new Map(list.map((w) => [w.id, w.name])), defaultId: list.find((w) => w.isDefault)?.id ?? list[0]?.id ?? null };
+}
+
+/** Условие на заказы склада: заказы его заведений (и заказы без заведения — для основного склада) */
+async function orderWarehouseWhere(q: ExportQuery) {
+  if (!q.warehouseId) return {};
+  const [{ defaultId }, locations] = await Promise.all([
+    warehouseNames(),
+    prisma.location.findMany({ where: { warehouseId: q.warehouseId }, select: { id: true } }),
+  ]);
+  const ids = locations.map((l) => l.id);
+  return q.warehouseId === defaultId
+    ? { OR: [{ locationId: { in: ids } }, { locationId: null }, { location: { warehouseId: null } }] }
+    : { locationId: { in: ids } };
+}
+
+/** Название заведения на русском (или румынском) */
+function locationName(name: unknown): string {
+  const n = (name ?? {}) as Record<string, string>;
+  return n.ru || n.ro || "";
 }
 
 /** Период по Кишинёву: from и to — YYYY-MM-DD включительно (по умолчанию — с 1-го числа по сегодня); до 366 дней */
@@ -72,7 +99,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 /** Продажи по товарам: сколько продано и на какую сумму (скидки — отдельно) */
 async function sales(q: ExportQuery): Promise<ExportTable> {
   const items = await prisma.orderItem.findMany({
-    where: { order: { createdAt: { gte: q.from, lt: q.to }, status: statusWhere(q.status) } },
+    where: { order: { createdAt: { gte: q.from, lt: q.to }, status: statusWhere(q.status), ...(await orderWarehouseWhere(q)) } },
     select: { productId: true, nameSnapshot: true, variantSnapshot: true, isSlice: true, qty: true, unitPrice: true, lineTotal: true },
   });
   const names = await productNames([...new Set(items.map((i) => i.productId).filter((id): id is string => !!id))]);
@@ -100,9 +127,9 @@ async function sales(q: ExportQuery): Promise<ExportTable> {
 /** Заказы построчно: каждая позиция — строка, доставка — отдельной строкой «Доставка» */
 async function orders(q: ExportQuery): Promise<ExportTable> {
   const list = await prisma.order.findMany({
-    where: { createdAt: { gte: q.from, lt: q.to }, status: statusWhere(q.status) },
+    where: { createdAt: { gte: q.from, lt: q.to }, status: statusWhere(q.status), ...(await orderWarehouseWhere(q)) },
     orderBy: { createdAt: "asc" },
-    include: { items: true },
+    include: { items: true, location: { select: { name: true } } },
   });
   const names = await productNames([...new Set(list.flatMap((o) => o.items.map((i) => i.productId)).filter((id): id is string => !!id))]);
   const rows: CsvCell[][] = [];
@@ -129,15 +156,16 @@ async function orders(q: ExportQuery): Promise<ExportTable> {
         round2(gross - toNumber(item.lineTotal)),
         toNumber(item.lineTotal),
         toNumber(order.total),
+        locationName(order.location?.name),
       ]);
     }
     if (toNumber(order.deliveryFee) > 0) {
-      rows.push([...base, "DELIVERY", "Доставка", order.deliveryZoneName ?? "", "усл", 1, toNumber(order.deliveryFee), 0, toNumber(order.deliveryFee), toNumber(order.total)]);
+      rows.push([...base, "DELIVERY", "Доставка", order.deliveryZoneName ?? "", "усл", 1, toNumber(order.deliveryFee), 0, toNumber(order.deliveryFee), toNumber(order.total), locationName(order.location?.name)]);
     }
   }
   return {
-    header: ["Дата", "Номер заказа", "Статус", "Источник", "Получение", "Оплата", "Код", "Товар", "Вариант", "Ед.", "Количество", "Цена", "Скидка", "Сумма", "Итого заказа"],
-    keys: ["date", "order", "status", "source", "fulfillment", "payment", "code", "name", "variant", "unit", "qty", "price", "discount", "total", "orderTotal"],
+    header: ["Дата", "Номер заказа", "Статус", "Источник", "Получение", "Оплата", "Код", "Товар", "Вариант", "Ед.", "Количество", "Цена", "Скидка", "Сумма", "Итого заказа", "Заведение"],
+    keys: ["date", "order", "status", "source", "fulfillment", "payment", "code", "name", "variant", "unit", "qty", "price", "discount", "total", "orderTotal", "location"],
     rows,
   };
 }
@@ -149,23 +177,39 @@ async function orders(q: ExportQuery): Promise<ExportTable> {
  */
 async function consumption(q: ExportQuery): Promise<ExportTable> {
   const moves = await prisma.stockMovement.groupBy({
-    by: ["stockItemId", "type"],
-    where: { createdAt: { gte: q.from, lt: q.to }, type: { in: ["ORDER", "ORDER_RETURN", "WRITE_OFF"] } },
+    by: ["warehouseId", "stockItemId", "type"],
+    where: {
+      createdAt: { gte: q.from, lt: q.to },
+      type: { in: ["ORDER", "ORDER_RETURN", "WRITE_OFF"] },
+      ...(q.warehouseId ? { warehouseId: q.warehouseId } : {}),
+    },
     _sum: { delta: true },
   });
-  const items = await prisma.stockItem.findMany({ where: { id: { in: [...new Set(moves.map((m) => m.stockItemId))] } } });
-  const sum = (id: string, types: string[]) =>
-    -moves.filter((m) => m.stockItemId === id && types.includes(m.type)).reduce((s, m) => s + toNumber(m._sum.delta ?? 0), 0);
-  const rows = items
-    .sort((a, b) => (a.section ?? "").localeCompare(b.section ?? "", "ru") || a.name.localeCompare(b.name, "ru"))
-    .map((i) => {
-      const byOrders = Math.round(sum(i.id, ["ORDER", "ORDER_RETURN"]) * 1000) / 1000;
-      const writeOff = Math.round(sum(i.id, ["WRITE_OFF"]) * 1000) / 1000;
-      return [i.externalCode ?? "", i.name, i.section ?? "", UNIT_LABELS[i.unit], byOrders, writeOff, Math.round((byOrders + writeOff) * 1000) / 1000];
+  const [items, { names }] = await Promise.all([
+    prisma.stockItem.findMany({ where: { id: { in: [...new Set(moves.map((m) => m.stockItemId))] } } }),
+    warehouseNames(),
+  ]);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const sum = (wh: string, id: string, types: string[]) =>
+    -moves.filter((m) => m.warehouseId === wh && m.stockItemId === id && types.includes(m.type)).reduce((s, m) => s + toNumber(m._sum.delta ?? 0), 0);
+  // Строка — позиция на складе: расход каждой пиццерии виден отдельно
+  const pairs = [...new Set(moves.map((m) => `${m.warehouseId}|${m.stockItemId}`))].map((k) => k.split("|") as [string, string]);
+  const rows = pairs
+    .filter(([, id]) => byId.has(id))
+    .sort(([wa, a], [wb, b]) => {
+      const ia = byId.get(a)!;
+      const ib = byId.get(b)!;
+      return (names.get(wa) ?? "").localeCompare(names.get(wb) ?? "", "ru") || (ia.section ?? "").localeCompare(ib.section ?? "", "ru") || ia.name.localeCompare(ib.name, "ru");
+    })
+    .map(([wh, id]) => {
+      const i = byId.get(id)!;
+      const byOrders = Math.round(sum(wh, id, ["ORDER", "ORDER_RETURN"]) * 1000) / 1000;
+      const writeOff = Math.round(sum(wh, id, ["WRITE_OFF"]) * 1000) / 1000;
+      return [i.externalCode ?? "", i.name, i.section ?? "", UNIT_LABELS[i.unit], byOrders, writeOff, Math.round((byOrders + writeOff) * 1000) / 1000, names.get(wh) ?? ""];
     });
   return {
-    header: ["Код", "Позиция", "Раздел", "Ед.", "Расход по заказам", "Списание", "Всего расход"],
-    keys: ["code", "name", "section", "unit", "orders", "writeOff", "total"],
+    header: ["Код", "Позиция", "Раздел", "Ед.", "Расход по заказам", "Списание", "Всего расход", "Склад"],
+    keys: ["code", "name", "section", "unit", "orders", "writeOff", "total", "warehouse"],
     rows,
   };
 }
@@ -176,17 +220,19 @@ const MOVE_LABELS: Record<string, string> = {
   INVENTORY: "Инвентаризация",
   ORDER: "Расход по заказу",
   ORDER_RETURN: "Возврат по заказу",
+  TRANSFER_OUT: "Перемещение на другой склад",
+  TRANSFER_IN: "Перемещение с другого склада",
 };
 
 async function movements(q: ExportQuery): Promise<ExportTable> {
   const list = await prisma.stockMovement.findMany({
-    where: { createdAt: { gte: q.from, lt: q.to } },
+    where: { createdAt: { gte: q.from, lt: q.to }, ...(q.warehouseId ? { warehouseId: q.warehouseId } : {}) },
     orderBy: { createdAt: "asc" },
-    include: { stockItem: { select: { name: true, unit: true, externalCode: true } } },
+    include: { stockItem: { select: { name: true, unit: true, externalCode: true } }, warehouse: { select: { name: true } } },
   });
   return {
-    header: ["Дата", "Код", "Позиция", "Ед.", "Операция", "Изменение", "Остаток после", "Поставщик", "Кто", "Комментарий", "Номер заказа"],
-    keys: ["date", "code", "name", "unit", "type", "delta", "balance", "supplier", "user", "comment", "order"],
+    header: ["Дата", "Код", "Позиция", "Ед.", "Операция", "Изменение", "Остаток после", "Поставщик", "Кто", "Комментарий", "Номер заказа", "Склад"],
+    keys: ["date", "code", "name", "unit", "type", "delta", "balance", "supplier", "user", "comment", "order", "warehouse"],
     rows: list.map((m) => [
       exportDateTime(m.createdAt),
       m.stockItem.externalCode ?? "",
@@ -199,24 +245,40 @@ async function movements(q: ExportQuery): Promise<ExportTable> {
       m.userName ?? "",
       m.comment ?? "",
       m.orderId ? m.orderId.slice(-8).toUpperCase() : "",
+      m.warehouse.name,
     ]),
   };
 }
 
-async function stock(): Promise<ExportTable> {
-  const items = await prisma.stockItem.findMany({ orderBy: [{ section: "asc" }, { name: "asc" }] });
+async function stock(q: ExportQuery): Promise<ExportTable> {
+  const [items, warehouses] = await Promise.all([
+    prisma.stockItem.findMany({ orderBy: [{ section: "asc" }, { name: "asc" }], include: { balances: true } }),
+    prisma.warehouse.findMany({
+      where: q.warehouseId ? { id: q.warehouseId } : {},
+      orderBy: [{ isDefault: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
+    }),
+  ]);
+  // Строка — позиция на складе (у каждого склада свой остаток и минимум)
+  const rows: CsvCell[][] = [];
+  for (const w of warehouses) {
+    for (const i of items) {
+      const b = i.balances.find((x) => x.warehouseId === w.id);
+      rows.push([
+        i.externalCode ?? "",
+        i.name,
+        i.section ?? "",
+        UNIT_LABELS[i.unit],
+        toNumber(b?.quantity ?? 0),
+        b?.minQuantity != null ? toNumber(b.minQuantity) : null,
+        i.isActive ? "да" : "нет",
+        w.name,
+      ]);
+    }
+  }
   return {
-    header: ["Код", "Позиция", "Раздел", "Ед.", "Остаток", "Минимум", "Используется"],
-    keys: ["code", "name", "section", "unit", "quantity", "minQuantity", "active"],
-    rows: items.map((i) => [
-      i.externalCode ?? "",
-      i.name,
-      i.section ?? "",
-      UNIT_LABELS[i.unit],
-      toNumber(i.quantity),
-      i.minQuantity != null ? toNumber(i.minQuantity) : null,
-      i.isActive ? "да" : "нет",
-    ]),
+    header: ["Код", "Позиция", "Раздел", "Ед.", "Остаток", "Минимум", "Используется", "Склад"],
+    keys: ["code", "name", "section", "unit", "quantity", "minQuantity", "active", "warehouse"],
+    rows,
   };
 }
 
@@ -231,7 +293,7 @@ export async function buildExport(dataset: ExportDataset, q: ExportQuery): Promi
     case "movements":
       return movements(q);
     case "stock":
-      return stock();
+      return stock(q);
   }
 }
 

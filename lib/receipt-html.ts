@@ -45,6 +45,8 @@ export interface ReceiptData {
   printedAt: Date;
   /** Адрес страницы заказа для QR на копии клиента */
   trackUrl: string;
+  /** Заведение заказа (когда заведений несколько) */
+  location?: { name: string; address: string } | null;
 }
 
 function escapeHtml(value: string): string {
@@ -135,7 +137,13 @@ export function receiptBodyHtml(data: ReceiptData, mode: ReceiptMode, copy: Rece
   const out: string[] = [];
 
   out.push(`<p class="copy">${copy === "client" ? "КОПИЯ КЛИЕНТА" : "КУХНЯ"}</p>`);
-  out.push(`<h1>${e(data.restaurantName)}</h1>`, `<p class="c">${e(data.restaurantPhone)}</p>`, "<hr>");
+  out.push(`<h1>${e(data.restaurantName)}</h1>`, `<p class="c">${e(data.restaurantPhone)}</p>`);
+  if (data.location) {
+    // Самовывоз: покупателю нужен адрес точки; кухне — какое заведение готовит
+    const showAddress = order.fulfillment === "PICKUP" && data.location.address && data.location.address !== data.location.name;
+    out.push(`<p class="c"><b>${e(data.location.name)}</b>${showAddress ? `<br>${e(data.location.address)}` : ""}</p>`);
+  }
+  out.push("<hr>");
   out.push(`<p class="big">№ ${e(data.number)}</p>`, `<p class="c">${e(formatDateTime(order.createdAt))}</p>`);
   out.push(`<p class="c"><b>${e(place)}</b>${order.source !== "SITE" ? ` · ${e(ORDER_SOURCE_LABELS[order.source])}` : ""}</p>`, "<hr>");
   out.push(`<p><b>${e(order.customerName)}</b>${isPlaceholderPhone(order.phone) ? "" : `<br>${e(order.phone)}`}</p>`);

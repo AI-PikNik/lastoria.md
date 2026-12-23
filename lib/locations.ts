@@ -40,3 +40,27 @@ export async function getPublicLocations(locale: AppLocale): Promise<PublicLocat
     images: l.images.map((img) => ({ id: img.id, url: img.url, caption: pickLocalized(img.caption, locale) })),
   }));
 }
+
+export interface PickupPoint {
+  id: string;
+  name: string;
+  address: string;
+}
+
+/** Точки самовывоза: работающие заведения с включённым «Точка самовывоза» */
+export async function getPickupPoints(locale: AppLocale): Promise<PickupPoint[]> {
+  return (await loadLocations())
+    .filter((l) => l.pickupEnabled)
+    .map((l) => ({ id: l.id, name: pickLocalized(l.name, locale) || l.address, address: l.address }));
+}
+
+/** Заведение заказа для чека — только если заведений больше одного (иначе и так понятно) */
+export async function receiptLocation(locationId: string | null): Promise<{ name: string; address: string } | null> {
+  if (!locationId) return null;
+  const [count, row] = await Promise.all([
+    prisma.location.count(),
+    prisma.location.findUnique({ where: { id: locationId }, select: { name: true, address: true } }),
+  ]);
+  if (count < 2 || !row) return null;
+  return { name: pickLocalized(row.name, "ru") || row.address, address: row.address };
+}

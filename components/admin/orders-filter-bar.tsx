@@ -28,9 +28,12 @@ const ALL = "__all__";
 export function OrdersFilterBar({
   categories,
   promos,
+  locations = [],
 }: {
   categories: Category[];
   promos: Promo[];
+  /** Заведения — фильтр виден, если их больше одного */
+  locations?: { id: string; name: string }[];
 }) {
   const tt = useAdminT();
   const router = useRouter();
@@ -44,6 +47,7 @@ export function OrdersFilterBar({
   const [productType, setProductType] = React.useState(searchParams.get("productType") ?? ALL);
   const [categoryId, setCategoryId] = React.useState(searchParams.get("categoryId") ?? ALL);
   const [promoId, setPromoId] = React.useState(searchParams.get("promoId") ?? ALL);
+  const [locationId, setLocationId] = React.useState(searchParams.get("locationId") ?? ALL);
 
   const apply = () => {
     const params = new URLSearchParams(searchParams.toString());
@@ -58,6 +62,7 @@ export function OrdersFilterBar({
     set("productType", productType);
     set("categoryId", categoryId);
     set("promoId", promoId);
+    set("locationId", locationId);
     router.push(`${pathname}?${params.toString()}`);
   };
 
@@ -69,8 +74,9 @@ export function OrdersFilterBar({
     setProductType(ALL);
     setCategoryId(ALL);
     setPromoId(ALL);
+    setLocationId(ALL);
     const params = new URLSearchParams(searchParams.toString());
-    ["q", "dateFrom", "dateTo", "fulfillment", "productType", "categoryId", "promoId"].forEach(
+    ["q", "dateFrom", "dateTo", "fulfillment", "productType", "categoryId", "promoId", "locationId"].forEach(
       (k) => params.delete(k)
     );
     router.push(`${pathname}?${params.toString()}`);
@@ -125,6 +131,18 @@ export function OrdersFilterBar({
           ))}
         </SelectContent>
       </Select>
+
+      {locations.length > 0 && (
+        <Select value={locationId} onValueChange={setLocationId}>
+          <SelectTrigger><SelectValue placeholder={tt("Заведение")} /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>{tt("Все заведения")}</SelectItem>
+            {locations.map((l) => (
+              <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
 
       <div className="col-span-2 flex gap-2 lg:col-span-7">
         <Button size="sm" onClick={apply}>{tt("Применить фильтры")}</Button>

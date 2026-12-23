@@ -246,3 +246,28 @@ export function productAvailability(
   }
   return result;
 }
+
+/**
+ * Видимость на сайте при нескольких складах: товар виден, если его можно
+ * приготовить хотя бы на одном складе; вариант недоступен, только если его нельзя
+ * приготовить ни на одном складе, где товар есть.
+ */
+export function mergeAvailability(perWarehouse: Map<string, ProductAvailability>[]): Map<string, ProductAvailability> {
+  if (perWarehouse.length === 1) return perWarehouse[0];
+  const result = new Map<string, ProductAvailability>();
+  const ids = new Set(perWarehouse.flatMap((m) => [...m.keys()]));
+  for (const id of ids) {
+    const all = perWarehouse.map((m) => m.get(id)).filter((a): a is ProductAvailability => !!a);
+    const visible = all.filter((a) => a.visible);
+    if (visible.length === 0) {
+      result.set(id, all[0]);
+      continue;
+    }
+    // Вариант недоступен везде, где товар виден
+    const unavailable = visible
+      .map((a) => new Set(a.unavailableVariants))
+      .reduce((acc, set) => new Set([...acc].filter((k) => set.has(k))));
+    result.set(id, { visible: true, reason: null, unavailableVariants: [...unavailable], missingStockItemIds: [] });
+  }
+  return result;
+}

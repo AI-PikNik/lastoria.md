@@ -65,7 +65,11 @@ export async function saveZone(id: string | null, raw: unknown): Promise<ActionR
     fee: parsed.data.fee,
     freeFrom: parsed.data.freeFrom ?? null,
     isActive: parsed.data.isActive,
+    ...(parsed.data.locationId !== undefined ? { locationId: parsed.data.locationId || null } : {}),
   };
+  if (data.locationId && !(await prisma.location.findUnique({ where: { id: data.locationId }, select: { id: true } }))) {
+    return { ok: false, error: "Заведение не найдено — обновите страницу" };
+  }
   if (id) {
     await prisma.deliveryZone.update({ where: { id }, data });
   } else {

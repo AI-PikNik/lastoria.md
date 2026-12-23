@@ -265,6 +265,8 @@ export const deliveryZoneSchema = z
     fee: z.coerce.number().min(0, "Стоимость не может быть отрицательной"),
     freeFrom: z.coerce.number().positive().nullable().optional(),
     isActive: z.boolean().default(true),
+    /** Заведение, которое доставляет в район: "" — основное, не передано — не менять */
+    locationId: z.string().trim().max(100).optional(),
   })
   .refine((d) => hasAnyValue(d.names), { message: "Укажите название района", path: ["names"] });
 
@@ -370,6 +372,8 @@ export const checkoutSchema = refineAddress(
     email: z.string().trim().email("validation.emailInvalid").optional().or(z.literal("")),
     fulfillment: fulfillmentSchema,
     zoneId: z.string().max(100).optional().or(z.literal("")),
+    /** Заведение: точка самовывоза (сайт) или «Заведение» в «Новом заказе» */
+    locationId: z.string().max(100).optional().or(z.literal("")),
     ...addressPartsShape,
     comment: z.string().trim().max(1000).optional().or(z.literal("")),
     paymentMethod: paymentMethodSchema.default("CASH"),
@@ -517,6 +521,7 @@ export const locationSchema = z
       .transform((v) => v || null)
       .refine((v) => !v || /^https?:\/\//.test(v), "Ссылка должна начинаться с https://"),
     isActive: z.boolean().default(true),
+    pickupEnabled: z.boolean().default(true),
   })
   .refine((d) => hasAnyValue(d.name), { message: "Укажите название заведения", path: ["name"] });
 
@@ -542,6 +547,8 @@ export const staffOrderSchema = refineAddress(
     phone: z.string().trim().max(30).optional().or(z.literal("")),
     fulfillment: fulfillmentSchema,
     zoneId: z.string().max(100).optional().or(z.literal("")),
+    /** Заведение: точка самовывоза (сайт) или «Заведение» в «Новом заказе» */
+    locationId: z.string().max(100).optional().or(z.literal("")),
     /** Пусто — по тарифу района */
     deliveryFee: z.coerce.number().min(0).max(100000).nullable().optional(),
     ...addressPartsShape,

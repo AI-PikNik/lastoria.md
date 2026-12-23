@@ -3,9 +3,9 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ClipboardCheck, History, Loader2, Minus, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowRightLeft, ClipboardCheck, History, Loader2, Minus, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { adjustStockItem, deleteStockItem, renameStockSection, saveStockItem } from "@/lib/actions/stock";
+import { adjustStockItem, deleteStockItem, renameStockSection, saveStockItem, transferStockItem } from "@/lib/actions/stock";
 import { formatQty, STOCK_UNITS, suggestStockNames, UNIT_LABELS, type StockUnitCode } from "@/lib/stock-calc";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +50,8 @@ export function StockManager({
   lastSupplier = {},
   approvalTypes = [],
   responsibleNames = [],
+  warehouseId,
+  warehouses = [],
 }: {
   items: StockRow[];
   isAdmin: boolean;
@@ -62,10 +64,17 @@ export function StockManager({
   /** Операции, которые у этого сотрудника идут на подтверждение ответственному */
   approvalTypes?: ("RECEIPT" | "WRITE_OFF" | "INVENTORY")[];
   responsibleNames?: string[];
+  /** Склад, остатки которого показаны (операции — на нём) */
+  warehouseId: string;
+  /** Все склады — для перемещения */
+  warehouses?: { id: string; name: string; isActive: boolean }[];
 }) {
   const tt = useAdminT();
   const router = useRouter();
   const [adjust, setAdjust] = React.useState<Adjust | null>(null);
+  const [transfer, setTransfer] = React.useState<StockRow | null>(null);
+  const targets = warehouses.filter((w) => w.isActive && w.id !== warehouseId);
+  const multi = warehouses.length > 1;
   const [editing, setEditing] = React.useState<StockRow | "new" | null>(null);
   const [query, setQuery] = React.useState("");
   const [showHidden, setShowHidden] = React.useState(false);
@@ -137,7 +146,12 @@ export function StockManager({
                     <Button size="sm" variant="outline" onClick={() => setAdjust({ item, type: "INVENTORY" })} title={tt("Инвентаризация")}>
                       <ClipboardCheck /> {tt("Факт")}
                     </Button>
-                    <Link href={`/admin/stock?tab=journal&item=${item.id}`} className="inline-flex h-9 items-center rounded-md px-2 text-muted-foreground hover:bg-surface" title={tt("Журнал позиции")} aria-label={tt("Журнал позиции")}>
+                    {targets.length > 0 && (
+                      <Button size="sm" variant="outline" onClick={() => setTransfer(item)} title={tt("Переместить на другой склад")}>
+                        <ArrowRightLeft /> {tt("Переместить")}
+                      </Button>
+                    )}
+                    <Link href={`/admin/stock?tab=journal&wh=${warehouseId}&item=${item.id}`} className="inline-flex h-9 items-center rounded-md px-2 text-muted-foreground hover:bg-surface" title={tt("Журнал позиции")} aria-label={tt("Журнал позиции")}>
                       <History className="size-4" />
                     </Link>
                     {isAdmin && (
@@ -191,6 +205,7 @@ export function StockManager({
             <AdjustForm
               key={`${adjust.item.id}-${adjust.type}`}
               adjust={adjust}
+              warehouseId={warehouseId}
               suppliers={suppliers}
               defaultSupplier={lastSupplier[adjust.item.id] ?? ""}
               needsApproval={approvalTypes.includes(adjust.type)}
@@ -204,11 +219,31 @@ export function StockManager({
         </DialogContent>
       </Dialog>
 
+      <Dialog open={transfer !== null} onOpenChange={(open) => !open && setTransfer(null)}>
+        <DialogContent className="max-w-md">
+          {transfer && (
+            <TransferForm
+              key={transfer.id}
+              item={transfer}
+              from={warehouseId}
+              fromName={warehouses.find((w) => w.id === warehouseId)?.name ?? ""}
+              targets={targets}
+              onDone={() => {
+                setTransfer(null);
+                router.refresh();
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-w-lg">
           {editing !== null && (
             <ItemForm
               item={editing === "new" ? null : editing}
+              warehouseId={warehouseId}
+              multiWarehouse={multi}
               sections={sections}
               items={items}
               catalogNames={catalogNames}
@@ -228,8 +263,83 @@ export function StockManager({
   );
 }
 
+/** Перемещение позиции на другой склад */
+function TransferForm({
+  item,
+  from,
+  fromName,
+  targets,
+  onDone,
+}: {
+  item: StockRow;
+  from: string;
+  fromName: string;
+  targets: { id: string; name: string }[];
+  onDone: () => void;
+}) {
+  const tt = useAdminT();
+  const [to, setTo] = React.useState(targets[0]?.id ?? "");
+  const [amount, setAmount] = React.useState("");
+  const [comment, setComment] = React.useState("");
+  const [error, setError] = React.useState<string | null>(null);
+  const [pending, setPending] = React.useState(false);
+  const value = Number(amount.replace(",", "."));
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setPending(true);
+        const result = await transferStockItem(item.id, { from, to, amount, comment });
+        setPending(false);
+        if (!result.ok) {
+          setError(tt(result.fieldErrors?.amount ?? result.error ?? "Ошибка"));
+          return;
+        }
+        toast.success(tt("Перемещено: {0} {1}", { 0: formatQty(value, item.unit, tt), 1: item.name }));
+        onDone();
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>{tt("Перемещение на другой склад")}</DialogTitle>
+        <DialogDescription>
+          {item.name} {tt("· на складе «{0}»:", { 0: fromName })}{" "}{formatQty(item.quantity, item.unit, tt)}
+        </DialogDescription>
+      </DialogHeader>
+      <label className="block space-y-1 text-sm font-medium">
+        {tt("Куда")}
+        <NativeSelect value={to} onChange={(e) => setTo(e.target.value)}>
+          {targets.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.name}
+            </option>
+          ))}
+        </NativeSelect>
+      </label>
+      <label className="block space-y-1 text-sm font-medium">
+        {tt("Количество")}, {tt(UNIT_LABELS[item.unit])}
+        <Input autoFocus inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="h-12 text-lg" aria-invalid={!!error} />
+        {error && <span className="block text-xs text-destructive">{tt(error)}</span>}
+      </label>
+      <label className="block space-y-1 text-sm font-medium">
+        {tt("Комментарий")}{" "}{tt("(необязательно)")}
+        <Input value={comment} onChange={(e) => setComment(e.target.value)} />
+      </label>
+      {Number.isFinite(value) && value > 0 && (
+        <p className="text-sm">
+          {tt("Останется на «{0}»:", { 0: fromName })}{" "}<b className="tabular-nums">{formatQty(item.quantity - value, item.unit, tt)}</b>
+        </p>
+      )}
+      <Button type="submit" size="lg" className="w-full" disabled={pending || !to || !(value > 0)}>
+        {pending && <Loader2 className="animate-spin" />} {tt("Переместить")}
+      </Button>
+    </form>
+  );
+}
+
 function AdjustForm({
   adjust,
+  warehouseId,
   onDone,
   suppliers,
   defaultSupplier,
@@ -237,6 +347,7 @@ function AdjustForm({
   responsibleNames,
 }: {
   adjust: Adjust;
+  warehouseId: string;
   onDone: () => void;
   suppliers: string[];
   defaultSupplier: string;
@@ -261,7 +372,7 @@ function AdjustForm({
       onSubmit={async (e) => {
         e.preventDefault();
         setPending(true);
-        const result = await adjustStockItem(item.id, { type, amount, comment, supplier: type === "RECEIPT" ? supplier : "" });
+        const result = await adjustStockItem(item.id, { type, amount, comment, supplier: type === "RECEIPT" ? supplier : "" }, warehouseId);
         setPending(false);
         if (!result.ok) {
           setError(tt(result.fieldErrors?.amount ?? result.error ?? "Ошибка"));
@@ -310,6 +421,8 @@ function AdjustForm({
 
 function ItemForm({
   item,
+  warehouseId,
+  multiWarehouse,
   sections,
   items,
   catalogNames,
@@ -317,6 +430,8 @@ function ItemForm({
   onDone,
 }: {
   item: StockRow | null;
+  warehouseId: string;
+  multiWarehouse: boolean;
   sections: string[];
   items: StockRow[];
   catalogNames: string[];
@@ -348,7 +463,7 @@ function ItemForm({
       onSubmit={async (e) => {
         e.preventDefault();
         setPending(true);
-        const result = await saveStockItem(item?.id ?? null, v);
+        const result = await saveStockItem(item?.id ?? null, v, warehouseId);
         setPending(false);
         if (!result.ok) {
           setErrors(result.fieldErrors ?? {});
@@ -459,11 +574,13 @@ function ItemForm({
         <label className="block space-y-1 text-sm font-medium">
           {tt("Минимальный остаток")}
           <Input inputMode="decimal" value={v.minQuantity} onChange={(e) => set("minQuantity", e.target.value)} placeholder={tt("напр. 3")} aria-invalid={!!errors.minQuantity} />
-          <span className="block text-xs font-normal text-muted-foreground">{tt("Ниже — «Пора закупить»")}</span>
+          <span className="block text-xs font-normal text-muted-foreground">
+            {multiWarehouse ? tt("Для этого склада; ниже — «Пора закупить»") : tt("Ниже — «Пора закупить»")}
+          </span>
         </label>
         {!item && (
           <label className="block space-y-1 text-sm font-medium">
-            {tt("Сейчас на складе")}
+            {multiWarehouse ? tt("Сейчас на этом складе") : tt("Сейчас на складе")}
             <Input inputMode="decimal" value={v.initialQuantity} onChange={(e) => set("initialQuantity", e.target.value)} placeholder="0" />
           </label>
         )}

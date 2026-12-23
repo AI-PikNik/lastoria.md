@@ -202,7 +202,8 @@
     "floor": "Etaj",
     "intercom": "Interfon / cod",
     "optional": "opțional",
-    "streetPlaceholder": "str. Ștefan cel Mare"
+    "streetPlaceholder": "str. Ștefan cel Mare",
+    "pickupPoint": "De unde ridicați comanda"
   },
   "validation": {
     "nameRequired": "Indică numele",
@@ -222,7 +223,8 @@
     "priceChanged": "Suma comenzii s-a schimbat. Verificați totalul și trimiteți comanda din nou.",
     "promoLimit": "Oferta s-a încheiat chiar acum: toate locurile au fost ocupate. Verificați noul total.",
     "promoUsed": "Ați beneficiat deja de această ofertă cu acest număr de telefon. Verificați noul total.",
-    "closed": "Momentan nu primim comenzi pe site — vedeți programul mai sus."
+    "closed": "Momentan nu primim comenzi pe site — vedeți programul mai sus.",
+    "pickupRequired": "Alegeți punctul de ridicare"
   },
   "order": {
     "title": "Comanda nr. {number}",
@@ -250,7 +252,8 @@
       "CANCELLED": "Anulată"
     },
     "pageTitle": "Starea comenzii",
-    "slices": "buc."
+    "slices": "buc.",
+    "pickupPoint": "Punct de ridicare"
   },
   "ageGate": {
     "title": "Confirmarea vârstei 18+",

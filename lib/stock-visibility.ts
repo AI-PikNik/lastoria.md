@@ -1,8 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { toNumber } from "@/lib/format";
-import { parseVariants } from "@/lib/variants";
-import { productAvailability } from "@/lib/stock-calc";
+import { computeSiteAvailability } from "@/lib/site-availability";
 import { revalidatePublicSite } from "@/lib/admin-data";
 
 /**
@@ -12,17 +10,10 @@ import { revalidatePublicSite } from "@/lib/admin-data";
  */
 export async function refreshStockVisibility(): Promise<void> {
   try {
-    const [products, lines, stock, settings] = await Promise.all([
-      prisma.product.findMany({ where: { isActive: true, showOnSite: true }, select: { id: true, forceShowOnSite: true, variants: true } }),
-      prisma.recipeLine.findMany({ select: { productId: true, variantKey: true, stockItemId: true, quantity: true } }),
-      prisma.stockItem.findMany({ select: { id: true, quantity: true } }),
+    const [availability, settings] = await Promise.all([
+      computeSiteAvailability(),
       prisma.settings.findUnique({ where: { id: "main" }, select: { stockHiddenProducts: true } }),
     ]);
-    const availability = productAvailability(
-      products.map((p) => ({ id: p.id, forceShow: p.forceShowOnSite, variantKeys: parseVariants(p.variants).map((v) => v.key) })),
-      lines.map((l) => ({ ...l, quantity: toNumber(l.quantity) })),
-      new Map(stock.map((s) => [s.id, toNumber(s.quantity)]))
-    );
     const snapshot = [...availability]
       .flatMap(([id, a]) => (a.visible ? a.unavailableVariants.map((v) => `${id}:${v}`) : [id]))
       .sort();

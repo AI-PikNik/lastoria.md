@@ -42,6 +42,8 @@ export interface LocationRow {
   phone: string;
   mapUrl: string;
   isActive: boolean;
+  /** Точка самовывоза: покупатель может выбрать её при оформлении */
+  pickupEnabled: boolean;
   images: LocationImageRow[];
 }
 
@@ -298,6 +300,7 @@ function LocationForm({
     phone: location?.phone ?? "",
     mapUrl: location?.mapUrl ?? "",
     isActive: location?.isActive ?? true,
+    pickupEnabled: location?.pickupEnabled ?? true,
   });
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [pending, setPending] = React.useState(false);
@@ -337,6 +340,15 @@ function LocationForm({
       <label className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
         {tt("Показывать на странице «О нас»")}
         <Switch checked={v.isActive} onCheckedChange={(x) => set("isActive", x)} />
+      </label>
+      <label className="flex items-center justify-between gap-4 rounded-lg border border-border p-3 text-sm">
+        <span>
+          {tt("Точка самовывоза")}
+          <span className="block text-xs text-muted-foreground">
+            {tt("Если таких заведений несколько, покупатель при самовывозе выбирает, откуда заберёт заказ. Склад заведения — в «Склад → Склады».")}
+          </span>
+        </span>
+        <Switch checked={v.pickupEnabled} onCheckedChange={(x) => set("pickupEnabled", x)} />
       </label>
       <div className="flex justify-end">
         <Button

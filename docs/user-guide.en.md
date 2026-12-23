@@ -2,7 +2,7 @@
 
 A guide for the pizzeria owner and staff: how to work in the site's admin panel,
 what each section does and how to handle common tasks. It describes version
-**0.25**. The current version is shown at the bottom of the admin menu (`ver: …`);
+**0.26**. The current version is shown at the bottom of the admin menu (`ver: …`);
 click it to see the changelog.
 
 The admin panel can be switched to English (RU / EN in the header). The guide
@@ -36,6 +36,7 @@ one — useful when the admin panel is in Russian.
   - [4.4. Stock manager and approval requests](#44-stock-manager-and-approval-requests)
   - [4.5. To buy, portions left, journal](#45-to-buy-portions-left-journal)
   - [4.6. Products shown on the site only when in stock](#46-products-shown-on-the-site-only-when-in-stock)
+  - [4.7. Several warehouses and locations](#47-several-warehouses-and-locations)
 - [5. Promotions and discounts](#5-promotions-and-discounts)
   - [5.1. Discount type and scope](#51-discount-type-and-scope)
   - [5.2. Promo code and where the discount applies](#52-promo-code-and-where-the-discount-applies)
@@ -103,7 +104,7 @@ sign-in lasts as long as the administrator set (30 days by default) — see
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.25.3`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.26.0`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -380,6 +381,49 @@ products are sold as usual.
 The **«Показывать на сайте без учёта склада»** (show regardless of stock) switch in
 the product card always shows it — for example, until the recipe is filled in.
 
+With several warehouses, a product is hidden only if it can't be made in **any**
+warehouse (see [4.7](#47-several-warehouses-and-locations)).
+
+### 4.7. Several warehouses and locations
+
+If you run several pizzerias, each can have its own warehouse — or two pizzerias can
+share one.
+
+- **«Склад» → «Склады»** (Stock → Warehouses): the list of warehouses. «Добавить
+  склад» (add), rename (click the name), «Сделать основным» (make main), the
+  «работает» (active) switch. Only a warehouse without history can be deleted —
+  otherwise disable it.
+- **«Заведения и их склады»** (Locations and their warehouses, same tab): choose a
+  warehouse for each location. Choose the same warehouse for two locations and they
+  share the stock.
+- **The item list and recipes are shared.** Balances, minimums ("Time to buy"),
+  journal and requests are per warehouse. The warehouse switcher is at the top of
+  the Stock section; by default it opens the staff member's location warehouse.
+- **«Переместить»** (transfer) on an item moves a quantity to another warehouse.
+  Both journals show «Перемещение →» / «Перемещение ←». If write-offs need approval,
+  transfers are made by the person responsible for stock.
+- A new warehouse is empty: enter balances with «Факт» (actual) or transfer from
+  another warehouse.
+
+**Where an order is written off from.** An order writes off ingredients from **its
+location's** warehouse:
+
+| Order | Location |
+| --- | --- |
+| Site delivery | the zone's location: **Delivery →** zone → «Какое заведение доставляет» (which location delivers) |
+| Site pickup | the point the customer chose (the choice appears when there is more than one pickup point: **Locations →** «Точка самовывоза») |
+| Admin "New order" | the «Заведение» (location) field; defaults to the staff member's location, for delivery — the zone's location |
+
+- **Staff member's location** — **Staff →** the drop-down next to the person.
+- On the order page the location can be changed: for a confirmed order the
+  ingredients return to the previous warehouse and are written off from the new one.
+- The orders list has a «Заведение» filter; the location name is printed on the
+  receipt and included in the new-order notification (when there is more than one
+  location).
+- Orders without a location and locations without a warehouse use the **main
+  warehouse**. After updating to 0.26 all balances and the journal are in «Основной
+  склад» (main warehouse).
+
 ---
 
 ## 5. Promotions and discounts
@@ -639,7 +683,9 @@ on. Bots are not counted; at most 200 different addresses are recorded per day
 **delivery fee** and **"free from amount"** (optional); «Скрыть» / «Показать»
 (hide / show) buttons and zone order. The customer picks the city and zone at
 checkout and the fee is calculated automatically. The minimum order amount is in
-**Settings → Restaurant**.
+**Settings → Restaurant**. With several locations, each zone has **«Какое заведение
+доставляет»** (which location delivers) — ingredients are written off from its
+warehouse ([4.7](#47-several-warehouses-and-locations)).
 
 ## 8. Site texts and translations
 
@@ -727,6 +773,10 @@ rotate over the website.
   parameters are shown on the export page).
 - Codes for matching 1C catalogs: "SKU / 1C code" on products and "1C code" on stock
   items.
+- **Several warehouses**: the «Склад» (warehouse) field, or the `wh=…` parameter in
+  the exchange address. Sales and orders — orders of that warehouse's locations;
+  consumption, movements and balances — of that warehouse. Files have "Warehouse"
+  and "Location" columns.
 
 ![Export to 1C](images/admin-export.png)
 

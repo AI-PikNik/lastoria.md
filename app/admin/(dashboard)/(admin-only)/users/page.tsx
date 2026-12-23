@@ -10,6 +10,7 @@ import { chisinauToday } from "@/lib/promo-link";
 import { isOnline, isSessionPolicy, parseOverrides } from "@/lib/permissions";
 import { isSuperAdmin } from "@/lib/roles";
 import { RolePermissionsForm } from "@/components/admin/staff-access";
+import { pickLocalized } from "@/lib/i18n/translate";
 
 export const metadata = { title: "Сотрудники" };
 
@@ -35,14 +36,16 @@ export default async function AdminUsersPage() {
       lastSeenAt: true,
       sessionPolicy: true,
       permissions: true,
+      locationId: true,
     },
   });
   const dayStart = chisinauDayStart(chisinauToday()) ?? new Date();
-  const [roleDefaults, today, lastActions] = await Promise.all([
+  const [roleDefaults, today, lastActions, locationRows] = await Promise.all([
     getRoleDefaults(),
     prisma.auditLog.groupBy({ by: ["userId"], where: { userId: { not: null }, createdAt: { gte: dayStart } }, _count: { _all: true } }),
     // Последнее действие — без записей о входе
     prisma.auditLog.groupBy({ by: ["userId"], where: { userId: { not: null }, action: { notIn: ["login", "login_failed"] } }, _max: { createdAt: true } }),
+    prisma.location.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, address: true } }),
   ]);
   const stockAccess = new Map(await Promise.all(rows.map(async (u) => [u.id, (await accessOf(u, roleDefaults)).stock] as const)));
 
@@ -63,8 +66,10 @@ export default async function AdminUsersPage() {
         currentRole={me.role}
         telegramReady={telegramConfigured()}
         roleDefaults={roleDefaults}
-        users={users.map(({ telegramChatId, notifyEmail, notifyNewOrders, notifyCancelled, notifyLowStock, lastSeenAt, sessionPolicy, permissions, ...u }) => ({
+        locations={locationRows.map((l) => ({ id: l.id, name: pickLocalized(l.name, "ru") || l.address || l.id }))}
+        users={users.map(({ telegramChatId, notifyEmail, notifyNewOrders, notifyCancelled, notifyLowStock, lastSeenAt, sessionPolicy, permissions, locationId, ...u }) => ({
           ...u,
+          locationId: locationId ?? "",
           lastSeenAt: lastSeenAt?.toISOString() ?? null,
           online: isOnline(lastSeenAt),
           actionsToday: today.find((t) => t.userId === u.id)?._count._all ?? 0,

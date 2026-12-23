@@ -4,7 +4,8 @@ import { audit, auditName } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAnyModule, requireModule } from "@/lib/auth-guard";
-import { adjustStock, checkLowStock } from "@/lib/stock";
+import { adjustStock, checkLowStock, transferStock } from "@/lib/stock";
+import { defaultWarehouseId, getWarehouses } from "@/lib/warehouses";
 import { refreshStockVisibility } from "@/lib/stock-visibility";
 import { needsStockApproval, normalizeStockName, parseApprovalTypes, UNIT_LABELS, type ManualStockOp } from "@/lib/stock-calc";
 import { getStockPolicy } from "@/lib/stock-approval";
@@ -20,6 +21,29 @@ function done() {
   revalidatePath("/admin/stock");
 }
 
+/** Склад операции: существующий и работающий; не указан — основной */
+async function resolveWarehouse(id: unknown, { requireActive = true } = {}): Promise<{ id: string; name: string } | null> {
+  const list = await getWarehouses();
+  const wanted = typeof id === "string" && id ? id : await defaultWarehouseId();
+  const found = list.find((w) => w.id === wanted);
+  if (!found || (requireActive && !found.isActive)) return null;
+  return { id: found.id, name: found.name };
+}
+
+/** «· Склад X» для журнала, когда складов несколько */
+async function whereText(warehouseId: string): Promise<string> {
+  const list = await getWarehouses();
+  if (list.length < 2) return "";
+  const w = list.find((x) => x.id === warehouseId);
+  return w ? ` (${w.name})` : "";
+}
+
+/** Остаток позиции на складе */
+async function balanceOf(warehouseId: string, stockItemId: string): Promise<number> {
+  const row = await prisma.warehouseStock.findUnique({ where: { warehouseId_stockItemId: { warehouseId, stockItemId } }, select: { quantity: true } });
+  return toNumber(row?.quantity ?? 0);
+}
+
 /** Рецепт или позиция склада изменились — пересчитать, какие товары видны на сайте */
 async function doneWithSite() {
   done();
@@ -27,8 +51,10 @@ async function doneWithSite() {
 }
 
 /** Создать или изменить позицию склада (администратор) */
-export async function saveStockItem(id: string | null, raw: unknown): Promise<ActionResult> {
+export async function saveStockItem(id: string | null, raw: unknown, warehouse?: string): Promise<ActionResult> {
   const me = await requireModule("stock", "EDIT");
+  const wh = await resolveWarehouse(warehouse, { requireActive: false });
+  if (!wh) return { ok: false, error: "Склад не найден — обновите страницу" };
   const parsed = stockItemSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const d = parsed.data;
@@ -37,30 +63,38 @@ export async function saveStockItem(id: string | null, raw: unknown): Promise<Ac
   if (others.some((o) => normalizeStockName(o.name) === normalizeStockName(d.name))) {
     return { ok: false, error: "Такая позиция уже есть на складе", fieldErrors: { name: "Такая позиция уже есть — сделайте по ней приход" } };
   }
+  // Название, раздел, единица — общие для всех складов; минимум — у выбранного склада
   const data = {
     name: d.name,
     section: d.section || null,
     unit: d.unit,
-    minQuantity: d.minQuantity,
     isActive: d.isActive,
     note: d.note || null,
     externalCode: d.externalCode || null,
   };
+  const setMin = (stockItemId: string) =>
+    prisma.warehouseStock.upsert({
+      where: { warehouseId_stockItemId: { warehouseId: wh.id, stockItemId } },
+      create: { warehouseId: wh.id, stockItemId, minQuantity: d.minQuantity },
+      update: { minQuantity: d.minQuantity },
+    });
   if (id) {
     await prisma.stockItem.update({ where: { id }, data });
-    await checkLowStock([id]);
+    await setMin(id);
+    await checkLowStock(wh.id, [id]);
   } else {
     const item = await prisma.stockItem.create({ data });
+    await setMin(item.id);
     if (d.initialQuantity) {
       // Начальный остаток — это инвентаризация: у неответственного сотрудника он уходит на подтверждение
       if (needsStockApproval(await getStockPolicy(), me.id, "INVENTORY")) {
-        await createStockRequest(me, item.id, "INVENTORY", d.initialQuantity, "Начальный остаток", null);
+        await createStockRequest(me, wh.id, item.id, "INVENTORY", d.initialQuantity, "Начальный остаток", null);
       } else {
-        await adjustStock(item.id, "INVENTORY", d.initialQuantity, "Начальный остаток", me.name);
+        await adjustStock(wh.id, item.id, "INVENTORY", d.initialQuantity, "Начальный остаток", me.name);
       }
     }
   }
-  await audit(me, { section: "stock", action: id ? "update" : "create", summary: `${id ? "Изменена" : "Добавлена"} позиция склада «${d.name}»${!id && d.initialQuantity ? `, остаток ${d.initialQuantity}` : ""}${d.minQuantity != null ? `, минимум ${d.minQuantity}` : ""}`, entityId: id });
+  await audit(me, { section: "stock", action: id ? "update" : "create", summary: `${id ? "Изменена" : "Добавлена"} позиция склада «${d.name}»${!id && d.initialQuantity ? `, остаток ${d.initialQuantity}` : ""}${d.minQuantity != null ? `, минимум ${d.minQuantity}` : ""}${await whereText(wh.id)}`, entityId: id });
   await doneWithSite();
   return { ok: true };
 }
@@ -96,23 +130,26 @@ function opText(type: ManualStockOp, amount: number, unit?: keyof typeof UNIT_LA
  * назначен ответственный за склад, а сотрудник им не является, операции из
  * списка «требуют подтверждения» не проводятся сразу — создаётся заявка.
  */
-export async function adjustStockItem(id: string, raw: unknown): Promise<ActionResult & { pending?: boolean }> {
+export async function adjustStockItem(id: string, raw: unknown, warehouse?: string): Promise<ActionResult & { pending?: boolean }> {
   const staff = await requireModule("stock", "EDIT");
   const parsed = stockAdjustSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
   const { type, amount, comment, supplier } = parsed.data;
+  const wh = await resolveWarehouse(warehouse);
+  if (!wh) return { ok: false, error: "Склад не найден или выключен — обновите страницу" };
 
   if (needsStockApproval(await getStockPolicy(), staff.id, type)) {
-    return createStockRequest(staff, id, type, amount, comment || null, supplier || null);
+    return createStockRequest(staff, wh.id, id, type, amount, comment || null, supplier || null);
   }
 
-  const result = await adjustStock(id, type, amount, comment || null, staff.name, supplier || null);
+  const result = await adjustStock(wh.id, id, type, amount, comment || null, staff.name, supplier || null);
   if (result.ok) {
-    const item = await prisma.stockItem.findUnique({ where: { id }, select: { name: true, unit: true, quantity: true } });
+    const item = await prisma.stockItem.findUnique({ where: { id }, select: { name: true, unit: true } });
+    const left = await balanceOf(wh.id, id);
     await audit(staff, {
       section: "stock",
       action: "adjust",
-      summary: `${opText(type, amount, item?.unit)} «${item?.name ?? "?"}»${item ? `, остаток ${qtyText(toNumber(item.quantity), item.unit)}` : ""}${supplier ? `, поставщик ${supplier}` : ""}${comment ? ` — ${comment}` : ""}`,
+      summary: `${opText(type, amount, item?.unit)} «${item?.name ?? "?"}»${item ? `, остаток ${qtyText(left, item.unit)}` : ""}${await whereText(wh.id)}${supplier ? `, поставщик ${supplier}` : ""}${comment ? ` — ${comment}` : ""}`,
       entityId: id,
     });
     done();
@@ -120,37 +157,68 @@ export async function adjustStockItem(id: string, raw: unknown): Promise<ActionR
   return result;
 }
 
+/**
+ * Перемещение позиции на другой склад. Если списание у сотрудника идёт через
+ * подтверждение ответственного, перемещение тоже проводит только ответственный.
+ */
+export async function transferStockItem(id: string, raw: { from: string; to: string; amount: unknown; comment?: string }): Promise<ActionResult> {
+  const staff = await requireModule("stock", "EDIT");
+  const amount = Number(String(raw.amount ?? "").replace(",", "."));
+  if (!(amount > 0) || amount > 1_000_000) return { ok: false, error: "Укажите количество больше нуля", fieldErrors: { amount: "Больше нуля" } };
+  if (needsStockApproval(await getStockPolicy(), staff.id, "WRITE_OFF")) {
+    return { ok: false, error: "Перемещение между складами проводит ответственный за склад." };
+  }
+  const from = await resolveWarehouse(raw.from, { requireActive: false });
+  const to = await resolveWarehouse(raw.to);
+  if (!from || !to) return { ok: false, error: "Склад не найден или выключен" };
+  const comment = String(raw.comment ?? "").trim().slice(0, 300) || null;
+  const result = await transferStock(from.id, to.id, id, amount, comment, staff.name);
+  if (!result.ok) return result;
+  const item = await prisma.stockItem.findUnique({ where: { id }, select: { name: true, unit: true } });
+  await audit(staff, {
+    section: "stock",
+    action: "adjust",
+    summary: `Перемещение: ${qtyText(amount, item?.unit)} «${item?.name ?? "?"}» — ${from.name} → ${to.name}${comment ? ` — ${comment}` : ""}`,
+    entityId: id,
+  });
+  done();
+  return { ok: true };
+}
+
 async function createStockRequest(
   staff: StaffUser,
+  warehouseId: string,
   stockItemId: string,
   type: ManualStockOp,
   amount: number,
   comment: string | null,
   supplier: string | null
 ): Promise<ActionResult & { pending?: boolean }> {
-  const item = await prisma.stockItem.findUnique({ where: { id: stockItemId }, select: { name: true, unit: true, quantity: true } });
+  const item = await prisma.stockItem.findUnique({ where: { id: stockItemId }, select: { name: true, unit: true } });
   if (!item) return { ok: false, error: "Позиция не найдена" };
   if (type !== "INVENTORY" && !(amount > 0)) return { ok: false, error: "Количество должно быть больше нуля" };
+  const now = await balanceOf(warehouseId, stockItemId);
   const request = await prisma.stockRequest.create({
     data: {
       stockItemId,
+      warehouseId,
       type,
       amount,
-      quantityAtRequest: item.quantity,
+      quantityAtRequest: now,
       comment,
       supplier: type === "RECEIPT" ? supplier : null,
       requestedById: staff.id,
       requestedByName: staff.name,
     },
   });
-  const what = `${opText(type, amount, item.unit)} «${item.name}» (сейчас ${qtyText(toNumber(item.quantity), item.unit)})`;
+  const what = `${opText(type, amount, item.unit)} «${item.name}»${await whereText(warehouseId)} (сейчас ${qtyText(now, item.unit)})`;
   await audit(staff, { section: "stock", action: "request", summary: `Заявка на подтверждение: ${what}${comment ? ` — ${comment}` : ""}`, entityId: stockItemId });
   const policy = await getStockPolicy();
   const e = (v: string) => v.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
   await notifyUsers(
     policy.responsibleIds,
     `Склад: заявка от ${staff.name}`,
-    [`<b>📦 Заявка на подтверждение</b>`, e(what), comment ? `Комментарий: ${e(comment)}` : "", `От: ${e(staff.name)}`, "", `${getSiteUrl()}/admin/stock?tab=requests`]
+    [`<b>📦 Заявка на подтверждение</b>`, e(what), comment ? `Комментарий: ${e(comment)}` : "", `От: ${e(staff.name)}`, "", `${getSiteUrl()}/admin/stock?tab=requests&wh=${warehouseId}`]
       .filter(Boolean)
       .join("\n")
   );
@@ -174,16 +242,16 @@ export async function approveStockRequest(id: string, note?: string): Promise<Ac
   const type = request.type as ManualStockOp;
   const amount = toNumber(request.amount);
   const comment = [request.comment, `заявка: ${request.requestedByName}, подтвердил: ${me.name}`].filter(Boolean).join(" · ");
-  const result = await adjustStock(request.stockItemId, type, amount, comment, request.requestedByName, request.supplier);
+  const result = await adjustStock(request.warehouseId, request.stockItemId, type, amount, comment, request.requestedByName, request.supplier);
   if (!result.ok) {
     await prisma.stockRequest.update({ where: { id }, data: { status: "PENDING", decidedByName: null, decidedAt: null, decisionNote: null } });
     return result;
   }
-  const item = await prisma.stockItem.findUnique({ where: { id: request.stockItemId }, select: { quantity: true } });
+  const left = await balanceOf(request.warehouseId, request.stockItemId);
   await audit(me, {
     section: "stock",
     action: "approve",
-    summary: `Подтверждена заявка ${request.requestedByName}: ${opText(type, amount, request.stockItem.unit)} «${request.stockItem.name}»${item ? `, остаток ${qtyText(toNumber(item.quantity), request.stockItem.unit)}` : ""}`,
+    summary: `Подтверждена заявка ${request.requestedByName}: ${opText(type, amount, request.stockItem.unit)} «${request.stockItem.name}»${await whereText(request.warehouseId)}, остаток ${qtyText(left, request.stockItem.unit)}`,
     entityId: request.stockItemId,
   });
   if (request.requestedById) {

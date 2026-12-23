@@ -3,6 +3,7 @@
 import { audit } from "@/lib/audit";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
+import { pickLocalized } from "@/lib/i18n/translate";
 import { prisma } from "@/lib/prisma";
 import { accessOf, requireModule } from "@/lib/auth-guard";
 import { ROLE_LABELS, canManageStaff, isSuperAdmin } from "@/lib/roles";
@@ -123,6 +124,21 @@ export async function setStockResponsible(id: string, on: boolean): Promise<Acti
   await audit(me, { section: "users", action: "update", summary: `${target.name}: ${on ? "назначен ответственным за склад" : "больше не ответственный за склад"}`, entityId: id });
   revalidatePath("/admin/users");
   revalidatePath("/admin/stock");
+  return { ok: true };
+}
+
+/** Заведение сотрудника: подставляется в «Новый заказ», открывает его склад по умолчанию */
+export async function setUserLocation(id: string, locationId: string): Promise<ActionResult> {
+  const me = await requireModule("users", "EDIT");
+  const target = await prisma.user.findUnique({ where: { id }, select: { name: true, role: true } });
+  if (!target) return { ok: false, error: "Пользователь не найден" };
+  if (!canManageStaff(me.role, target.role) && id !== me.id) return { ok: false, error: ONLY_ADMIN };
+  const location = locationId ? await prisma.location.findUnique({ where: { id: locationId }, select: { id: true, name: true } }) : null;
+  if (locationId && !location) return { ok: false, error: "Заведение не найдено — обновите страницу" };
+  await prisma.user.update({ where: { id }, data: { locationId: location?.id ?? null } });
+  const placeName = location ? (pickLocalized(location.name, "ru") || "без названия") : "не выбрано";
+  await audit(me, { section: "users", action: "update", summary: `${target.name}: заведение — ${placeName}`, entityId: id });
+  revalidatePath("/admin/users");
   return { ok: true };
 }
 

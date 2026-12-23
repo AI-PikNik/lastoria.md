@@ -23,6 +23,7 @@ export default async function AdminLocationsPage() {
     phone: l.phone ?? "",
     mapUrl: l.mapUrl ?? "",
     isActive: l.isActive,
+    pickupEnabled: l.pickupEnabled,
     images: l.images.map((img) => ({ id: img.id, url: img.url, caption: toLocalized(img.caption) })),
   }));
 

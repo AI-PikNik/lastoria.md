@@ -220,6 +220,19 @@ export async function createStaffOrder(raw: StaffOrderInput): Promise<StaffOrder
     if (input.deliveryFee != null) deliveryFee = input.deliveryFee;
   }
 
+  // Заведение: выбрано в форме → иначе заведение района доставки → иначе заведение сотрудника
+  let locationId: string | null = null;
+  if (input.locationId) {
+    const loc = await prisma.location.findUnique({ where: { id: input.locationId }, select: { id: true } });
+    if (!loc) return { ok: false, error: "Заведение не найдено — обновите страницу", fieldErrors: { locationId: "Выберите заведение" } };
+    locationId = loc.id;
+  } else if (input.fulfillment === "DELIVERY" && zone) {
+    locationId = (await prisma.deliveryZone.findUnique({ where: { id: zone.id }, select: { locationId: true } }))?.locationId ?? null;
+  }
+  if (!locationId) {
+    locationId = (await prisma.user.findUnique({ where: { id: staff.id }, select: { locationId: true } }))?.locationId ?? null;
+  }
+
   const customerName = (input.customerName ?? "").trim() || "Гость в зале";
   const confirmed = input.confirm;
   const now = new Date();
@@ -238,6 +251,7 @@ export async function createStaffOrder(raw: StaffOrderInput): Promise<StaffOrder
     phone,
     ...addressColumns(input.fulfillment === "DELIVERY" ? input : null),
     deliveryZoneId: zone?.id ?? null,
+    location: locationId ? { connect: { id: locationId } } : undefined,
     deliveryCityName: zone?.cityName ?? null,
     deliveryZoneName: zone?.zoneName ?? null,
     comment: input.comment || null,

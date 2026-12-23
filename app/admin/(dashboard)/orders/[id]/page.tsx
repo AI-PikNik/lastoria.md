@@ -23,6 +23,9 @@ import { requireModule } from "@/lib/auth-guard";
 import { getProductPickerOptions } from "@/lib/admin-data";
 import { LOCALE_LABELS, isLocale } from "@/lib/i18n/locales";
 import { getAdminT } from "@/lib/admin-i18n/server";
+import { OrderLocationSelect } from "@/components/admin/order-location-select";
+import { CONFIRMED_STATUSES } from "@/lib/constants";
+import { pickLocalized } from "@/lib/i18n/translate";
 
 export default async function AdminOrderDetailPage({
   params,
@@ -32,15 +35,20 @@ export default async function AdminOrderDetailPage({
   const tt = await getAdminT();
   await requireModule("orders");
   const { id } = await params;
-  const [order, products] = await Promise.all([
+  const [order, products, locationRows] = await Promise.all([
     prisma.order.findUnique({
       where: { id },
       include: { items: true, events: { orderBy: { createdAt: "asc" } } },
     }),
     getProductPickerOptions(),
+    prisma.location.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, address: true, isActive: true } }),
   ]);
   if (!order) notFound();
   const editable = order.status !== "COMPLETED" && order.status !== "CANCELLED";
+  const locationName = (l: { name: unknown; address: string; id: string }) => pickLocalized(l.name, "ru") || l.address || l.id;
+  const orderLocation = locationRows.find((l) => l.id === order.locationId);
+  // Выбор — среди работающих заведений (и текущего, даже если его выключили)
+  const locationChoices = locationRows.filter((l) => l.isActive || l.id === order.locationId).map((l) => ({ id: l.id, name: locationName(l) }));
 
   const appliedPromos = Array.isArray(order.appliedPromos)
     ? (order.appliedPromos as unknown as { id: string; name: string; discountAmount: number }[])
@@ -161,6 +169,19 @@ export default async function AdminOrderDetailPage({
             {order.email && <Row label="Email" value={order.email} />}
             <Row label={tt("Язык клиента")} value={isLocale(order.locale) ? LOCALE_LABELS[order.locale] : order.locale} />
             <Row label={tt("Способ получения")} value={tt(FULFILLMENT_LABELS[order.fulfillment])} />
+            {editable && locationChoices.length > 1 ? (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">{tt("Заведение")}</span>
+                <OrderLocationSelect
+                  orderId={order.id}
+                  value={order.locationId ?? ""}
+                  locations={locationChoices}
+                  stockApplied={CONFIRMED_STATUSES.includes(order.status)}
+                />
+              </div>
+            ) : (
+              orderLocation && locationRows.length > 1 && <Row label={tt("Заведение")} value={locationName(orderLocation)} />
+            )}
             {order.deliveryZoneName && (
               <Row label={tt("Район")} value={[order.deliveryCityName, order.deliveryZoneName].filter(Boolean).join(", ")} />
             )}

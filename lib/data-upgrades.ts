@@ -81,11 +81,14 @@ const UPGRADES: Upgrade[] = [
         const ru = product.translations.find((t) => t.locale === "ru")?.name;
         const ro = product.translations.find((t) => t.locale === "ro")?.name;
         const item = await db.stockItem.create({
-          data: { name: ru || ro || product.slug, section: "Товары", unit: "PCS", quantity: product.stock ?? 0 },
+          data: { name: ru || ro || product.slug, section: "Товары", unit: "PCS" },
         });
+        const warehouseId = (await db.warehouse.findFirst({ where: { isDefault: true }, select: { id: true } }))?.id ?? "wh_main";
+        await db.warehouseStock.create({ data: { warehouseId, stockItemId: item.id, quantity: product.stock ?? 0 } });
         await db.stockMovement.create({
           data: {
             stockItemId: item.id,
+            warehouseId,
             type: "INVENTORY",
             delta: product.stock ?? 0,
             balanceAfter: product.stock ?? 0,
@@ -114,11 +117,11 @@ const UPGRADES: Upgrade[] = [
       });
       const withRecipe = await db.product.findMany({
         where: { isActive: true, showOnSite: true, recipeLines: { some: {} } },
-        include: { translations: true, recipeLines: { include: { stockItem: true } } },
+        include: { translations: true, recipeLines: { include: { stockItem: { include: { balances: true } } } } },
       });
       // Товары с рецептом, у которых на сейчас нет остатков ни на одну штуку, — для лога обновления
       const empty = withRecipe.filter((p) =>
-        p.recipeLines.some((l) => Number(l.quantity) > 0 && Number(l.stockItem.quantity) < Number(l.quantity))
+        p.recipeLines.some((l) => Number(l.quantity) > 0 && l.stockItem.balances.reduce((sum, b) => sum + Number(b.quantity), 0) < Number(l.quantity))
       );
       const names = empty.map((p) => p.translations.find((t) => t.locale === "ru")?.name || p.slug);
       return `без рецепта, оставлены на сайте: ${forced.count}` + (names.length ? `; с рецептом, но с нехваткой остатков (проверьте склад): ${names.join(", ")}` : "");

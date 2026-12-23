@@ -29,10 +29,13 @@ export function CheckoutForm({
   cities,
   minOrderAmount,
   pickupAddress,
+  pickupPoints,
 }: {
   cities: DeliveryCityView[];
   minOrderAmount: number;
   pickupAddress: string;
+  /** Точки самовывоза (Админка → Заведения); больше одной — покупатель выбирает */
+  pickupPoints: { id: string; name: string; address: string }[];
 }) {
   const t = useTranslations("checkout");
   const tRoot = useTranslations();
@@ -47,6 +50,8 @@ export function CheckoutForm({
   const [fulfillment, setFulfillment] = React.useState<Fulfillment>(deliveryAvailable ? "DELIVERY" : "PICKUP");
   const [cityId, setCityId] = React.useState(cities[0]?.id ?? "");
   const [zoneId, setZoneId] = React.useState("");
+  const choosePickup = pickupPoints.length > 1;
+  const [pickupId, setPickupId] = React.useState(pickupPoints.length === 1 ? pickupPoints[0].id : "");
   const [payment, setPayment] = React.useState<Payment>("CASH");
   const [ageConfirmed, setAgeConfirmed] = React.useState(false);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -76,6 +81,7 @@ export function CheckoutForm({
     const nextErrors: Record<string, string> = {};
     if (!isValidMoldovanPhone(phone)) nextErrors.phone = "validation.phoneInvalid";
     if (fulfillment === "DELIVERY" && deliveryAvailable && !zoneId) nextErrors.zoneId = "validation.zoneRequired";
+    if (fulfillment === "PICKUP" && choosePickup && !pickupId) nextErrors.pickupId = "validation.pickupRequired";
     if (fulfillment === "DELIVERY") {
       if (String(form.get("street") ?? "").trim().length < 2) nextErrors.street = "validation.streetRequired";
       if (!String(form.get("house") ?? "").trim()) nextErrors.house = "validation.houseRequired";
@@ -98,6 +104,7 @@ export function CheckoutForm({
       email: String(form.get("email") ?? ""),
       fulfillment,
       zoneId: fulfillment === "DELIVERY" ? zoneId : "",
+      locationId: fulfillment === "PICKUP" ? pickupId : "",
       ...Object.fromEntries(
         ADDRESS_FIELDS.map((key) => [key, fulfillment === "DELIVERY" ? String(form.get(key) ?? "") : ""])
       ),
@@ -259,9 +266,37 @@ export function CheckoutForm({
               </fieldset>
             </>
           )}
-          {fulfillment === "PICKUP" && (
-            <p className="rounded-lg bg-surface p-3 text-sm">{t("pickupAt", { address: pickupAddress })}</p>
-          )}
+          {fulfillment === "PICKUP" &&
+            (choosePickup ? (
+              <fieldset className="space-y-2">
+                <legend className="mb-1 text-sm font-semibold">{t("pickupPoint")}</legend>
+                <div role="radiogroup" aria-label={t("pickupPoint")} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {pickupPoints.map((p, i) => (
+                    <Choice
+                      key={p.id}
+                      id={i === 0 ? "field-pickupId" : undefined}
+                      selected={pickupId === p.id}
+                      onSelect={() => {
+                        setPickupId(p.id);
+                        setErrors((e) => ({ ...e, pickupId: "" }));
+                      }}
+                      label={p.name}
+                      sub={p.address && p.address !== p.name ? p.address : undefined}
+                      invalid={!!errors.pickupId}
+                    />
+                  ))}
+                </div>
+                {errors.pickupId && (
+                  <p role="alert" className="text-sm font-medium text-destructive">
+                    {msg(errors.pickupId)}
+                  </p>
+                )}
+              </fieldset>
+            ) : (
+              <p className="rounded-lg bg-surface p-3 text-sm">
+                {t("pickupAt", { address: pickupPoints[0]?.address || pickupAddress })}
+              </p>
+            ))}
         </Section>
 
         {/* Оплата */}
@@ -404,22 +439,30 @@ function Field({
 }
 
 function Choice({
+  id,
   selected,
   disabled,
   onSelect,
   label,
+  sub,
   icon,
+  invalid,
 }: {
+  id?: string;
   selected: boolean;
   disabled?: boolean;
   onSelect: () => void;
   label: string;
+  /** Вторая строка мелким шрифтом (адрес точки самовывоза) */
+  sub?: string;
   icon?: React.ReactNode;
+  invalid?: boolean;
 }) {
   // Видимый «кружок» выбора + толстая рамка: выбранный вариант понятен
   // в любом браузере и на любом мониторе
   return (
     <button
+      id={id}
       type="button"
       role="radio"
       aria-checked={selected}
@@ -429,7 +472,8 @@ function Choice({
         "flex min-h-14 items-center gap-3 rounded-lg border-2 px-3 py-2 text-left text-[0.95rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-5",
         selected
           ? "border-primary bg-primary text-primary-foreground shadow-md"
-          : "border-[#a8916c] bg-white text-foreground hover:border-primary hover:bg-surface"
+          : "border-[#a8916c] bg-white text-foreground hover:border-primary hover:bg-surface",
+        invalid && !selected && "border-destructive"
       )}
     >
       <span
@@ -442,7 +486,10 @@ function Choice({
         {selected && <Check className="size-4" strokeWidth={3} />}
       </span>
       {icon}
-      <span>{label}</span>
+      <span className="min-w-0">
+        <span className="block">{label}</span>
+        {sub && <span className="block text-xs font-normal opacity-80">{sub}</span>}
+      </span>
     </button>
   );
 }

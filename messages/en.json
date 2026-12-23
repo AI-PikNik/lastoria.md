@@ -202,7 +202,8 @@
     "floor": "Floor",
     "intercom": "Intercom / code",
     "optional": "optional",
-    "streetPlaceholder": "Ștefan cel Mare St."
+    "streetPlaceholder": "Ștefan cel Mare St.",
+    "pickupPoint": "Where will you pick up"
   },
   "validation": {
     "nameRequired": "Please enter your name",
@@ -222,7 +223,8 @@
     "priceChanged": "The order total has changed. Please check the total and submit the order again.",
     "promoLimit": "The offer has just ended: all places are taken. Please check the new total.",
     "promoUsed": "This phone number has already used the offer. Please check the new total.",
-    "closed": "We are not taking online orders right now — see the ordering hours above."
+    "closed": "We are not taking online orders right now — see the ordering hours above.",
+    "pickupRequired": "Choose a pickup point"
   },
   "order": {
     "title": "Order #{number}",
@@ -250,7 +252,8 @@
       "CANCELLED": "Cancelled"
     },
     "pageTitle": "Order status",
-    "slices": "slices"
+    "slices": "slices",
+    "pickupPoint": "Pickup point"
   },
   "ageGate": {
     "title": "Age confirmation 18+",

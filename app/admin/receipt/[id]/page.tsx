@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { receiptLocation } from "@/lib/locations";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { requireModule } from "@/lib/auth-guard";
@@ -39,6 +40,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
       number: orderNumber(order),
       printedAt: new Date(),
       trackUrl: `${getSiteUrl()}${localizedPath(order.locale, `/order/${order.publicToken}`)}`,
+      location: await receiptLocation(order.locationId),
     },
     mode,
     // ?copy=kitchen|client — одна копия (кнопки на странице чека); иначе по настройкам

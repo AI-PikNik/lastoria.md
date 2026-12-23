@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getPickupPoints } from "@/lib/locations";
 import { orderAddressText } from "@/lib/address";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -43,6 +44,12 @@ export default async function OrderStatusPage({ params }: Props) {
     intercom: tAddr("intercom"),
   });
   const money = (v: unknown) => formatMoney(v, locale);
+  // Точка самовывоза — когда заведений несколько
+  const pickupPoint =
+    order.fulfillment === "PICKUP" && order.locationId
+      ? (await getPickupPoints(locale)).find((p) => p.id === order.locationId) ?? null
+      : null;
+  const showPickupPoint = pickupPoint && (await getPickupPoints(locale)).length > 1;
   const cancelled = order.status === "CANCELLED";
   const done = order.status === "COMPLETED";
   const StatusIcon = cancelled ? XCircle : done ? CheckCircle2 : Clock;
@@ -101,6 +108,9 @@ export default async function OrderStatusPage({ params }: Props) {
               label={t("fulfillment")}
               value={order.fulfillment === "DELIVERY" ? tCheckout("delivery") : tCheckout("pickup")}
             />
+            {showPickupPoint && pickupPoint && (
+              <Row label={t("pickupPoint")} value={[pickupPoint.name, pickupPoint.address].filter((v, i, a) => v && a.indexOf(v) === i).join(", ")} />
+            )}
             {order.deliveryZoneName && (
               <Row label={t("zone")} value={[order.deliveryCityName, order.deliveryZoneName].filter(Boolean).join(", ")} />
             )}

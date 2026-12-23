@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { NativeSelect } from "@/components/ui/native-select";
 import { LocalizedFields, MissingBadge } from "./localized-fields";
 import { SortableList } from "./sortable-list";
 import { askConfirm } from "@/components/admin/confirm-dialog";
@@ -22,6 +23,7 @@ export interface ZoneRow {
   fee: number;
   freeFrom: number | null;
   isActive: boolean;
+  locationId: string | null;
 }
 
 export interface CityRow {
@@ -39,7 +41,7 @@ type Editing =
 
 const displayName = (names: LocalizedValue) => names.ru || names.ro || names.en || names.it || "—";
 
-export function DeliveryManager({ cities }: { cities: CityRow[] }) {
+export function DeliveryManager({ cities, locations = [] }: { cities: CityRow[]; locations?: { id: string; name: string }[] }) {
   const tt = useAdminT();
   const router = useRouter();
   const [editing, setEditing] = React.useState<Editing>(null);
@@ -105,6 +107,7 @@ export function DeliveryManager({ cities }: { cities: CityRow[] }) {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {zone.fee} MDL{zone.freeFrom ? tt(" · бесплатно от {0} MDL", { 0: zone.freeFrom }) : ""}
+                      {locations.length > 1 && ` · ${tt("доставляет:")} ${locations.find((l) => l.id === zone.locationId)?.name ?? tt("основное заведение")}`}
                     </p>
                   </div>
                   <Button
@@ -150,6 +153,7 @@ export function DeliveryManager({ cities }: { cities: CityRow[] }) {
           {editing?.type === "zone" && (
             <ZoneForm
               zone={editing.zone}
+              locations={locations}
               onSave={async (data) => {
                 if (await run(saveZone(editing.zone?.id ?? null, { ...data, cityId: editing.cityId }), "Район сохранён")) setEditing(null);
               }}
@@ -195,16 +199,19 @@ function CityForm({
 
 function ZoneForm({
   zone,
+  locations,
   onSave,
 }: {
   zone: ZoneRow | null;
-  onSave: (data: { names: LocalizedValue; fee: number; freeFrom: number | null; isActive: boolean }) => void;
+  locations: { id: string; name: string }[];
+  onSave: (data: { names: LocalizedValue; fee: number; freeFrom: number | null; isActive: boolean; locationId: string }) => void;
 }) {
   const tt = useAdminT();
   const [names, setNames] = React.useState(zone?.names ?? emptyLocalized());
   const [fee, setFee] = React.useState(zone ? String(zone.fee) : "");
   const [freeFrom, setFreeFrom] = React.useState(zone?.freeFrom ? String(zone.freeFrom) : "");
   const [isActive, setIsActive] = React.useState(zone?.isActive ?? true);
+  const [locationId, setLocationId] = React.useState(zone?.locationId ?? "");
   return (
     <div className="space-y-4">
       <DialogHeader>
@@ -221,12 +228,28 @@ function ZoneForm({
           <Input type="number" min="0" step="1" value={freeFrom} onChange={(e) => setFreeFrom(e.target.value)} />
         </label>
       </div>
+      {locations.length > 0 && (
+        <label className="block space-y-1 text-sm font-medium">
+          {tt("Какое заведение доставляет")}
+          <NativeSelect value={locationId} onChange={(e) => setLocationId(e.target.value)}>
+            <option value="">{tt("Основное заведение (основной склад)")}</option>
+            {locations.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </NativeSelect>
+          <span className="block text-xs font-normal text-muted-foreground">
+            {tt("Заказы с доставкой в этот район выполняет это заведение — ингредиенты списываются с его склада.")}
+          </span>
+        </label>
+      )}
       <label className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
         {tt("Доступен для заказа")}
         <Switch checked={isActive} onCheckedChange={setIsActive} />
       </label>
       <div className="flex justify-end">
-        <Button onClick={() => onSave({ names, fee: Number(fee || 0), freeFrom: freeFrom ? Number(freeFrom) : null, isActive })}>
+        <Button onClick={() => onSave({ names, fee: Number(fee || 0), freeFrom: freeFrom ? Number(freeFrom) : null, isActive, locationId })}>
           {tt("Сохранить")}
         </Button>
       </div>

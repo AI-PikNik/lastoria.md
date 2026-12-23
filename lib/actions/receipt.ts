@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { receiptLocation } from "@/lib/locations";
 import { requireModule } from "@/lib/auth-guard";
 import { audit } from "@/lib/audit";
 import { orderNumber } from "@/lib/notifications";
@@ -51,6 +52,7 @@ export async function getReceiptPrintHtml(orderId: string): Promise<{ ok: boolea
       number: orderNumber(order),
       printedAt: new Date(),
       trackUrl: `${getSiteUrl()}${localizedPath(order.locale, `/order/${order.publicToken}`)}`,
+      location: await receiptLocation(order.locationId),
     },
     settings.receiptWidth === 58 ? 58 : 80,
     settings.receiptShiftMm ?? 0,

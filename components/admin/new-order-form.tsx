@@ -40,9 +40,18 @@ export function NewOrderForm({
   products,
   cities,
   promos = [],
+  locations = [],
+  defaultLocationId = "",
+  zoneLocations = {},
 }: {
   products: ProductPickerOption[];
   cities: DeliveryCityView[];
+  /** Работающие заведения; поле «Заведение» видно, если их больше одного */
+  locations?: { id: string; name: string }[];
+  /** Заведение сотрудника */
+  defaultLocationId?: string;
+  /** Район доставки → заведение, которое его обслуживает */
+  zoneLocations?: Record<string, string>;
   /** Скидки, которые этот сотрудник может выбрать вручную */
   promos?: StaffPromoOption[];
 }) {
@@ -62,6 +71,12 @@ export function NewOrderForm({
   const [name, setName] = React.useState("");
   const [known, setKnown] = React.useState<{ orders: number } | null>(null);
   const [zoneId, setZoneId] = React.useState("");
+  // Заведение: выбрано вручную → иначе заведение района доставки → иначе заведение сотрудника
+  const [pickedLocation, setPickedLocation] = React.useState<string | null>(null);
+  const chooseZone = (id: string) => {
+    setZoneId(id);
+    setPickedLocation(null);
+  };
   const [address, setAddress] = React.useState<AddressValue>(emptyAddress());
   const [feeOverride, setFeeOverride] = React.useState("");
   const [payment, setPayment] = React.useState<"CASH" | "CARD_ON_DELIVERY">("CASH");
@@ -164,6 +179,8 @@ export function NewOrderForm({
 
   const zones = cities.flatMap((c) => c.zones.map((z) => ({ ...z, city: c.name })));
   const zone = zones.find((z) => z.id === zoneId);
+  const autoLocation = source === "PHONE" && fulfillment === "DELIVERY" && zoneLocations[zoneId] ? zoneLocations[zoneId] : defaultLocationId;
+  const locationId = pickedLocation ?? autoLocation;
   const itemsTotal = pricing?.total ?? lines.reduce((s, l) => s + l.basePrice * l.qty, 0);
   const tariffFee = zone ? (zone.freeFrom && itemsTotal >= zone.freeFrom ? 0 : zone.fee) : 0;
   const deliveryFee = fulfillment === "DELIVERY" ? (feeOverride !== "" ? Number(feeOverride) || 0 : tariffFee) : 0;
@@ -184,6 +201,7 @@ export function NewOrderForm({
       phone,
       fulfillment: source === "IN_STORE" ? "PICKUP" : fulfillment,
       zoneId,
+      locationId: locations.length > 1 ? locationId : "",
       deliveryFee: fulfillment === "DELIVERY" && feeOverride !== "" ? Number(feeOverride) : null,
       ...address,
       comment,
@@ -320,6 +338,20 @@ export function NewOrderForm({
               { value: "IN_STORE", label: tt("🏠 На месте") },
             ]}
           />
+          {locations.length > 1 && (
+            <label className="block space-y-1 text-sm font-medium">
+              {tt("Заведение")}
+              <NativeSelect id="field-locationId" value={locationId} onChange={(e) => setPickedLocation(e.target.value)} aria-invalid={!!errors.locationId}>
+                {locations.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </NativeSelect>
+              <span className="block text-xs font-normal text-muted-foreground">{tt("Со склада этого заведения спишутся ингредиенты")}</span>
+              {errors.locationId && <span className="block text-xs text-destructive">{tt(errors.locationId)}</span>}
+            </label>
+          )}
           {source === "PHONE" && hasSlices && (
             <p className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">{tt("Куски пиццы продаются только в зале — уберите их или выберите «На месте».")}</p>
           )}
@@ -361,7 +393,7 @@ export function NewOrderForm({
             {zones.length > 0 && (
               <label className="block space-y-1 text-sm font-medium">
                 {tt("Район *")}
-                <NativeSelect value={zoneId} onChange={(e) => setZoneId(e.target.value)} aria-invalid={!!errors.zoneId}>
+                <NativeSelect value={zoneId} onChange={(e) => chooseZone(e.target.value)} aria-invalid={!!errors.zoneId}>
                   <option value="">{tt("— выберите район —")}</option>
                   {zones.map((z) => (
                     <option key={z.id} value={z.id}>

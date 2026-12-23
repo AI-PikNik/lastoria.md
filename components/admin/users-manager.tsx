@@ -8,7 +8,7 @@ import Link from "next/link";
 import { UserAccessForm, type RoleDefaults } from "./staff-access";
 import { SESSION_LABELS, type AccessOverrides, type SessionPolicy } from "@/lib/permissions";
 import { StaffNotifyForm, type StaffNotifyValues } from "./staff-notify-form";
-import { createUser, deleteUser, setStockResponsible, updateUser } from "@/lib/actions/users";
+import { createUser, deleteUser, setStockResponsible, setUserLocation, updateUser } from "@/lib/actions/users";
 import { formatDateTime } from "@/lib/format";
 import { ROLE_HINTS, ROLE_LABELS, assignableRoles, canManageStaff, isSuperAdmin, type StaffRole } from "@/lib/roles";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +41,8 @@ export interface StaffRow {
   permissions: AccessOverrides;
   /** Склад виден / можно менять — для уведомлений «Пора закупить» и ответственного */
   stockAccess: "NONE" | "VIEW" | "EDIT";
+  /** Заведение сотрудника (пусто — не выбрано) */
+  locationId: string;
 }
 
 export function UsersManager({
@@ -49,7 +51,10 @@ export function UsersManager({
   currentRole,
   telegramReady,
   roleDefaults,
+  locations = [],
 }: {
+  /** Заведения: выбор виден, если их больше одного */
+  locations?: { id: string; name: string }[];
   users: StaffRow[];
   currentUserId: string;
   currentRole: Role;
@@ -135,6 +140,27 @@ export function UsersManager({
                   <Pencil /> {tt("Изменить")}
                 </Button>
               </>
+            )}
+            {locations.length > 1 && (canManageStaff(currentRole, user.role) || user.id === currentUserId) && (
+              <NativeSelect
+                aria-label={tt("Заведение")}
+                title={tt("Заведение: подставляется в «Новый заказ» и открывает склад этого заведения")}
+                className="h-8 w-auto max-w-48 text-xs"
+                value={user.locationId}
+                onChange={async (e) => {
+                  const result = await setUserLocation(user.id, e.target.value);
+                  if (!result.ok) toast.error(tt(result.error));
+                  else toast.success(tt("Заведение сохранено"));
+                  router.refresh();
+                }}
+              >
+                <option value="">{tt("— заведение не выбрано —")}</option>
+                {locations.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </NativeSelect>
             )}
             {isSuperAdmin(currentRole) && (
               <Button variant="outline" size="sm" onClick={() => setAccessFor(user)}>
