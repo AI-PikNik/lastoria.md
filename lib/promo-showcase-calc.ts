@@ -51,3 +51,18 @@ export function discountBadge(type: string, value: number, money: (v: number) =>
   if (type === "FIXED") return `−${money(value)}`;
   return money(value);
 }
+
+/**
+ * Порядок действующих акций в разделе «Акции»: закреплённые — первыми, дальше
+ * по порядку из админки (меньше — выше), при равенстве — какая раньше
+ * заканчивается. Завершённые акции идут отдельным блоком и в этом порядке не участвуют.
+ */
+export function compareShowcase(
+  a: { showcasePinned: boolean; showcaseOrder: number; endsAt: Date; createdAt: Date },
+  b: { showcasePinned: boolean; showcaseOrder: number; endsAt: Date; createdAt: Date }
+): number {
+  if (a.showcasePinned !== b.showcasePinned) return a.showcasePinned ? -1 : 1;
+  if (a.showcaseOrder !== b.showcaseOrder) return a.showcaseOrder - b.showcaseOrder;
+  if (a.endsAt.getTime() !== b.endsAt.getTime()) return a.endsAt.getTime() - b.endsAt.getTime();
+  return b.createdAt.getTime() - a.createdAt.getTime();
+}

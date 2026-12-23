@@ -1293,4 +1293,11 @@ export const EN_SECTIONS: Record<string, string> = {
   "Две колонки ссылок под контактами: на компьютере — рядом с контактами, на телефоне — рядом друг с другом. Здесь — порядок страниц, в какой колонке каждая, какие показывать и заголовки колонок.": "Two columns of links below the contacts: next to the contacts on a computer, side by side on a phone. Here you set the page order, which column each page is in, which to show, and the column headings.",
   "Публичная оферта": "Terms of sale",
   "Политика cookies": "Cookie policy",
+  "закреплена": "pinned",
+  "до {0}": "until {0}",
+  "Открепить": "Unpin",
+  "Закрепить наверху": "Pin to top",
+  "Закрепить": "Pin",
+  "Порядок на странице «Акции»": "Order on the “Promotions” page",
+  "Действующие акции с «Показывать на сайте» — сверху вниз, как на сайте. Перетащите строку или используйте ↑/↓. «Закрепить» ставит акцию над незакреплёнными. Завершённые акции (срок или места кончились) уходят в блок «Завершённые акции» и наверху не остаются.": "Running promotions with “Show on site” — top to bottom, as on the site. Drag a row or use ↑/↓. “Pin” puts a promotion above the unpinned ones. Ended promotions (time or places ran out) move to the “Ended promotions” block and do not stay on top.",
 };

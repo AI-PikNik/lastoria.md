@@ -1,4 +1,5 @@
 import { requireModule } from "@/lib/auth-guard";
+import { ShowcaseOrder } from "@/components/admin/showcase-order";
 import Link from "next/link";
 import { ExternalLink, Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -18,7 +19,7 @@ import { DeleteButton } from "@/components/admin/delete-button";
 import { deletePromo } from "@/lib/actions/promos";
 import { countPromoUses } from "@/lib/promo-limits";
 import { PromoShowcaseToggle } from "@/components/admin/promo-showcase-toggle";
-import { showcaseBlockReason } from "@/lib/promo-showcase-calc";
+import { compareShowcase, showcaseBlockReason } from "@/lib/promo-showcase-calc";
 import { cn } from "@/lib/utils";
 import { getAdminT } from "@/lib/admin-i18n/server";
 
@@ -53,6 +54,11 @@ export default async function AdminPromosPage({ searchParams }: PageProps<"/admi
   const requested = (await searchParams).show;
   const tab = requested === "all" || requested === "active" ? requested : runningCount > 0 ? "active" : "all";
   const promos = tab === "active" ? all.filter(running) : all;
+  // Действующие и показанные в разделе «Акции» — в том порядке, в каком их видит покупатель
+  const showcaseItems = all
+    .filter((p) => running(p) && p.showOnSite && !showcaseBlockReason(p))
+    .sort(compareShowcase)
+    .map((p) => ({ id: p.id, name: p.name, pinned: p.showcasePinned, until: formatDate(p.endsAt) }));
 
   return (
     <div className="space-y-6">
@@ -91,6 +97,8 @@ export default async function AdminPromosPage({ searchParams }: PageProps<"/admi
           </a>
         </span>
       </div>
+
+      {showcaseItems.length > 1 && <ShowcaseOrder items={showcaseItems} />}
 
       <div className="rounded-xl border border-border bg-card">
         <Table>

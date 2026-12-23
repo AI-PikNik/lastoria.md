@@ -103,7 +103,7 @@ sign-in lasts as long as the administrator set (30 days by default) — see
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.25.2`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.25.3`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -472,6 +472,14 @@ placeholder page “Promotions coming soon” with a “View the menu” button.
 
 To show or hide quickly — the **«На сайте / Скрыта» (On website / Hidden)** button
 in the promo list.
+
+**Card order.** Above the promotions list there is a **«Порядок на странице
+«Акции»»** (order on the Promotions page) block — shown when the site has two or
+more running promotions. Rows go top to bottom exactly as on the site: drag a row
+or use ↑/↓. **«Закрепить»** (pin) puts a promotion above all unpinned ones,
+«Открепить» returns it to the common list. A promotion that has ended (time or
+places ran out) moves to "Ended promotions" and does not stay on top, even if it
+was pinned.
 
 **What the customer sees:** the discount in large type (“−20%”, “−50 MDL” or a
 special price), the name and description, the end date (“Until 31.12.2026”), the

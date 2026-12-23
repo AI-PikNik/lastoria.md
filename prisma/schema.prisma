@@ -285,6 +285,10 @@ model Promo {
   linkOnly       Boolean    @default(false)
   /// Показывать в разделе «Акции» на сайте. Скрытая акция продолжает работать
   showOnSite     Boolean    @default(false)
+  /// Закреплена наверху раздела «Акции» (действующие; завершённые — всегда отдельно)
+  showcasePinned Boolean    @default(false)
+  /// Порядок в разделе «Акции»: меньше — выше
+  showcaseOrder  Int        @default(0)
   /// Описание для раздела «Акции»: { ro, ru, en, it }
   descriptions   Json       @default("{}")
   /// Картинка для раздела «Акции»

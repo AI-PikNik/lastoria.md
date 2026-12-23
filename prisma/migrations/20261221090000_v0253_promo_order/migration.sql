@@ -1,0 +1,2 @@
+ALTER TABLE "promos" ADD COLUMN "showcasePinned" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "promos" ADD COLUMN "showcaseOrder" INTEGER NOT NULL DEFAULT 0;

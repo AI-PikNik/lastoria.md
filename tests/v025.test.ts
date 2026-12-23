@@ -199,3 +199,25 @@ describe("подвал сайта: колонки из настроек", async 
     }
   });
 });
+
+describe("порядок акций на странице «Акции»", async () => {
+  const { compareShowcase } = await import("@/lib/promo-showcase-calc");
+  const p = (id: string, pinned: boolean, order: number, ends: string) => ({
+    id,
+    showcasePinned: pinned,
+    showcaseOrder: order,
+    endsAt: new Date(ends),
+    createdAt: new Date("2026-12-01"),
+  });
+
+  it("закреплённые выше, дальше порядок из админки, при равенстве — кто раньше заканчивается", () => {
+    const list = [p("a", false, 2, "2026-12-30"), p("b", true, 5, "2027-01-30"), p("c", false, 1, "2027-02-01"), p("d", false, 1, "2026-12-25"), p("e", true, 0, "2027-03-01")];
+    expect(list.sort(compareShowcase).map((x) => x.id)).toEqual(["e", "b", "d", "c", "a"]);
+  });
+
+  it("сайт сортирует только действующие, завершённые — отдельно", () => {
+    const code = readFileSync("lib/promo-showcase.ts", "utf8");
+    expect(code).toContain(".filter((c) => c.reason === null).sort((a, b) => compareShowcase(a.p, b.p))");
+    expect(readFileSync("lib/actions/promos.ts", "utf8")).toMatch(/export async function reorderShowcase[\s\S]*requireModule\("promos", "EDIT"\)/);
+  });
+});

@@ -7,7 +7,7 @@ import type { AppLocale } from "@/lib/i18n/locales";
 import { getCategories, getProductCards, type ProductCardView } from "@/lib/catalog";
 import { countPromoUses } from "@/lib/promo-limits";
 import { remainingUses } from "@/lib/promo-limits-calc";
-import { ENDED_SHOWCASE_LIMIT, showcaseEndReason, showcaseWhere, type EndReason } from "@/lib/promo-showcase-calc";
+import { compareShowcase, ENDED_SHOWCASE_LIMIT, showcaseEndReason, showcaseWhere, type EndReason } from "@/lib/promo-showcase-calc";
 
 interface ShowcaseBase {
   id: string;
@@ -52,7 +52,8 @@ export const getShowcase = cache(async (locale: AppLocale): Promise<Showcase> =>
     const remaining = remainingUses(p.maxUses, uses.get(p.id) ?? 0);
     return { p, remaining, reason: showcaseEndReason(p, remaining, now) };
   });
-  const running = classified.filter((c) => c.reason === null);
+  // Закреплённые и порядок из админки; завершённые — отдельно, без закрепления
+  const running = classified.filter((c) => c.reason === null).sort((a, b) => compareShowcase(a.p, b.p));
 
   const [categories, cards] = await Promise.all([
     running.some((c) => c.p.scope === "CATEGORY" || c.p.scope === "PRODUCT_TYPE") ? getCategories(locale) : Promise.resolve([]),

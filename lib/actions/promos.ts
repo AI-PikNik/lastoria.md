@@ -172,3 +172,31 @@ export async function deletePromo(id: string): Promise<ActionResult> {
   revalidatePublicSite();
   return { ok: true };
 }
+
+/** Порядок действующих акций в разделе «Акции»: ids — сверху вниз */
+export async function reorderShowcase(ids: string[]): Promise<ActionResult> {
+  const me = await requireModule("promos", "EDIT");
+  const list = ids.filter((id) => typeof id === "string").slice(0, 200);
+  await prisma.$transaction(list.map((id, index) => prisma.promo.updateMany({ where: { id }, data: { showcaseOrder: index } })));
+  await audit(me, { section: "promos", action: "update", summary: "Изменён порядок акций в разделе «Акции» на сайте" });
+  revalidatePath("/admin/promos");
+  revalidatePublicSite();
+  return { ok: true };
+}
+
+/** Закрепить акцию наверху раздела «Акции» (действует, пока акция не завершилась) */
+export async function setShowcasePinned(id: string, pinned: boolean): Promise<ActionResult> {
+  const me = await requireModule("promos", "EDIT");
+  const promo = await prisma.promo.findUnique({ where: { id }, select: { id: true } });
+  if (!promo) return { ok: false, error: "Промо не найдено" };
+  await prisma.promo.update({ where: { id }, data: { showcasePinned: pinned } });
+  await audit(me, {
+    section: "promos",
+    action: "update",
+    summary: `Промо ${await auditName.promo(id)}: ${pinned ? "закреплено наверху" : "откреплено"} в разделе «Акции»`,
+    entityId: id,
+  });
+  revalidatePath("/admin/promos");
+  revalidatePublicSite();
+  return { ok: true };
+}
