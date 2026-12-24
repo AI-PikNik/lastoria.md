@@ -602,6 +602,13 @@ const stockNumber = z.preprocess(
 
 export const stockUnitSchema = z.enum(["KG", "G", "L", "ML", "PCS"]);
 
+/** Смена единицы позиции: новая единица, множитель пересчёта количеств, причина */
+export const stockUnitChangeSchema = z.object({
+  unit: stockUnitSchema,
+  factor: z.coerce.number().positive("Больше нуля").max(1_000_000),
+  comment: z.string().trim().min(3, "Укажите причину — минимум 3 символа").max(300),
+});
+
 export const stockItemSchema = z.object({
   name: z.string().trim().min(2, "Название — минимум 2 символа").max(120),
   section: z.string().trim().max(60).optional().or(z.literal("")),

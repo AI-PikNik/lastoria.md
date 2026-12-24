@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowRightLeft, ClipboardCheck, History, Loader2, Minus, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { adjustStockItem, deleteStockItem, renameStockSection, saveStockItem, transferStockItem } from "@/lib/actions/stock";
-import { formatQty, STOCK_UNITS, suggestStockNames, UNIT_LABELS, type StockUnitCode } from "@/lib/stock-calc";
+import { adjustStockItem, changeStockUnit, deleteStockItem, renameStockSection, saveStockItem, transferStockItem } from "@/lib/actions/stock";
+import { convertQty, formatQty, STOCK_UNITS, suggestedUnitFactor, suggestStockNames, UNIT_LABELS, type StockUnitCode } from "@/lib/stock-calc";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,6 +52,7 @@ export function StockManager({
   responsibleNames = [],
   warehouseId,
   warehouses = [],
+  unitChangeNeedsApproval = false,
 }: {
   items: StockRow[];
   isAdmin: boolean;
@@ -68,6 +69,8 @@ export function StockManager({
   warehouseId: string;
   /** Все склады — для перемещения */
   warehouses?: { id: string; name: string; isActive: boolean }[];
+  /** Смена единицы у позиции с историей уйдёт на подтверждение ответственному */
+  unitChangeNeedsApproval?: boolean;
 }) {
   const tt = useAdminT();
   const router = useRouter();
@@ -244,6 +247,9 @@ export function StockManager({
               item={editing === "new" ? null : editing}
               warehouseId={warehouseId}
               multiWarehouse={multi}
+              warehouses={warehouses}
+              unitChangeNeedsApproval={unitChangeNeedsApproval}
+              responsibleNames={responsibleNames}
               sections={sections}
               items={items}
               catalogNames={catalogNames}
@@ -423,6 +429,9 @@ function ItemForm({
   item,
   warehouseId,
   multiWarehouse,
+  warehouses,
+  unitChangeNeedsApproval,
+  responsibleNames,
   sections,
   items,
   catalogNames,
@@ -432,6 +441,9 @@ function ItemForm({
   item: StockRow | null;
   warehouseId: string;
   multiWarehouse: boolean;
+  warehouses: { id: string; name: string; isActive: boolean }[];
+  unitChangeNeedsApproval: boolean;
+  responsibleNames: string[];
   sections: string[];
   items: StockRow[];
   catalogNames: string[];
@@ -451,6 +463,10 @@ function ItemForm({
   });
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [pending, setPending] = React.useState(false);
+  // Новая позиция: на каком складе начальный остаток и минимум
+  const [targetWh, setTargetWh] = React.useState(warehouseId);
+  const whName = warehouses.find((w) => w.id === (item ? warehouseId : targetWh))?.name ?? "";
+  const [unitOpen, setUnitOpen] = React.useState(false);
   const set = <K extends keyof typeof v>(key: K, value: (typeof v)[K]) => setV((p) => ({ ...p, [key]: value }));
   const [nameFocused, setNameFocused] = React.useState(false);
   const others = item ? items.filter((i) => i.id !== item.id) : items;
@@ -463,7 +479,7 @@ function ItemForm({
       onSubmit={async (e) => {
         e.preventDefault();
         setPending(true);
-        const result = await saveStockItem(item?.id ?? null, v, warehouseId);
+        const result = await saveStockItem(item?.id ?? null, v, item ? warehouseId : targetWh);
         setPending(false);
         if (!result.ok) {
           setErrors(result.fieldErrors ?? {});
@@ -477,6 +493,33 @@ function ItemForm({
       <DialogHeader>
         <DialogTitle>{item ? tt("Позиция склада") : tt("Новая позиция склада")}</DialogTitle>
       </DialogHeader>
+      {/* Склад: остаток и минимум — свои у каждого склада, остальное — общее */}
+      {!item && multiWarehouse ? (
+        <label className="block space-y-1 rounded-lg bg-surface/60 p-3 text-sm font-medium">
+          {tt("Склад")}
+          <NativeSelect value={targetWh} onChange={(e) => setTargetWh(e.target.value)}>
+            {warehouses
+              .filter((w) => w.isActive || w.id === warehouseId)
+              .map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+          </NativeSelect>
+          <span className="block text-xs font-normal text-muted-foreground">
+            {tt("Начальный остаток и минимум — для этого склада. Позиция появится на всех складах (с нулевым остатком), рецепты — общие.")}
+          </span>
+        </label>
+      ) : (
+        <p className="rounded-lg bg-surface/60 p-3 text-sm">
+          {tt("Склад:")}{" "}<b>{whName}</b>
+          <span className="block text-xs text-muted-foreground">
+            {multiWarehouse
+              ? tt("Остаток и минимум — для этого склада. Название, раздел и единица — общие для всех складов.")
+              : tt("Остаток и минимум — для этого склада. Если складов станет несколько, позиция будет на каждом.")}
+          </span>
+        </p>
+      )}
       <div className="relative space-y-1 text-sm font-medium">
         <label htmlFor="stock-item-name">{tt("Название")}</label>
         <Input
@@ -567,9 +610,22 @@ function ItemForm({
               </option>
             ))}
           </NativeSelect>
+          {item && !unitOpen && (
+            <button type="button" className="block text-xs font-semibold text-primary underline" onClick={() => setUnitOpen(true)}>
+              {tt("Изменить единицу")}
+            </button>
+          )}
         </label>
       </div>
-      {item && <p className="-mt-2 text-xs text-muted-foreground">{tt("Единицу после создания не меняют — от неё зависят рецепты и журнал.")}</p>}
+      {item && unitOpen && (
+        <UnitChangePanel
+          item={item}
+          needsApproval={unitChangeNeedsApproval}
+          responsibleNames={responsibleNames}
+          onCancel={() => setUnitOpen(false)}
+          onDone={onDone}
+        />
+      )}
       <div className="grid grid-cols-2 gap-3">
         <label className="block space-y-1 text-sm font-medium">
           {tt("Минимальный остаток")}
@@ -603,6 +659,125 @@ function ItemForm({
         {pending && <Loader2 className="animate-spin" />} {tt("Сохранить")}
       </Button>
     </form>
+  );
+}
+
+/**
+ * Смена единицы (ошибка при создании: шт вместо кг и т. п.). Количества пересчитываются
+ * множителем на всех складах, в рецептах и журнале. Если назначен ответственный за склад,
+ * у позиции с историей изменение уходит ему на подтверждение.
+ */
+function UnitChangePanel({
+  item,
+  needsApproval,
+  responsibleNames,
+  onCancel,
+  onDone,
+}: {
+  item: StockRow;
+  needsApproval: boolean;
+  responsibleNames: string[];
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const tt = useAdminT();
+  const firstOther = STOCK_UNITS.find((u) => u !== item.unit)!;
+  const [unit, setUnit] = React.useState<StockUnitCode>(firstOther);
+  const [factor, setFactor] = React.useState(String(suggestedUnitFactor(item.unit, firstOther)).replace(".", ","));
+  const [comment, setComment] = React.useState("");
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [pending, setPending] = React.useState(false);
+  const f = Number(factor.replace(",", "."));
+  const valid = f > 0 && comment.trim().length >= 3;
+
+  const submit = async () => {
+    if (!valid) {
+      setErrors({ ...(f > 0 ? {} : { factor: "Больше нуля" }), ...(comment.trim().length >= 3 ? {} : { comment: "Укажите причину — минимум 3 символа" }) });
+      return;
+    }
+    if (!needsApproval && !(await askConfirm(tt("Сменить единицу «{0}»: {1} → {2}? Остатки, минимумы, рецепты и журнал пересчитаются.", { 0: item.name, 1: tt(UNIT_LABELS[item.unit]), 2: tt(UNIT_LABELS[unit]) })))) return;
+    setPending(true);
+    const result = await changeStockUnit(item.id, { unit, factor: f, comment });
+    setPending(false);
+    if (!result.ok) {
+      setErrors(result.fieldErrors ?? {});
+      toast.error(tt(result.error ?? "Ошибка"));
+      return;
+    }
+    toast.success(result.pending ? tt("Заявка отправлена ответственному за склад") : tt("Единица изменена"));
+    onDone();
+  };
+
+  // Панель внутри формы позиции: Enter не должен сохранять всю позицию
+  const enterSubmits = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      void submit();
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-lg border-2 border-primary/40 bg-surface/60 p-3 text-sm">
+      <p className="font-semibold">{tt("Изменить единицу")}</p>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block space-y-1 font-medium">
+          {tt("Новая единица")}
+          <NativeSelect
+            value={unit}
+            onChange={(e) => {
+              const next = e.target.value as StockUnitCode;
+              setUnit(next);
+              setFactor(String(suggestedUnitFactor(item.unit, next)).replace(".", ","));
+            }}
+            aria-invalid={!!errors.unit}
+          >
+            {STOCK_UNITS.filter((u) => u !== item.unit).map((u) => (
+              <option key={u} value={u}>
+                {tt(UNIT_LABELS[u])}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+        <label className="block space-y-1 font-medium">
+          {tt("1 {0} = … {1}", { 0: tt(UNIT_LABELS[item.unit]), 1: tt(UNIT_LABELS[unit]) })}
+          <Input inputMode="decimal" value={factor} onChange={(e) => setFactor(e.target.value)} onKeyDown={enterSubmits} aria-invalid={!!errors.factor} />
+          {errors.factor && <span className="block text-xs text-destructive">{tt(errors.factor)}</span>}
+        </label>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {f === 1
+          ? tt("Множитель 1 — единица была выбрана по ошибке, числа останутся прежними.")
+          : tt("Остатки, минимумы, рецепты и записи журнала умножатся на этот множитель.")}
+        {f > 0 && (
+          <>
+            {" "}
+            {tt("На этом складе:")}{" "}
+            <b className="tabular-nums">
+              {formatQty(item.quantity, item.unit, tt)} → {formatQty(convertQty(item.quantity, f), unit, tt)}
+            </b>
+          </>
+        )}
+      </p>
+      <label className="block space-y-1 font-medium">
+        {tt("Причина")}
+        <Input value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={enterSubmits} maxLength={300} placeholder={tt("Например: при создании выбрали шт вместо кг")} aria-invalid={!!errors.comment} />
+        {errors.comment && <span className="block text-xs text-destructive">{tt(errors.comment)}</span>}
+      </label>
+      {needsApproval && (
+        <p className="text-xs text-muted-foreground">
+          {tt("Если по позиции уже были движения или она есть в рецептах, изменение уйдёт на подтверждение ответственному за склад:")}{" "}
+          {responsibleNames.join(", ")}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" onClick={submit} disabled={pending}>
+          {pending && <Loader2 className="animate-spin" />} {needsApproval ? tt("Изменить или отправить на подтверждение") : tt("Изменить единицу")}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          {tt("Отмена")}
+        </Button>
+      </div>
+    </div>
   );
 }
 

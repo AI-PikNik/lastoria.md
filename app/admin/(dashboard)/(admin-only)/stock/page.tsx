@@ -37,6 +37,7 @@ const MOVE_LABELS: Record<StockMovementType, string> = {
   ORDER: "Заказ",
   ORDER_RETURN: "Возврат",
   TRANSFER_OUT: "Перемещение →",
+  UNIT_CHANGE: "Смена единицы",
   TRANSFER_IN: "Перемещение ←",
 };
 
@@ -96,7 +97,8 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
     ? (await prisma.user.findMany({ where: { id: { in: policy.responsibleIds } }, select: { name: true } })).map((u) => u.name)
     : [];
   const requestRows = await prisma.stockRequest.findMany({
-    where: { warehouseId: wh, ...(tab === "requests" ? {} : { status: "PENDING" }) },
+    // Смена единицы касается позиции на всех складах — видна с любого склада
+    where: { OR: [{ warehouseId: wh }, { type: "UNIT_CHANGE" }], ...(tab === "requests" ? {} : { status: "PENDING" }) },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     take: 200,
     include: { stockItem: { select: { name: true, unit: true } } },
@@ -105,8 +107,11 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
     id: r.id,
     itemName: r.stockItem.name,
     unit: r.stockItem.unit,
-    type: r.type as ManualStockOp,
+    type: r.type === "UNIT_CHANGE" ? "UNIT_CHANGE" : (r.type as ManualStockOp),
     amount: toNumber(r.amount),
+    oldUnit: r.oldUnit,
+    newUnit: r.newUnit,
+    unitFactor: r.unitFactor != null ? toNumber(r.unitFactor) : null,
     quantityAtRequest: toNumber(r.quantityAtRequest),
     quantityNow: balances.get(r.stockItemId)?.quantity ?? 0,
     comment: r.comment,
@@ -203,6 +208,7 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
           responsibleNames={responsibleNames}
           warehouseId={wh}
           warehouses={warehouses}
+          unitChangeNeedsApproval={policy.responsibleIds.length > 0 && !isResponsible}
         />
       )}
       {tab === "warehouses" && <WarehousesTab canEdit={me.access.stock === "EDIT"} />}
@@ -386,8 +392,7 @@ async function Journal({ itemFilter, byId, warehouseId, baseHref }: { itemFilter
                     <Badge variant={m.type === "ORDER" || m.type === "WRITE_OFF" || m.type === "TRANSFER_OUT" ? "outline" : "secondary"}>{tt(MOVE_LABELS[m.type])}</Badge>
                   </TableCell>
                   <TableCell className={cn("text-right tabular-nums", delta < 0 ? "text-destructive" : "text-success")}>
-                    {delta > 0 ? "+" : ""}
-                    {formatQty(delta, unit, tt)}
+                    {m.type === "UNIT_CHANGE" ? "—" : `${delta > 0 ? "+" : ""}${formatQty(delta, unit, tt)}`}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{formatQty(toNumber(m.balanceAfter), unit, tt)}</TableCell>
                   <TableCell className="text-sm">

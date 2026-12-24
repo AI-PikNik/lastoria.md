@@ -4,17 +4,17 @@ import { audit, auditName } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAnyModule, requireModule } from "@/lib/auth-guard";
-import { adjustStock, checkLowStock, transferStock } from "@/lib/stock";
+import { adjustStock, changeStockItemUnit, checkLowStock, transferStock } from "@/lib/stock";
 import { defaultWarehouseId, getWarehouses } from "@/lib/warehouses";
 import { refreshStockVisibility } from "@/lib/stock-visibility";
-import { needsStockApproval, normalizeStockName, parseApprovalTypes, UNIT_LABELS, type ManualStockOp } from "@/lib/stock-calc";
+import { needsStockApproval, normalizeStockName, parseApprovalTypes, UNIT_LABELS, type ManualStockOp, type StockUnitCode } from "@/lib/stock-calc";
 import { getStockPolicy } from "@/lib/stock-approval";
 import { notifyUsers } from "@/lib/notifications";
 import { getSiteUrl } from "@/lib/site-url";
 import { isSuperAdmin } from "@/lib/roles";
 import type { StaffUser } from "@/lib/auth-guard";
 import { toNumber } from "@/lib/format";
-import { flattenZodError, recipeSchema, stockAdjustSchema, stockItemSchema } from "@/lib/validation";
+import { flattenZodError, recipeSchema, stockAdjustSchema, stockItemSchema, stockUnitChangeSchema } from "@/lib/validation";
 import type { ActionResult } from "@/lib/action-result";
 
 function done() {
@@ -79,7 +79,10 @@ export async function saveStockItem(id: string | null, raw: unknown, warehouse?:
       update: { minQuantity: d.minQuantity },
     });
   if (id) {
-    await prisma.stockItem.update({ where: { id }, data });
+    // Единица меняется только через «Изменить единицу» (с пересчётом и подтверждением)
+    const { unit: _unit, ...rest } = data;
+    void _unit;
+    await prisma.stockItem.update({ where: { id }, data: rest });
     await setMin(id);
     await checkLowStock(wh.id, [id]);
   } else {
@@ -239,6 +242,8 @@ export async function approveStockRequest(id: string, note?: string): Promise<Ac
   });
   if (claimed.count === 0) return { ok: false, error: "Заявка уже обработана — обновите страницу" };
 
+  if (request.type === "UNIT_CHANGE") return approveUnitChange(request, me);
+
   const type = request.type as ManualStockOp;
   const amount = toNumber(request.amount);
   const comment = [request.comment, `заявка: ${request.requestedByName}, подтвердил: ${me.name}`].filter(Boolean).join(" · ");
@@ -274,7 +279,10 @@ export async function rejectStockRequest(id: string, reason: string): Promise<Ac
     data: { status: "REJECTED", decidedByName: me.name, decidedAt: new Date(), decisionNote: note },
   });
   if (claimed.count === 0) return { ok: false, error: "Заявка уже обработана — обновите страницу" };
-  const what = `${opText(request.type as ManualStockOp, toNumber(request.amount), request.stockItem.unit)} «${request.stockItem.name}»`;
+  const what =
+    request.type === "UNIT_CHANGE" && request.oldUnit && request.newUnit
+      ? `${unitChangeText(request.oldUnit, request.newUnit, toNumber(request.unitFactor ?? 1))} «${request.stockItem.name}»`
+      : `${opText(request.type as ManualStockOp, toNumber(request.amount), request.stockItem.unit)} «${request.stockItem.name}»`;
   await audit(me, { section: "stock", action: "reject", summary: `Отклонена заявка ${request.requestedByName}: ${what} — ${note}`, entityId: request.stockItemId });
   if (request.requestedById) {
     await notifyUsers([request.requestedById], "Склад: заявка отклонена", `❌ Заявка отклонена (${me.name}): ${what}\nПричина: ${note}`);
@@ -357,4 +365,100 @@ export async function renameStockSection(from: string, to: string): Promise<Acti
   });
   done();
   return { ok: true, count };
+}
+
+/** «Единица: кг → г (×1000)» */
+function unitChangeText(from: StockUnitCode, to: StockUnitCode, factor: number) {
+  const mult = factor === 1 ? "числа без изменений" : `количества ×${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 6 }).format(factor)}`;
+  return `Единица: ${UNIT_LABELS[from]} → ${UNIT_LABELS[to]} (${mult})`;
+}
+
+/**
+ * Смена единицы измерения позиции (ошибка при создании: штуки вместо килограммов и т. п.).
+ * Позиция без истории (нет движений, рецептов и остатков) — меняется сразу. С историей:
+ * если назначен ответственный за склад, остальные сотрудники отправляют заявку, а
+ * ответственный подтверждает; без ответственного — сразу, как и остальные операции.
+ */
+export async function changeStockUnit(id: string, raw: unknown): Promise<ActionResult & { pending?: boolean }> {
+  const staff = await requireModule("stock", "EDIT");
+  const parsed = stockUnitChangeSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "Проверьте поля", fieldErrors: flattenZodError(parsed.error) };
+  const { unit, factor, comment } = parsed.data;
+  const item = await prisma.stockItem.findUnique({ where: { id }, select: { name: true, unit: true } });
+  if (!item) return { ok: false, error: "Позиция не найдена" };
+  if (item.unit === unit) return { ok: false, error: "У позиции уже эта единица", fieldErrors: { unit: "Выберите другую единицу" } };
+  const text = unitChangeText(item.unit, unit, factor);
+
+  const [moves, recipes, balances] = await Promise.all([
+    prisma.stockMovement.count({ where: { stockItemId: id } }),
+    prisma.recipeLine.count({ where: { stockItemId: id } }),
+    prisma.warehouseStock.count({ where: { stockItemId: id, quantity: { not: 0 } } }),
+  ]);
+  const hasHistory = moves + recipes + balances > 0;
+  const policy = await getStockPolicy();
+  if (hasHistory && policy.responsibleIds.length > 0 && !policy.responsibleIds.includes(staff.id)) {
+    const duplicate = await prisma.stockRequest.count({ where: { stockItemId: id, type: "UNIT_CHANGE", status: "PENDING" } });
+    if (duplicate) return { ok: false, error: "Заявка на смену единицы уже ждёт подтверждения" };
+    await prisma.stockRequest.create({
+      data: {
+        stockItemId: id,
+        warehouseId: await defaultWarehouseId(),
+        type: "UNIT_CHANGE",
+        amount: 0,
+        quantityAtRequest: 0,
+        oldUnit: item.unit,
+        newUnit: unit,
+        unitFactor: factor,
+        comment,
+        requestedById: staff.id,
+        requestedByName: staff.name,
+      },
+    });
+    await audit(staff, { section: "stock", action: "request", summary: `Заявка на подтверждение: ${text} «${item.name}» — ${comment}`, entityId: id });
+    const e = (v: string) => v.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
+    await notifyUsers(
+      policy.responsibleIds,
+      `Склад: заявка от ${staff.name}`,
+      [`<b>📦 Заявка на подтверждение</b>`, e(`${text} «${item.name}»`), `Причина: ${e(comment)}`, `От: ${e(staff.name)}`, "", `${getSiteUrl()}/admin/stock?tab=requests`].join("\n")
+    );
+    done();
+    return { ok: true, pending: true };
+  }
+
+  const result = await changeStockItemUnit(id, unit, factor, `${text} — ${comment}`, staff.name);
+  if (!result.ok) return result;
+  await audit(staff, { section: "stock", action: "update", summary: `${text} «${item.name}» — ${comment}`, entityId: id });
+  done();
+  return { ok: true };
+}
+
+/** Подтверждение заявки на смену единицы */
+async function approveUnitChange(
+  request: { id: string; stockItemId: string; oldUnit: StockUnitCode | null; newUnit: StockUnitCode | null; unitFactor: unknown; comment: string | null; requestedById: string | null; requestedByName: string; stockItem: { name: string; unit: StockUnitCode } },
+  me: StaffUser
+): Promise<ActionResult> {
+  const rollback = () => prisma.stockRequest.update({ where: { id: request.id }, data: { status: "PENDING", decidedByName: null, decidedAt: null, decisionNote: null } });
+  if (!request.newUnit || !request.oldUnit) {
+    await rollback();
+    return { ok: false, error: "Заявка повреждена — отклоните её" };
+  }
+  // Единицу уже поменяли другим способом — подтверждать нечего
+  if (request.stockItem.unit !== request.oldUnit) {
+    await rollback();
+    return { ok: false, error: "Единица позиции уже изменилась — отклоните заявку" };
+  }
+  const factor = toNumber(request.unitFactor ?? 1);
+  const text = unitChangeText(request.oldUnit, request.newUnit, factor);
+  const comment = [text, request.comment, `заявка: ${request.requestedByName}, подтвердил: ${me.name}`].filter(Boolean).join(" · ");
+  const result = await changeStockItemUnit(request.stockItemId, request.newUnit, factor, comment, request.requestedByName);
+  if (!result.ok) {
+    await rollback();
+    return result;
+  }
+  await audit(me, { section: "stock", action: "approve", summary: `Подтверждена заявка ${request.requestedByName}: ${text} «${request.stockItem.name}»`, entityId: request.stockItemId });
+  if (request.requestedById) {
+    await notifyUsers([request.requestedById], "Склад: заявка подтверждена", `✅ Заявка подтверждена (${me.name}): ${text} «${request.stockItem.name}»`);
+  }
+  done();
+  return { ok: true };
 }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, Loader2, Undo2, X } from "lucide-react";
 import { approveStockRequest, cancelStockRequest, rejectStockRequest, saveStockApprovalTypes } from "@/lib/actions/stock";
-import { formatQty, type ManualStockOp, type StockUnitCode } from "@/lib/stock-calc";
+import { formatQty, UNIT_LABELS, type ManualStockOp, type StockUnitCode } from "@/lib/stock-calc";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,8 +16,12 @@ export interface StockRequestRow {
   id: string;
   itemName: string;
   unit: StockUnitCode;
-  type: ManualStockOp;
+  type: ManualStockOp | "UNIT_CHANGE";
   amount: number;
+  /** Смена единицы: была → станет, множитель */
+  oldUnit?: StockUnitCode | null;
+  newUnit?: StockUnitCode | null;
+  unitFactor?: number | null;
   quantityAtRequest: number;
   /** Остаток сейчас — для инвентаризации видно, как изменится */
   quantityNow: number;
@@ -38,7 +42,17 @@ function when(iso: string) {
   return new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Chisinau", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 }
 
+const REQUEST_LABELS: Record<StockRequestRow["type"], string> = { ...OP_LABELS, UNIT_CHANGE: "Смена единицы" };
+
 function describe(r: StockRequestRow, tt: AdminT) {
+  if (r.type === "UNIT_CHANGE") {
+    const from = r.oldUnit ? tt(UNIT_LABELS[r.oldUnit]) : "?";
+    const to = r.newUnit ? tt(UNIT_LABELS[r.newUnit]) : "?";
+    const factor = r.unitFactor ?? 1;
+    return factor === 1
+      ? tt("{0} → {1}, числа без изменений", { 0: from, 1: to })
+      : tt("{0} → {1}, количества ×{2}", { 0: from, 1: to, 2: new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 6 }).format(factor) });
+  }
   // Рассмотренная заявка: остаток уже другой — показываем, что просили и сколько было тогда
   if (r.status !== "PENDING") {
     const what = r.type === "RECEIPT" ? `+${formatQty(r.amount, r.unit, tt)}` : r.type === "WRITE_OFF" ? `−${formatQty(r.amount, r.unit, tt)}` : tt("факт {0}", { 0: formatQty(r.amount, r.unit, tt) });
@@ -104,7 +118,7 @@ export function StockRequests({
             <li key={r.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
               <div className="min-w-56 flex-1 space-y-0.5 text-sm">
                 <p className="flex flex-wrap items-center gap-2">
-                  <Badge variant={r.type === "RECEIPT" ? "success" : r.type === "WRITE_OFF" ? "destructive" : "secondary"}>{tt(OP_LABELS[r.type])}</Badge>
+                  <Badge variant={r.type === "RECEIPT" ? "success" : r.type === "WRITE_OFF" ? "destructive" : "secondary"}>{tt(REQUEST_LABELS[r.type])}</Badge>
                   <b>{r.itemName}</b>
                   <span className="tabular-nums">{describe(r, tt)}</span>
                 </p>

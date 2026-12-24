@@ -2,7 +2,7 @@
 
 A guide for the pizzeria owner and staff: how to work in the site's admin panel,
 what each section does and how to handle common tasks. It describes version
-**0.26**. The current version is shown at the bottom of the admin menu (`ver: …`);
+**0.27**. The current version is shown at the bottom of the admin menu (`ver: …`);
 click it to see the changelog.
 
 The admin panel can be switched to English (RU / EN in the header). The guide
@@ -104,7 +104,7 @@ sign-in lasts as long as the administrator set (30 days by default) — see
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.26.1`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.27.0`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -298,7 +298,19 @@ For administrators and hall managers.
 ### 4.1. Items and sections
 
 - An **item** is an ingredient (flour, mozzarella) or a resale product (Coca-Cola
-  0.5 l). Units: kg, g, l, ml, pcs — the unit cannot be changed after creation.
+  0.5 l). Units: kg, g, l, ml, pcs.
+- **Warehouse** — the top of the item card shows which warehouse the stock and
+  minimum belong to. Name, section and unit are shared by all warehouses. When adding
+  an item with several warehouses, you choose the warehouse for the initial stock.
+- **Wrong unit** (pcs instead of kg) — «Изменить единицу» (change unit) in the item
+  card: new unit, factor and reason. For kg ↔ g and l ↔ ml the factor is filled in
+  (×1000 / ÷1000); 1 keeps the numbers (the unit was simply chosen wrong). Stock and
+  minimums in all warehouses, recipes, the journal and pending requests are
+  recalculated; the journal gets a «Смена единицы» (unit change) entry.
+  If a person responsible for stock is assigned, for an item with history
+  (movements, recipes, stock) a change by other staff goes to them **for approval** —
+  in the «Заявки» (requests) tab. A new item without history can be changed by anyone
+  with "Edit" access to stock.
 - **«Добавить позицию»** (add item): while you type the name, existing items appear
   — clicking one opens a receipt for it, so you don't create a duplicate — and so
   do catalog products (for drinks). Two items with the same name cannot exist.

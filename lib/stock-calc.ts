@@ -271,3 +271,22 @@ export function mergeAvailability(perWarehouse: Map<string, ProductAvailability>
   }
   return result;
 }
+
+/* ─────────────── Смена единицы измерения ─────────────── */
+
+/**
+ * Множитель пересчёта количеств при смене единицы: кг ↔ г и л ↔ мл — ×1000 / ÷1000.
+ * Для остальных пар (шт ↔ кг, кг ↔ л) — 1: единица была выбрана по ошибке, числа
+ * остаются; при необходимости множитель задают вручную (1 шт = 0,5 кг → 0,5).
+ */
+export function suggestedUnitFactor(from: StockUnitCode, to: StockUnitCode): number {
+  const pair = `${from}>${to}`;
+  if (pair === "KG>G" || pair === "L>ML") return 1000;
+  if (pair === "G>KG" || pair === "ML>L") return 0.001;
+  return 1;
+}
+
+/** Количество в новой единице (3 знака — как в базе) */
+export function convertQty(value: number, factor: number): number {
+  return Math.round(value * factor * 1000) / 1000;
+}

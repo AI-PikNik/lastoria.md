@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/format";
 import { CONFIRMED_STATUSES } from "@/lib/constants";
 import { parseVariants } from "@/lib/variants";
-import { orderConsumption, round3, stockDiff, type RecipeLineLite } from "@/lib/stock-calc";
+import { orderConsumption, round3, stockDiff, type RecipeLineLite, type StockUnitCode } from "@/lib/stock-calc";
 import { notifyLowStock } from "@/lib/notifications";
 import { getWarehouses, warehouseForLocation } from "@/lib/warehouses";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -196,4 +196,46 @@ export async function checkLowStock(warehouseId: string, stockItemIds: string[])
       { warehouseId, warehouseName: name }
     );
   }
+}
+
+/**
+ * Смена единицы измерения позиции. Остатки и минимумы на всех складах, рецепты,
+ * история журнала и ожидающие заявки пересчитываются множителем (кг → г: ×1000;
+ * единица выбрана по ошибке: ×1), чтобы все числа остались в одной единице.
+ * В журнал каждого склада с остатком — запись «Смена единицы».
+ */
+export async function changeStockItemUnit(
+  stockItemId: string,
+  newUnit: StockUnitCode,
+  factor: number,
+  comment: string,
+  userName: string
+): Promise<{ ok: true; oldUnit: StockUnitCode } | { ok: false; error: string }> {
+  const item = await prisma.stockItem.findUnique({ where: { id: stockItemId }, select: { unit: true } });
+  if (!item) return { ok: false, error: "Позиция не найдена" };
+  if (item.unit === newUnit) return { ok: false, error: "У позиции уже эта единица" };
+  if (!(factor > 0) || factor > 1_000_000) return { ok: false, error: "Множитель должен быть больше нуля" };
+  const oldUnit = item.unit as StockUnitCode;
+
+  const touched: string[] = [];
+  await prisma.$transaction(async (tx) => {
+    await tx.stockItem.update({ where: { id: stockItemId }, data: { unit: newUnit } });
+    if (factor !== 1) {
+      // round(…, 3) — столько знаков хранит база
+      await tx.$executeRaw`UPDATE "warehouse_stock" SET "quantity" = round("quantity" * ${factor}::numeric, 3), "minQuantity" = round("minQuantity" * ${factor}::numeric, 3) WHERE "stockItemId" = ${stockItemId}`;
+      await tx.$executeRaw`UPDATE "recipe_lines" SET "quantity" = round("quantity" * ${factor}::numeric, 3) WHERE "stockItemId" = ${stockItemId}`;
+      await tx.$executeRaw`UPDATE "stock_movements" SET "delta" = round("delta" * ${factor}::numeric, 3), "balanceAfter" = round("balanceAfter" * ${factor}::numeric, 3) WHERE "stockItemId" = ${stockItemId}`;
+      await tx.$executeRaw`UPDATE "stock_requests" SET "amount" = round("amount" * ${factor}::numeric, 3), "quantityAtRequest" = round("quantityAtRequest" * ${factor}::numeric, 3) WHERE "stockItemId" = ${stockItemId} AND "status" = 'PENDING' AND "type" <> 'UNIT_CHANGE'`;
+    }
+    const balances = await tx.warehouseStock.findMany({ where: { stockItemId }, select: { warehouseId: true, quantity: true } });
+    for (const b of balances) {
+      touched.push(b.warehouseId);
+      await tx.stockMovement.create({
+        data: { stockItemId, warehouseId: b.warehouseId, type: "UNIT_CHANGE", delta: 0, balanceAfter: b.quantity, userName, comment },
+      });
+    }
+  });
+  for (const wh of touched) await checkLowStock(wh, [stockItemId]);
+  await refreshStockVisibility();
+  return { ok: true, oldUnit };
 }

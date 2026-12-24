@@ -221,6 +221,7 @@ const MOVE_LABELS: Record<string, string> = {
   ORDER: "Расход по заказу",
   ORDER_RETURN: "Возврат по заказу",
   TRANSFER_OUT: "Перемещение на другой склад",
+  UNIT_CHANGE: "Смена единицы измерения",
   TRANSFER_IN: "Перемещение с другого склада",
 };
 
