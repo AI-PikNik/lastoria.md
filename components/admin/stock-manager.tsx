@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowRightLeft, ClipboardCheck, History, Loader2, Minus, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { adjustStockItem, changeStockUnit, deleteStockItem, renameStockSection, saveStockItem, transferStockItem } from "@/lib/actions/stock";
+import { addItemToWarehouse, adjustStockItem, changeStockUnit, deleteStockItem, removeItemFromWarehouse, renameStockSection, saveStockItem, transferStockItem } from "@/lib/actions/stock";
 import { convertQty, formatQty, STOCK_UNITS, suggestedUnitFactor, suggestStockNames, UNIT_LABELS, type StockUnitCode } from "@/lib/stock-calc";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +31,8 @@ export interface StockRow {
   externalCode: string;
   /** В скольких рецептах используется */
   recipes: number;
+  /** Позиция есть на этом складе (в его выборке) */
+  inWarehouse: boolean;
 }
 
 type Adjust = { item: StockRow; type: "RECEIPT" | "WRITE_OFF" | "INVENTORY" };
@@ -82,10 +84,22 @@ export function StockManager({
   const [query, setQuery] = React.useState("");
   const [showHidden, setShowHidden] = React.useState(false);
   const [renaming, setRenaming] = React.useState<string | null>(null);
+  // Позиции других складов — по переключателю (у каждого склада своя выборка)
+  const [showOthers, setShowOthers] = React.useState(false);
+  const othersCount = items.filter((i) => !i.inWarehouse && i.isActive).length;
 
   const visible = items.filter(
-    (i) => (showHidden || i.isActive) && (!query.trim() || i.name.toLowerCase().includes(query.trim().toLowerCase()))
+    (i) =>
+      (i.inWarehouse || showOthers) &&
+      (showHidden || i.isActive) &&
+      (!query.trim() || i.name.toLowerCase().includes(query.trim().toLowerCase()))
   );
+  const addHere = async (item: StockRow) => {
+    const result = await addItemToWarehouse(item.id, warehouseId);
+    if (!result.ok) toast.error(tt(result.error ?? "Ошибка"));
+    else toast.success(tt("«{0}» добавлена на этот склад", { 0: item.name }));
+    router.refresh();
+  };
   const grouped = new Map<string, StockRow[]>();
   for (const item of visible) grouped.set(item.section || "Без раздела", [...(grouped.get(item.section || "Без раздела") ?? []), item]);
 
@@ -101,7 +115,18 @@ export function StockManager({
         <label className="flex items-center gap-2 text-sm">
           <Switch checked={showHidden} onCheckedChange={setShowHidden} /> {tt("Показать скрытые")}
         </label>
+        {multi && othersCount > 0 && (
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={showOthers} onCheckedChange={setShowOthers} /> {tt("Позиции других складов ({0})", { 0: othersCount })}
+          </label>
+        )}
       </div>
+
+      {items.length > 0 && !items.some((i) => i.inWarehouse) && !showOthers && (
+        <p className="rounded-xl border-2 border-dashed border-border-strong p-6 text-center text-sm text-muted-foreground">
+          {tt("На этом складе пока нет позиций. Добавьте новую или включите «Позиции других складов» и добавьте нужные сюда.")}
+        </p>
+      )}
 
       {items.length === 0 && (
         <p className="rounded-xl border-2 border-dashed border-border-strong p-6 text-center text-sm text-muted-foreground">
@@ -127,6 +152,7 @@ export function StockManager({
                   <div className="min-w-48 flex-1">
                     <p className="flex flex-wrap items-center gap-2 font-medium">
                       {item.name}
+                      {!item.inWarehouse && <Badge variant="outline">{tt("нет на этом складе")}</Badge>}
                       {!item.isActive && <Badge variant="outline">{tt("скрыта")}</Badge>}
                       {low && <Badge variant="destructive">{tt("ниже минимума")}</Badge>}
                       {item.recipes === 0 && <Badge variant="outline">{tt("нет в рецептах")}</Badge>}
@@ -136,6 +162,14 @@ export function StockManager({
                       {item.note && ` · ${item.note}`}
                     </p>
                   </div>
+                  {!item.inWarehouse ? (
+                    isAdmin && (
+                      <Button size="sm" variant="outline" onClick={() => addHere(item)}>
+                        <Plus /> {tt("Добавить на этот склад")}
+                      </Button>
+                    )
+                  ) : (
+                  <>
                   <span className={cn("min-w-24 text-right text-lg font-bold tabular-nums", low ? "text-destructive" : item.quantity < 0 && "text-destructive")}>
                     {formatQty(item.quantity, item.unit, tt)}
                   </span>
@@ -179,6 +213,8 @@ export function StockManager({
                       </Button>
                     )}
                   </div>
+                  </>
+                  )}
                 </li>
               );
             })}
@@ -507,7 +543,7 @@ function ItemForm({
               ))}
           </NativeSelect>
           <span className="block text-xs font-normal text-muted-foreground">
-            {tt("Начальный остаток и минимум — для этого склада. Позиция появится на всех складах (с нулевым остатком), рецепты — общие.")}
+            {tt("Позиция появится только на этом складе — с начальным остатком и минимумом. На другой склад её можно добавить позже; рецепты общие.")}
           </span>
         </label>
       ) : (
@@ -516,7 +552,7 @@ function ItemForm({
           <span className="block text-xs text-muted-foreground">
             {multiWarehouse
               ? tt("Остаток и минимум — для этого склада. Название, раздел и единица — общие для всех складов.")
-              : tt("Остаток и минимум — для этого склада. Если складов станет несколько, позиция будет на каждом.")}
+              : tt("Остаток и минимум — для этого склада. Если складов станет несколько, у каждого будет своя выборка позиций.")}
           </span>
         </p>
       )}
@@ -558,7 +594,7 @@ function ItemForm({
                   <span>
                     {h.name}
                     <span className="block text-xs text-muted-foreground">
-                      {tt("уже на складе:")}{" "}{formatQty(h.quantity, h.unit, tt)}
+                      {h.inWarehouse ? <>{tt("уже на складе:")}{" "}{formatQty(h.quantity, h.unit, tt)}</> : tt("есть на другом складе — приход добавит её сюда")}
                       {h.section && ` · ${h.section}`}
                       {!h.isActive && tt(" · скрыта")}
                     </span>
@@ -652,6 +688,31 @@ function ItemForm({
         {tt("Используется (выключите вместо удаления)")}
         <Switch checked={v.isActive} onCheckedChange={(on) => set("isActive", on)} />
       </label>
+      {item && multiWarehouse && item.inWarehouse && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm">
+          <span>
+            {tt("Убрать позицию из выборки склада «{0}»", { 0: whName })}
+            <span className="block text-xs text-muted-foreground">{tt("Только с нулевым остатком. На других складах позиция останется.")}</span>
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="text-destructive"
+            onClick={async () => {
+              if (!(await askConfirm(tt("Убрать «{0}» со склада «{1}»?", { 0: item.name, 1: whName })))) return;
+              const result = await removeItemFromWarehouse(item.id, warehouseId);
+              if (!result.ok) toast.error(tt(result.error ?? "Ошибка"));
+              else {
+                toast.success(tt("Позиция убрана с этого склада"));
+                onDone();
+              }
+            }}
+          >
+            {tt("Убрать со склада")}
+          </Button>
+        </div>
+      )}
       <Button type="submit" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />} {tt("Сохранить")}
       </Button>

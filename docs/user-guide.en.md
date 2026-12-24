@@ -2,7 +2,7 @@
 
 A guide for the pizzeria owner and staff: how to work in the site's admin panel,
 what each section does and how to handle common tasks. It describes version
-**0.27**. The current version is shown at the bottom of the admin menu (`ver: …`);
+**0.28**. The current version is shown at the bottom of the admin menu (`ver: …`);
 click it to see the changelog.
 
 The admin panel can be switched to English (RU / EN in the header). The guide
@@ -104,7 +104,7 @@ sign-in lasts as long as the administrator set (30 days by default) — see
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.27.1`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.28.0`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -413,8 +413,16 @@ share one.
 - **«Заведения и их склады»** (Locations and their warehouses, same tab): choose a
   warehouse for each location. Choose the same warehouse for two locations and they
   share the stock.
-- **The item list and recipes are shared.** Balances, minimums ("Time to buy"),
-  journal and requests are per warehouse. The warehouse switcher is at the top of
+- **Each warehouse has its own set of items.** A warehouse shows only its items,
+  and its sections are built from them. The **«Позиции других складов»** (items of
+  other warehouses) switch shows the rest — with an **«Добавить на этот склад»** (add to
+  this warehouse) button. A new item is created in the chosen warehouse; a receipt or
+  transfer also adds the item to a warehouse. **«Убрать со склада»** (remove from
+  warehouse, in the item card) — only with zero stock, no pending requests, and if the
+  item exists in another warehouse.
+- **Recipes are shared.** If an order writes off an item from a warehouse where it is
+  missing, it appears there with a negative balance — a signal to restock. Balances,
+  minimums ("Time to buy"), journal and requests are per warehouse. The warehouse switcher is at the top of
   the Stock section; by default it opens the staff member's location warehouse.
 - **«Переместить»** (transfer) on an item moves a quantity to another warehouse.
   Both journals show «Перемещение →» / «Перемещение ←». If write-offs need approval,

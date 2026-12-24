@@ -264,13 +264,15 @@ async function stock(q: ExportQuery): Promise<ExportTable> {
   for (const w of warehouses) {
     for (const i of items) {
       const b = i.balances.find((x) => x.warehouseId === w.id);
+      // Только позиции из выборки склада
+      if (!b) continue;
       rows.push([
         i.externalCode ?? "",
         i.name,
         i.section ?? "",
         UNIT_LABELS[i.unit],
-        toNumber(b?.quantity ?? 0),
-        b?.minQuantity != null ? toNumber(b.minQuantity) : null,
+        toNumber(b.quantity),
+        b.minQuantity != null ? toNumber(b.minQuantity) : null,
         i.isActive ? "да" : "нет",
         w.name,
       ]);

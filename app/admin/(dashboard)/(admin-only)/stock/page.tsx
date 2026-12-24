@@ -79,7 +79,10 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
     note: r.note ?? "",
     externalCode: r.externalCode ?? "",
     recipes: r._count.recipeLines,
+    // Своя выборка у каждого склада; при одном складе — все позиции
+    inWarehouse: !multi || balances.has(r.id),
   }));
+  const here = items.filter((i) => i.inWarehouse);
   const byId = new Map(items.map((i) => [i.id, i]));
   // Названия товаров каталога — подсказки для позиций «для перепродажи» (напитки и т. п.)
   const catalogNames =
@@ -87,7 +90,7 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
       ? (await prisma.product.findMany({ select: { slug: true, translations: true } })).map((p) => adminName(p.translations, p.slug))
       : [];
   const sections = [...new Set(items.map((i) => i.section).filter(Boolean))].sort();
-  const lowCount = items.filter((i) => i.isActive && i.minQuantity != null && i.quantity < i.minQuantity).length;
+  const lowCount = here.filter((i) => i.isActive && i.minQuantity != null && i.quantity < i.minQuantity).length;
 
   // Ответственный за учёт и заявки на подтверждение
   const policy = await getStockPolicy();
@@ -218,8 +221,8 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
           <ApprovalSettings types={policy.approvalTypes} responsibleNames={responsibleNames} canEdit={isSuperAdmin(me.role)} />
         </div>
       )}
-      {tab === "buy" && <BuyList items={items} />}
-      {tab === "portions" && <Portions stock={new Map(items.map((i) => [i.id, i.quantity]))} />}
+      {tab === "buy" && <BuyList items={here} />}
+      {tab === "portions" && <Portions stock={new Map(here.map((i) => [i.id, i.quantity]))} />}
       {tab === "journal" && <Journal itemFilter={itemFilter} byId={byId} warehouseId={wh} baseHref={href({ tab: "journal", item: "" })} />}
     </div>
   );

@@ -81,7 +81,9 @@ export function SuggestInput({
         }}
       />
       {hints.length > 0 && (
-        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-30 mt-1 max-h-60 overflow-y-auto rounded-lg border-2 border-border-strong bg-card py-1 text-sm shadow-lg">
+        // Список в потоке формы, а не поверх: внутри окна (диалога) «висящий» список обрезается
+        // краем окна и даёт вторую прокрутку; так окно просто становится выше
+        <ul id={listId} role="listbox" className="mt-1 max-h-48 overflow-y-auto rounded-lg border-2 border-border-strong bg-card py-1 text-sm shadow-sm">
           {hints.map((hint, index) => (
             <li key={hint}>
               <button

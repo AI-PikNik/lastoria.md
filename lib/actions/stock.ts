@@ -462,3 +462,45 @@ async function approveUnitChange(
   done();
   return { ok: true };
 }
+
+/** Добавить позицию в выборку склада (позиция появляется в его остатках с нулём) */
+export async function addItemToWarehouse(id: string, warehouse: string): Promise<ActionResult> {
+  const me = await requireModule("stock", "EDIT");
+  const wh = await resolveWarehouse(warehouse);
+  if (!wh) return { ok: false, error: "Склад не найден или выключен — обновите страницу" };
+  const item = await prisma.stockItem.findUnique({ where: { id }, select: { name: true } });
+  if (!item) return { ok: false, error: "Позиция не найдена" };
+  await prisma.warehouseStock.upsert({
+    where: { warehouseId_stockItemId: { warehouseId: wh.id, stockItemId: id } },
+    create: { warehouseId: wh.id, stockItemId: id },
+    update: {},
+  });
+  await audit(me, { section: "stock", action: "update", summary: `Позиция «${item.name}» добавлена на склад «${wh.name}»`, entityId: id });
+  done();
+  return { ok: true };
+}
+
+/**
+ * Убрать позицию из выборки склада. Только с нулевым остатком, без ожидающих
+ * заявок и если позиция есть ещё на каком-то складе (иначе её не будет видно нигде).
+ */
+export async function removeItemFromWarehouse(id: string, warehouse: string): Promise<ActionResult> {
+  const me = await requireModule("stock", "EDIT");
+  const wh = await resolveWarehouse(warehouse, { requireActive: false });
+  if (!wh) return { ok: false, error: "Склад не найден — обновите страницу" };
+  const [item, rows, pending] = await Promise.all([
+    prisma.stockItem.findUnique({ where: { id }, select: { name: true } }),
+    prisma.warehouseStock.findMany({ where: { stockItemId: id }, select: { warehouseId: true, quantity: true } }),
+    prisma.stockRequest.count({ where: { stockItemId: id, warehouseId: wh.id, status: "PENDING" } }),
+  ]);
+  if (!item) return { ok: false, error: "Позиция не найдена" };
+  const here = rows.find((r) => r.warehouseId === wh.id);
+  if (!here) return { ok: true };
+  if (toNumber(here.quantity) !== 0) return { ok: false, error: "На складе есть остаток — сначала спишите его или переместите на другой склад." };
+  if (pending > 0) return { ok: false, error: "По позиции на этом складе есть заявка — сначала рассмотрите её." };
+  if (rows.length < 2) return { ok: false, error: "Позиция есть только на этом складе. Чтобы убрать её совсем — выключите «Используется»." };
+  await prisma.warehouseStock.delete({ where: { warehouseId_stockItemId: { warehouseId: wh.id, stockItemId: id } } });
+  await audit(me, { section: "stock", action: "update", summary: `Позиция «${item.name}» убрана со склада «${wh.name}»`, entityId: id });
+  done();
+  return { ok: true };
+}
