@@ -52,7 +52,8 @@ const DialogContent = React.forwardRef<
   const startDrag = React.useCallback(
     (e: React.PointerEvent) => {
       if (!movable || !canDrag(e) || !box.current) return;
-      e.preventDefault();
+      // Без preventDefault: щелчок по заголовку должен снимать фокус с поля (закрывать подсказки);
+      // выделение текста при перетаскивании отключается через user-select
       const start = { x: e.clientX, y: e.clientY };
       const from = { ...offset };
       const rect = box.current.getBoundingClientRect();
