@@ -219,7 +219,8 @@ export function SettingsForm({ initial }: { initial: SettingsFormValues }) {
           <ConnectBotButton />
           <span className="text-muted-foreground">{tt("Один раз после установки токена: тогда сотрудники смогут подключать Telegram кнопкой.")}</span>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
+        {/* items-end: подписи разной длины переносятся, а поля стоят на одной линии */}
+        <div className="grid items-end gap-4 md:grid-cols-3">
           <Text label={tt("Общий чат: chat ID (пусто — из .env)")} value={v.telegramChatId} onChange={(x) => set("telegramChatId", x)} placeholder="-1001234567890" error={errors.telegramChatId} />
           <Text label={tt("Тема для заказов (номер)")} value={v.telegramThreadId} onChange={(x) => set("telegramThreadId", x)} placeholder={tt("пусто — общая лента")} error={errors.telegramThreadId} />
           <Text label={tt("Тема для «Пора закупить» (номер)")} value={v.telegramStockThreadId} onChange={(x) => set("telegramStockThreadId", x)} placeholder={tt("пусто — как для заказов")} error={errors.telegramStockThreadId} />

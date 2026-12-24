@@ -1403,4 +1403,13 @@ export const EN_SECTIONS: Record<string, string> = {
   "Заявка на смену единицы уже ждёт подтверждения": "A unit change request is already awaiting approval",
   "Заявка повреждена — отклоните её": "The request is damaged — reject it",
   "Единица позиции уже изменилась — отклоните заявку": "The item’s unit has already changed — reject the request",
+  "Заметка": "Note",
+  "фасовка, особенности": "packaging, specifics",
+  "Выберите из подсказок или впишите новый": "Pick a suggestion or type a new one",
+  "Удалить раздел «{0}»? Позиции не удаляются — они окажутся «Без раздела».": "Delete section “{0}”? Items are not deleted — they move to “No section”.",
+  "Раздел удалён": "Section deleted",
+  "Переименуйте раздел или перенесите его позиции в другой раздел. Сами позиции не меняются.": "Rename the section or move its items to another section. The items themselves don’t change.",
+  "Новое название": "New name",
+  "Впишите новое название или выберите существующий раздел из подсказок — позиции перейдут в него.": "Type a new name or pick an existing section from the suggestions — the items will move to it.",
+  "Удалить раздел": "Delete section",
 };

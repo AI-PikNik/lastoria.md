@@ -41,3 +41,17 @@ describe("смена единицы позиции склада", () => {
     for (const table of ["warehouse_stock", "recipe_lines", "stock_movements", "stock_requests"]) expect(src).toContain(`UPDATE "${table}"`);
   });
 });
+
+describe("вёрстка: правила проекта", () => {
+  it("нет <datalist> — на Android список залипает; подсказки только через SuggestInput", async () => {
+    const { execSync } = await import("node:child_process");
+    const found = execSync("grep -rln '<datalist' app components || true").toString().trim();
+    expect(found).toBe("");
+  });
+
+  it("окна перетаскиваются на компьютере за заголовок", () => {
+    const src = read("components/ui/dialog.tsx");
+    expect(src).toContain("movable = true");
+    expect(src).toContain('matchMedia("(min-width: 1024px)")');
+  });
+});

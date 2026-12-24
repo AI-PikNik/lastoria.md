@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { SuggestInput } from "@/components/admin/suggest-input";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { LOCALES, LOCALE_LABELS, LOCALE_SHORT, type AppLocale } from "@/lib/i18n/locales";
@@ -170,18 +171,14 @@ export function CategoryEditor({
           {kind === "CUSTOM" && (
             <label className="block space-y-1 rounded-lg border-2 border-border-strong p-3 text-sm font-medium">
               {tt("Своя группа для аналитики")}
-              <Input
+              <SuggestInput
+                id="analytics-label"
                 value={analyticsLabel}
-                onChange={(e) => setAnalyticsLabel(e.target.value)}
-                list="analytics-labels"
+                onChange={setAnalyticsLabel}
+                values={labelSuggestions}
                 maxLength={60}
                 placeholder={tr.ru.name || tr.ro.name || tt("Например: Десерты")}
               />
-              <datalist id="analytics-labels">
-                {labelSuggestions.map((label) => (
-                  <option key={label} value={label} />
-                ))}
-              </datalist>
               <span className="block text-xs font-normal text-muted-foreground">
                 {tt("Под этим названием группа видна в «Аналитика → По типам групп». Группы с одинаковым названием считаются вместе (можно выбрать уже созданное из списка). Пусто — используется название группы.")}
               </span>

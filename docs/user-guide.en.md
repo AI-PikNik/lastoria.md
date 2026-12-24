@@ -104,7 +104,7 @@ sign-in lasts as long as the administrator set (30 days by default) — see
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.27.0`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.27.1`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -317,7 +317,12 @@ For administrators and hall managers.
 - **Minimum quantity** — below it, a "Time to restock" alert is sent.
 - **1C code** — for the [export](#11-export-to-1c).
 - **Sections** ("Cheese", "Drinks") — «Изменить» (edit) next to a section name
-  renames it for all its items; a matching name merges sections.
+  renames it for all its items; picking an existing section from the suggestions
+  moves the items into it. **«Удалить раздел»** (delete section) — items are not
+  deleted, they move to "No section".
+- Fields with suggestions (section, supplier) show all options when tapped — pick
+  one or type your own.
+- On a computer, any window can be **dragged by its title** to see what is under it.
 - An item with movement history cannot be deleted — only switched off ("In use").
 
 ### 4.2. Receipt, write-off, stock count

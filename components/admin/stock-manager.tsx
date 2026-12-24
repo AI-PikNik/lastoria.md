@@ -594,12 +594,9 @@ function ItemForm({
       <div className="grid grid-cols-2 gap-3">
         <label className="block space-y-1 text-sm font-medium">
           {tt("Раздел")}
-          <Input value={v.section} onChange={(e) => set("section", e.target.value)} list="stock-sections" placeholder={tt("Сыры")} />
-          <datalist id="stock-sections">
-            {sections.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
+          {/* Свои подсказки вместо встроенного datalist: на Android встроенный список «залипает» поверх формы */}
+          <SuggestInput id="stock-item-section" value={v.section} onChange={(x) => set("section", x)} values={sections} placeholder={tt("Сыры")} maxLength={60} />
+          <span className="block text-xs font-normal text-muted-foreground">{tt("Выберите из подсказок или впишите новый")}</span>
         </label>
         <label className="block space-y-1 text-sm font-medium">
           {tt("Единица")}
@@ -643,8 +640,8 @@ function ItemForm({
       </div>
       <div className="grid grid-cols-[1fr_auto] gap-3 sm:grid-cols-[1fr_10rem]">
         <label className="block space-y-1 text-sm font-medium">
-          {tt("Заметка (фасовка и т. п.)")}
-          <Input value={v.note} onChange={(e) => set("note", e.target.value)} />
+          {tt("Заметка")}
+          <Input value={v.note} onChange={(e) => set("note", e.target.value)} placeholder={tt("фасовка, особенности")} />
         </label>
         <label className="block space-y-1 text-sm font-medium">
           {tt("Код в 1С")}
@@ -787,12 +784,28 @@ function SectionForm({ section, sections, onDone }: { section: string; sections:
   const [name, setName] = React.useState(section);
   const [pending, setPending] = React.useState(false);
   const merge = name.trim() !== section && sections.includes(name.trim());
+  // Удалить раздел: позиции остаются, но «Без раздела»
+  const remove = async () => {
+    if (!(await askConfirm(tt("Удалить раздел «{0}»? Позиции не удаляются — они окажутся «Без раздела».", { 0: section })))) return;
+    setPending(true);
+    const result = await renameStockSection(section, "");
+    setPending(false);
+    if (!result.ok) {
+      toast.error(tt(result.error ?? "Ошибка"));
+      return;
+    }
+    toast.success(tt("Раздел удалён"));
+    onDone();
+  };
   return (
     <form
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!name.trim() && !(await askConfirm(tt("Убрать раздел «{0}»? Позиции останутся — «Без раздела».", { 0: section })))) return;
+        if (!name.trim()) {
+          await remove();
+          return;
+        }
         setPending(true);
         const result = await renameStockSection(section, name);
         setPending(false);
@@ -806,21 +819,24 @@ function SectionForm({ section, sections, onDone }: { section: string; sections:
     >
       <DialogHeader>
         <DialogTitle>{tt("Раздел «")}{section}»</DialogTitle>
-        <DialogDescription>{tt("Новое название применится ко всем позициям раздела. Пусто — позиции окажутся «Без раздела».")}</DialogDescription>
+        <DialogDescription>{tt("Переименуйте раздел или перенесите его позиции в другой раздел. Сами позиции не меняются.")}</DialogDescription>
       </DialogHeader>
       <label className="block space-y-1 text-sm font-medium">
-        {tt("Название раздела")}
-        <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} list="stock-sections-rename" maxLength={60} />
-        <datalist id="stock-sections-rename">
-          {sections.filter((s) => s !== section).map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
+        {tt("Новое название")}
+        <SuggestInput id="stock-section-rename" value={name} onChange={setName} values={sections.filter((s) => s !== section)} maxLength={60} />
+        <span className="block text-xs font-normal text-muted-foreground">
+          {tt("Впишите новое название или выберите существующий раздел из подсказок — позиции перейдут в него.")}
+        </span>
       </label>
       {merge && <p className="text-sm text-muted-foreground">{tt("Раздел «")}{name.trim()}{tt("» уже есть — позиции будут объединены в нём.")}</p>}
-      <Button type="submit" disabled={pending}>
-        {pending && <Loader2 className="animate-spin" />} {tt("Сохранить")}
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button type="submit" disabled={pending}>
+          {pending && <Loader2 className="animate-spin" />} {tt("Сохранить")}
+        </Button>
+        <Button type="button" variant="ghost" className="text-destructive" onClick={remove} disabled={pending}>
+          <Trash2 /> {tt("Удалить раздел")}
+        </Button>
+      </div>
     </form>
   );
 }

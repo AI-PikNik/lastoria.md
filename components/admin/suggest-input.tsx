@@ -16,6 +16,7 @@ export function SuggestInput({
   values,
   placeholder,
   maxLength = 120,
+  autoFocus,
 }: {
   id: string;
   value: string;
@@ -23,10 +24,13 @@ export function SuggestInput({
   values: string[];
   placeholder?: string;
   maxLength?: number;
+  autoFocus?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const [active, setActive] = React.useState(-1);
-  const hints = open ? suggestValues(value, values) : [];
+  // Пока не начали печатать — все варианты (кроме текущего): не нужно стирать текст, чтобы увидеть остальные
+  const [typed, setTyped] = React.useState(false);
+  const hints = open ? (typed ? suggestValues(value, values) : suggestValues("", values.filter((v) => v.trim().toLowerCase() !== value.trim().toLowerCase()))) : [];
   const listId = `${id}-list`;
 
   const pick = (hint: string) => {
@@ -42,6 +46,7 @@ export function SuggestInput({
         value={value}
         maxLength={maxLength}
         placeholder={placeholder}
+        autoFocus={autoFocus}
         autoComplete="off"
         role="combobox"
         aria-expanded={hints.length > 0}
@@ -49,10 +54,14 @@ export function SuggestInput({
         aria-autocomplete="list"
         onChange={(e) => {
           onChange(e.target.value);
+          setTyped(true);
           setOpen(true);
           setActive(-1);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          setTyped(false);
+          setOpen(true);
+        }}
         // задержка — чтобы успел сработать клик по подсказке
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => {
