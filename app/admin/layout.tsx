@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { getIconSources, iconMetadata } from "@/lib/favicon";
 import { Toaster } from "sonner";
@@ -7,6 +7,16 @@ import { fontVariables } from "@/theme/fonts";
 import { ConfirmHost } from "@/components/admin/confirm-dialog";
 import { AdminI18nProvider } from "@/components/admin/admin-i18n";
 import { adminDictionary, getAdminLocale } from "@/lib/admin-i18n/server";
+
+/**
+ * resizes-content: на телефоне клавиатура уменьшает область страницы — окна (диалоги)
+ * помещаются над клавиатурой, а не уходят под неё
+ */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  interactiveWidget: "resizes-content",
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   return {

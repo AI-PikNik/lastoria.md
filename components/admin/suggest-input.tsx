@@ -32,6 +32,15 @@ export function SuggestInput({
   const [typed, setTyped] = React.useState(false);
   const hints = open ? (typed ? suggestValues(value, values) : suggestValues("", values.filter((v) => v.trim().toLowerCase() !== value.trim().toLowerCase()))) : [];
   const listId = `${id}-list`;
+  // Список открылся — прокрутить его в видимую область (на телефоне снизу клавиатура)
+  const listRef = React.useRef<HTMLUListElement | null>(null);
+  const shown = hints.length > 0;
+  React.useEffect(() => {
+    if (!shown) return;
+    // после того как клавиатура изменит размер экрана
+    const timer = setTimeout(() => listRef.current?.scrollIntoView({ block: "nearest" }), 250);
+    return () => clearTimeout(timer);
+  }, [shown]);
 
   const pick = (hint: string) => {
     onChange(hint);
@@ -83,7 +92,7 @@ export function SuggestInput({
       {hints.length > 0 && (
         // Список в потоке формы, а не поверх: внутри окна (диалога) «висящий» список обрезается
         // краем окна и даёт вторую прокрутку; так окно просто становится выше
-        <ul id={listId} role="listbox" className="mt-1 max-h-48 overflow-y-auto rounded-lg border-2 border-border-strong bg-card py-1 text-sm shadow-sm">
+        <ul ref={listRef} id={listId} role="listbox" className="mt-1 max-h-48 overflow-y-auto rounded-lg border-2 border-border-strong bg-card py-1 text-sm shadow-sm">
           {hints.map((hint, index) => (
             <li key={hint}>
               <button
