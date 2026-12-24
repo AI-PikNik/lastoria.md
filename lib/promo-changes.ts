@@ -8,6 +8,8 @@ export interface PromoTerms {
   value: number;
   scope: string;
   targetIds: string[];
+  /** Комплект: штук в комплекте */
+  bundleQty: number | null;
   minOrderAmount: number | null;
   startsAt: string;
   endsAt: string;
@@ -25,6 +27,7 @@ export const PROMO_TERM_LABELS: Record<keyof PromoTerms, string> = {
   value: "размер скидки",
   scope: "область действия",
   targetIds: "товары или группы",
+  bundleQty: "состав комплекта",
   minOrderAmount: "минимальная сумма заказа",
   startsAt: "начало действия",
   endsAt: "окончание действия",
@@ -51,6 +54,7 @@ export function promoTermChanges(before: PromoTerms, after: PromoTerms): (keyof 
     targetIds: [...t.targetIds].sort(),
     value: Number(t.value),
     minOrderAmount: t.minOrderAmount == null || Number.isNaN(Number(t.minOrderAmount)) ? null : Number(t.minOrderAmount),
+    bundleQty: t.bundleQty == null || Number.isNaN(Number(t.bundleQty)) ? null : Number(t.bundleQty),
     maxUses: t.maxUses == null || Number.isNaN(Number(t.maxUses)) ? null : Number(t.maxUses),
     // Форма отправляет время с точностью до минуты
     startsAt: toMinute(t.startsAt),

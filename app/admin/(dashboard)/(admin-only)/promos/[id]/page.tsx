@@ -39,6 +39,7 @@ export default async function EditPromoPage({
           value: toNumber(promo.value),
           scope: promo.scope,
           targetIds: Array.isArray(promo.targetIds) ? (promo.targetIds as unknown as string[]) : [],
+          bundleQty: promo.bundleQty,
           minOrderAmount: promo.minOrderAmount ? toNumber(promo.minOrderAmount) : null,
           startsAt: promo.startsAt.toISOString(),
           endsAt: promo.endsAt.toISOString(),

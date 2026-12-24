@@ -21,6 +21,7 @@ function toPromoInput(promo: Awaited<ReturnType<typeof prisma.promo.findMany>>[n
     value: toNumber(promo.value),
     scope: promo.scope,
     targetIds: Array.isArray(promo.targetIds) ? (promo.targetIds as string[]) : [],
+    bundleQty: promo.bundleQty,
     minOrderAmount: promo.minOrderAmount != null ? toNumber(promo.minOrderAmount) : null,
     startsAt: promo.startsAt,
     endsAt: promo.endsAt,

@@ -40,6 +40,14 @@ interface CategoryOption extends Option {
   isActive?: boolean;
 }
 
+/** Что делает каждый тип — чтобы «3 пиццы за 350» не настроили как скидку 350 MDL */
+const TYPE_HINTS: Record<string, string> = {
+  PERCENT: "Скидка в процентах на выбранные товары (или весь заказ).",
+  FIXED: "Скидка на сумму: столько MDL вычитается из выбранных товаров. Это НЕ цена набора — для «3 пиццы за 350» выберите «Комплект».",
+  PRODUCT_OVERRIDE: "Новая цена за штуку каждого выбранного товара.",
+  BUNDLE: "Набор товаров за одну цену: скидка действует, только когда в корзине собран весь комплект. Пример: «Маргарита + Дьявола + Веганская за 350 MDL» или «любые 3 пиццы за 350 MDL».",
+};
+
 const SCOPE_HINTS: Record<string, string> = {
   PRODUCT: "Отметьте конкретные товары. Поиск — по названию; «выбрать все» у группы отмечает всё из неё сразу.",
   CATEGORY: "Группы — как разделы меню на сайте (Пицца, Напитки…). Скидка на все товары выбранных групп, в том числе добавленные позже.",
@@ -57,6 +65,8 @@ interface PromoData {
   value: number;
   scope: string;
   targetIds: string[];
+  /** Комплект: штук в комплекте (null — все выбранные товары по 1 шт) */
+  bundleQty?: number | null;
   minOrderAmount: number | null;
   startsAt: string;
   endsAt: string;
@@ -92,6 +102,10 @@ export function PromoForm({
   const [type, setType] = React.useState(promo?.type ?? "PERCENT");
   const [scope, setScope] = React.useState(promo?.scope ?? "PRODUCT");
   const [targetIds, setTargetIds] = React.useState<string[]>(promo?.targetIds ?? []);
+  // Комплект: «все выбранные товары по 1 шт» или «любые N штук из выбранных»
+  const [bundleMode, setBundleMode] = React.useState<"all" | "any">(promo?.bundleQty ? "any" : "all");
+  const [bundleQty, setBundleQty] = React.useState(promo?.bundleQty ? String(promo.bundleQty) : "3");
+  const bundleAll = bundleMode === "all" && scope === "PRODUCT";
   const [publicNames, setPublicNames] = React.useState(toLocalized(promo?.publicNames));
   const [descriptions, setDescriptions] = React.useState(toLocalized(promo?.descriptions));
   const [imageUrl, setImageUrl] = React.useState<string | null>(promo?.imageUrl ?? null);
@@ -115,6 +129,8 @@ export function PromoForm({
     if (showOnSite) formData.set("showOnSite", "on");
     else formData.delete("showOnSite");
     formData.set("targetIds", JSON.stringify(scope === "CART" ? [] : targetIds));
+    formData.set("bundleMode", bundleAll ? "all" : "any");
+    formData.set("bundleQty", bundleQty);
 
     // Действующая акция: ключевые условия меняются только после подтверждения
     if (promo && promoRunning(promo)) {
@@ -129,6 +145,7 @@ export function PromoForm({
           value: promo.value,
           scope: promo.scope,
           targetIds: promo.scope === "CART" ? [] : promo.targetIds,
+          bundleQty: promo.type === "BUNDLE" ? (promo.bundleQty ?? null) : null,
           minOrderAmount: promo.minOrderAmount,
           startsAt: promo.startsAt,
           endsAt: promo.endsAt,
@@ -144,6 +161,7 @@ export function PromoForm({
           value: num("value") ?? 0,
           scope,
           targetIds: scope === "CART" ? [] : targetIds,
+          bundleQty: type === "BUNDLE" && !bundleAll ? Number(bundleQty) || null : null,
           minOrderAmount: num("minOrderAmount"),
           startsAt: String(formData.get("startsAt") ?? ""),
           endsAt: String(formData.get("endsAt") ?? ""),
@@ -231,23 +249,32 @@ export function PromoForm({
         <div className="grid grid-cols-2 gap-4">
           <div>
             <Label>{tt("Тип скидки")}</Label>
-            <Select value={type} onValueChange={setType}>
+            <Select
+              value={type}
+              onValueChange={(v) => {
+                setType(v);
+                // Комплект — из конкретных товаров или групп, не «весь заказ»
+                if (v === "BUNDLE" && scope === "CART") setScope("PRODUCT");
+              }}
+            >
               <SelectTrigger aria-label={tt("Тип скидки")}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="PERCENT">{tt("Процент")}</SelectItem>
                 <SelectItem value="FIXED">{tt("Фиксированная сумма")}</SelectItem>
                 <SelectItem value="PRODUCT_OVERRIDE">{tt("Спец. цена товара")}</SelectItem>
+                <SelectItem value="BUNDLE">{tt("Комплект за фиксированную цену")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div>
             <Label htmlFor="value">
-              {type === "PERCENT" ? tt("Значение, %") : tt("Значение, MDL")}
+              {type === "PERCENT" ? tt("Значение, %") : type === "BUNDLE" ? tt("Цена комплекта, MDL") : tt("Значение, MDL")}
             </Label>
             <Input id="value" name="value" type="number" step="0.01" defaultValue={promo?.value} required />
             {errors.value && <p className="mt-1 text-xs text-destructive">{tt(errors.value)}</p>}
           </div>
         </div>
+        <p className="-mt-2 text-xs text-muted-foreground">{tt(TYPE_HINTS[type] ?? "")}</p>
 
         <div>
           <Label>{tt("Область действия")}</Label>
@@ -257,7 +284,7 @@ export function PromoForm({
               <SelectItem value="PRODUCT">{tt("Отдельные товары")}</SelectItem>
               <SelectItem value="CATEGORY">{tt("Группы товаров (разделы меню)")}</SelectItem>
               <SelectItem value="PRODUCT_TYPE">{tt("Все группы одного типа")}</SelectItem>
-              <SelectItem value="CART">{tt("Весь заказ")}</SelectItem>
+              {type !== "BUNDLE" && <SelectItem value="CART">{tt("Весь заказ")}</SelectItem>}
             </SelectContent>
           </Select>
           <p className="mt-1 text-xs text-muted-foreground">{tt(SCOPE_HINTS[scope])}</p>
@@ -276,6 +303,47 @@ export function PromoForm({
             </div>
             {errors.targetIds && <p className="mt-1 text-xs text-destructive">{tt(errors.targetIds)}</p>}
           </div>
+        )}
+
+        {type === "BUNDLE" && scope !== "CART" && (
+          <fieldset className="space-y-2 rounded-lg border-2 border-border-strong p-3 text-sm">
+            <legend className="px-1 font-medium">{tt("Состав комплекта")}</legend>
+            {scope === "PRODUCT" && (
+              <label className="flex items-start gap-2">
+                <input type="radio" name="bundleModeRadio" checked={bundleMode === "all"} onChange={() => setBundleMode("all")} className="mt-1 size-4 accent-[var(--color-primary)]" />
+                <span>
+                  {tt("Все выбранные товары — по 1 шт.")}
+                  <span className="block text-xs text-muted-foreground">{tt("Скидка — только когда в корзине есть каждый выбранный товар. Пример: Маргарита + Дьявола + Веганская.")}</span>
+                </span>
+              </label>
+            )}
+            <label className="flex items-start gap-2">
+              <input type="radio" name="bundleModeRadio" checked={!bundleAll} onChange={() => setBundleMode("any")} className="mt-1 size-4 accent-[var(--color-primary)]" />
+              <span className="flex-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  {tt("Любые")}
+                  <Input
+                    aria-label={tt("Сколько штук в комплекте")}
+                    type="number"
+                    min={2}
+                    max={50}
+                    value={bundleQty}
+                    onChange={(e) => {
+                      setBundleQty(e.target.value);
+                      setBundleMode("any");
+                    }}
+                    className="h-9 w-20"
+                  />
+                  {tt("шт. из выбранных")}
+                </span>
+                <span className="block text-xs text-muted-foreground">{tt("Например, любые 3 пиццы из группы «Пицца». В комплект идут самые дорогие из подходящих штук.")}</span>
+              </span>
+            </label>
+            {errors.bundleQty && <p className="text-xs text-destructive">{tt(errors.bundleQty)}</p>}
+            <p className="text-xs text-muted-foreground">
+              {tt("Скидка = сумма товаров комплекта − цена комплекта. Если в корзине два полных комплекта — скидка на оба; лишние штуки — по обычной цене. Комплект дешевле цены акции — скидки нет.")}
+            </p>
+          </fieldset>
         )}
 
         <div>

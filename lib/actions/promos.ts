@@ -53,6 +53,7 @@ function parsePromoForm(formData: FormData) {
     value: formData.get("value"),
     scope: formData.get("scope"),
     targetIds: safeJsonArray(formData.get("targetIds")),
+    bundleQty: formData.get("type") === "BUNDLE" && formData.get("bundleMode") === "any" ? formData.get("bundleQty") || null : null,
     minOrderAmount: formData.get("minOrderAmount") || null,
     startsAt: formData.get("startsAt"),
     endsAt: formData.get("endsAt"),

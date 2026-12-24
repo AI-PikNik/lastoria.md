@@ -39,6 +39,8 @@ enum PromoType {
   PERCENT
   FIXED
   PRODUCT_OVERRIDE
+  /// Комплект за фиксированную цену: «3 пиццы за 350»
+  BUNDLE
 }
 
 /// Где действует промо: везде, только на сайте, только в заказах из админки (выбирает сотрудник)
@@ -272,6 +274,8 @@ model Promo {
   value          Decimal    @db.Decimal(10, 2)
   scope          PromoScope
   targetIds      Json       @default("[]")
+  /// Комплект: сколько штук из выбранных (null — все выбранные товары по 1 шт)
+  bundleQty      Int?
   minOrderAmount Decimal?   @db.Decimal(10, 2)
   startsAt       DateTime
   endsAt         DateTime

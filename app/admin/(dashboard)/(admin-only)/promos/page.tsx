@@ -27,6 +27,7 @@ const TYPE_LABELS: Record<string, string> = {
   PERCENT: "Процент",
   FIXED: "Фикс. сумма",
   PRODUCT_OVERRIDE: "Спец. цена",
+  BUNDLE: "Комплект",
 };
 
 const SCOPE_LABELS: Record<string, string> = {

@@ -456,7 +456,9 @@
     "period": "{from} — {to}",
     "stubTitle": "Promotions coming soon",
     "stubText": "There are no promotions right now. Check back later — discounts and special offers will appear here. In the meantime — our menu.",
-    "noActive": "There are no current promotions — check back later."
+    "noActive": "There are no current promotions — check back later.",
+    "bundleSet": "per set",
+    "bundleFor": "for {count} items"
   },
   "ordering": {
     "closedTitle": "We are not taking online orders right now",

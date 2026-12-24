@@ -456,7 +456,9 @@
     "period": "{from} — {to}",
     "stubTitle": "În curând aici vor fi promoții",
     "stubText": "Momentan nu sunt promoții. Reveniți mai târziu — aici vor apărea reduceri și oferte speciale. Până atunci — meniul nostru.",
-    "noActive": "Momentan nu sunt promoții active — reveniți mai târziu."
+    "noActive": "Momentan nu sunt promoții active — reveniți mai târziu.",
+    "bundleSet": "pentru set",
+    "bundleFor": "pentru {count} buc."
   },
   "ordering": {
     "closedTitle": "Momentan nu primim comenzi pe site",

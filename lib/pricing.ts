@@ -1,6 +1,6 @@
 /** Тип группы товаров (CategoryKind) — по нему работают промо со scope PRODUCT_TYPE */
 export type CategoryKindValue = "PIZZA" | "DRINK" | "ALCOHOL" | "OTHER" | "CUSTOM";
-export type PromoTypeValue = "PERCENT" | "FIXED" | "PRODUCT_OVERRIDE";
+export type PromoTypeValue = "PERCENT" | "FIXED" | "PRODUCT_OVERRIDE" | "BUNDLE";
 export type PromoScopeValue = "PRODUCT" | "CATEGORY" | "PRODUCT_TYPE" | "CART";
 export type PromoChannelValue = "ALL" | "SITE" | "STAFF";
 
@@ -23,6 +23,8 @@ export interface CartPricingPromoInput {
   value: number;
   scope: PromoScopeValue;
   targetIds: string[];
+  /** BUNDLE: сколько штук из выбранных в комплекте; null — все выбранные товары по 1 шт */
+  bundleQty?: number | null;
   minOrderAmount?: number | null;
   startsAt: Date | string;
   endsAt: Date | string;
@@ -124,6 +126,8 @@ function quotePromo(
     return { promo, perItem, total: 0 };
   }
 
+  if (promo.type === "BUNDLE") return quoteBundle(promo, items, matchingIndices, perItem);
+
   if (promo.type === "PERCENT") {
     const rate = Math.min(Math.max(promo.value, 0), 100) / 100;
     for (const i of matchingIndices) {
@@ -148,6 +152,49 @@ function quotePromo(
     const discountPerUnit = Math.max(item.unitPrice - promo.value, 0);
     const discount = discountPerUnit * item.qty;
     perItem[i] = discount;
+    total += discount;
+  }
+  return { promo, perItem, total };
+}
+
+/**
+ * Комплект за фиксированную цену. value — цена комплекта.
+ * - bundleQty не задан: комплект — по одной штуке КАЖДОГО выбранного товара (scope PRODUCT);
+ *   без хотя бы одного из них скидки нет.
+ * - bundleQty = N: комплект — любые N штук из выбранных (товары, группы, типы).
+ * Комплектов столько, сколько полностью набирается; в комплект берутся самые дорогие
+ * штуки. Скидка комплекта = сумма его штук − цена комплекта (не меньше нуля) и делится
+ * между штуками пропорционально цене. Остальные штуки — по обычной цене.
+ */
+function quoteBundle(
+  promo: CartPricingPromoInput,
+  items: CartPricingItemInput[],
+  matchingIndices: number[],
+  perItem: number[]
+): PromoQuote {
+  const price = Math.max(promo.value, 0);
+  // Штуки корзины: [индекс строки, цена за штуку], дорогие первыми
+  const units = matchingIndices
+    .flatMap((i) => Array.from({ length: Math.max(0, Math.floor(items[i].qty)) }, () => ({ i, price: items[i].unitPrice })))
+    .sort((a, b) => b.price - a.price);
+  const sets: { i: number; price: number }[][] = [];
+  if (promo.bundleQty && promo.bundleQty > 0) {
+    const n = Math.floor(promo.bundleQty);
+    for (let k = 0; k + n <= units.length; k += n) sets.push(units.slice(k, k + n));
+  } else {
+    // По одной штуке каждого выбранного товара
+    const targets = [...new Set(promo.targetIds)];
+    if (promo.scope !== "PRODUCT" || targets.length === 0) return { promo, perItem, total: 0 };
+    const byProduct = new Map(targets.map((id) => [id, units.filter((u) => items[u.i].productId === id)]));
+    const count = Math.min(...[...byProduct.values()].map((list) => list.length));
+    for (let k = 0; k < count; k++) sets.push(targets.map((id) => byProduct.get(id)![k]));
+  }
+  let total = 0;
+  for (const set of sets) {
+    const sum = set.reduce((acc, u) => acc + u.price, 0);
+    const discount = Math.max(sum - price, 0);
+    if (discount <= 0 || sum <= 0) continue;
+    for (const u of set) perItem[u.i] += (u.price / sum) * discount;
     total += discount;
   }
   return { promo, perItem, total };

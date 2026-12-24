@@ -105,6 +105,11 @@ export default async function PromotionsPage({ params }: PageProps<"/[locale]/pr
                   <span className="relative m-4 rounded-full bg-background px-5 py-2 font-display text-3xl font-bold text-primary shadow-lg sm:text-4xl">
                     {discountBadge(promo.type, promo.value, money)}
                     {promo.type === "PRODUCT_OVERRIDE" && <span className="ml-2 align-middle text-base font-semibold">{t("specialPrice")}</span>}
+                    {promo.type === "BUNDLE" && (
+                      <span className="ml-2 align-middle text-base font-semibold">
+                        {promo.bundleQty ? t("bundleFor", { count: promo.bundleQty }) : t("bundleSet")}
+                      </span>
+                    )}
                   </span>
                 </div>
                 <div className="space-y-4 p-5 sm:p-7">

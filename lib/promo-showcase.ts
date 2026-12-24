@@ -14,7 +14,9 @@ interface ShowcaseBase {
   title: string;
   description: string;
   imageUrl: string | null;
-  type: "PERCENT" | "FIXED" | "PRODUCT_OVERRIDE";
+  type: "PERCENT" | "FIXED" | "PRODUCT_OVERRIDE" | "BUNDLE";
+  /** Комплект: штук в комплекте (null — все выбранные товары) */
+  bundleQty: number | null;
   value: number;
   startsAt: string;
   endsAt: string;
@@ -70,6 +72,7 @@ export const getShowcase = cache(async (locale: AppLocale): Promise<Showcase> =>
     description: pickLocalized(p.descriptions, locale),
     imageUrl: p.imageUrl,
     type: p.type,
+    bundleQty: p.bundleQty,
     value: toNumber(p.value),
     startsAt: p.startsAt.toISOString(),
     endsAt: p.endsAt.toISOString(),

@@ -79,6 +79,7 @@ describe("подтверждение изменений действующей �
     value: 20,
     scope: "PRODUCT",
     targetIds: ["a", "b"],
+    bundleQty: null,
     minOrderAmount: null,
     startsAt: "2026-12-01T08:00:12.345Z",
     endsAt: "2026-12-31T21:59:00.000Z",

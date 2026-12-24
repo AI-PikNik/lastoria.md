@@ -5,7 +5,7 @@ import { LINK_SLUG_RE } from "@/lib/promo-link";
 
 export const localeSchema = z.enum(LOCALES);
 export const categoryKindSchema = z.enum(["PIZZA", "DRINK", "ALCOHOL", "OTHER", "CUSTOM"]);
-export const promoTypeSchema = z.enum(["PERCENT", "FIXED", "PRODUCT_OVERRIDE"]);
+export const promoTypeSchema = z.enum(["PERCENT", "FIXED", "PRODUCT_OVERRIDE", "BUNDLE"]);
 export const promoScopeSchema = z.enum(["PRODUCT", "CATEGORY", "PRODUCT_TYPE", "CART"]);
 export const fulfillmentSchema = z.enum(["DELIVERY", "PICKUP"]);
 export const paymentMethodSchema = z.enum(["CASH", "CARD_ON_DELIVERY"]);
@@ -173,9 +173,11 @@ export const promoSchema = z
     value: z.coerce.number().positive("Значение должно быть больше нуля"),
     scope: promoScopeSchema,
     targetIds: z.array(z.string()).default([]),
+    /** Комплект: сколько штук из выбранных; пусто — все выбранные товары по 1 шт */
+    bundleQty: z.coerce.number().int("Целое число").min(2, "Комплект — от 2 штук").max(50).nullable().optional(),
     minOrderAmount: z.coerce.number().positive().nullable().optional(),
-    startsAt: z.coerce.date(),
-    endsAt: z.coerce.date(),
+    startsAt: z.coerce.date({ error: "Укажите дату начала" }),
+    endsAt: z.coerce.date({ error: "Укажите дату окончания" }),
     isActive: z.boolean().default(true),
     stackable: z.boolean().default(false),
     channel: z.enum(["ALL", "SITE", "STAFF"]).default("ALL"),
@@ -194,6 +196,14 @@ export const promoSchema = z
   })
   .refine((data) => data.scope === "CART" || data.targetIds.length > 0, {
     message: "Укажите хотя бы одну цель промо",
+    path: ["targetIds"],
+  })
+  .refine((data) => data.type !== "BUNDLE" || data.scope !== "CART", {
+    message: "Для комплекта выберите товары, группы или тип товаров",
+    path: ["scope"],
+  })
+  .refine((data) => data.type !== "BUNDLE" || data.bundleQty != null || (data.scope === "PRODUCT" && data.targetIds.length >= 2), {
+    message: "Комплект «все выбранные товары» — выберите хотя бы 2 товара, или укажите «любые N штук»",
     path: ["targetIds"],
   })
   .refine((data) => data.type !== "PERCENT" || data.value <= 100, {

@@ -456,7 +456,9 @@
     "period": "{from} — {to}",
     "stubTitle": "Presto qui ci saranno promozioni",
     "stubText": "Al momento non ci sono promozioni. Torna più tardi — qui appariranno sconti e offerte speciali. Nel frattempo — il nostro menù.",
-    "noActive": "Al momento non ci sono promozioni in corso — torna più tardi."
+    "noActive": "Al momento non ci sono promozioni in corso — torna più tardi.",
+    "bundleSet": "per il set",
+    "bundleFor": "per {count} pezzi"
   },
   "ordering": {
     "closedTitle": "Al momento non accettiamo ordini online",

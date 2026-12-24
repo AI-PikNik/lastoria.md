@@ -2,7 +2,7 @@
 
 A guide for the pizzeria owner and staff: how to work in the site's admin panel,
 what each section does and how to handle common tasks. It describes version
-**0.28**. The current version is shown at the bottom of the admin menu (`ver: …`);
+**0.29**. The current version is shown at the bottom of the admin menu (`ver: …`);
 click it to see the changelog.
 
 The admin panel can be switched to English (RU / EN in the header). The guide
@@ -104,7 +104,7 @@ sign-in lasts as long as the administrator set (30 days by default) — see
   stays as it was entered.
 - **“?” in the header** opens this guide at the section about the current page.
   The whole guide is the **«Руководство» (User guide)** menu item.
-- **Version** — at the bottom of the menu (`ver: 0.28.0`); click it to see what's new.
+- **Version** — at the bottom of the menu (`ver: 0.29.0`); click it to see what's new.
 - All dates and times are in Chișinău time.
 
 ![Dashboard](images/admin-dashboard.png)
@@ -464,8 +464,21 @@ using the promotion.
 | Type | Example |
 | --- | --- |
 | Percent | −20% |
-| Fixed amount | −50 MDL |
+| Fixed amount | −50 MDL — a **discount**, not a set price |
 | Special product price | Margherita for 79 MDL |
+| **Bundle for a fixed price** | Margherita + Diavola + Vegan for 350 MDL; any 3 pizzas for 350 MDL |
+
+**Bundle.** The discount applies only when the whole bundle is in the cart:
+- **«Все выбранные товары — по 1 шт.»** (all selected products, 1 of each; scope
+  "specific products", at least 2): every selected pizza is required. Without one of
+  them — regular price.
+- **«Любые N шт. из выбранных»** (any N items) — products, groups or a type: e.g. any 3
+  pizzas from the "Pizza" group. The most expensive matching items go into the bundle.
+- Discount = bundle items total − bundle price. Two full bundles — discount on both;
+  extra items at the regular price. Sizes (25/35 cm) count by their price.
+
+Common mistake: "3 pizzas for 350" set up as "Fixed amount" is a 350 MDL discount, and
+a single 100 MDL pizza becomes free. Use "Bundle" for such offers.
 
 | Scope | When to use |
 | --- | --- |

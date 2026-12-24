@@ -337,7 +337,13 @@ export async function getStaffPromoOptions(): Promise<StaffPromoOption[]> {
     id: p.id,
     name: p.name,
     description: [
-      p.type === "PERCENT" ? `−${p.value} %` : p.type === "FIXED" ? `−${p.value} MDL` : `цена ${p.value} MDL`,
+      p.type === "PERCENT"
+        ? `−${p.value} %`
+        : p.type === "FIXED"
+          ? `−${p.value} MDL`
+          : p.type === "BUNDLE"
+            ? `комплект${p.bundleQty ? ` из ${p.bundleQty} шт.` : ""} за ${p.value} MDL`
+            : `цена ${p.value} MDL`,
       scopeLabel[p.scope] ?? "",
       p.minOrderAmount ? `от ${p.minOrderAmount} MDL` : "",
       p.code ? `код ${p.code}` : "",
